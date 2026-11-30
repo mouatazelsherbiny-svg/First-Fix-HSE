@@ -28,10 +28,18 @@ function MyChecklistList() {
   const [exportingId, setExportingId] = useState<string | null>(null);
 
   const project = user?.project ?? "KSP";
+  const isAdmin = user?.role === "admin";
+  const typeLabel = (templateKey: string) =>
+    t.checklistNames[templateKey as keyof typeof t.checklistNames] ?? templateKey;
 
+  // Admin sees every project's reports (narrowed by the project filter at the
+  // top of the app); everyone else sees their own project. Newest month first.
   const projectSubmissions = useMemo(
-    () => submissions.filter((s) => s.projectName === project),
-    [submissions, project]
+    () =>
+      (isAdmin ? submissions : submissions.filter((s) => s.projectName === project))
+        .slice()
+        .sort((a, b) => (b.inspectionDate || "").localeCompare(a.inspectionDate || "")),
+    [submissions, project, isAdmin]
   );
 
   const filtered = useMemo(() => {
@@ -40,12 +48,14 @@ function MyChecklistList() {
     return projectSubmissions.filter(
       (s) =>
         s.activity.toLowerCase().includes(q) ||
-        s.projectDirector.toLowerCase().includes(q)
+        s.projectDirector.toLowerCase().includes(q) ||
+        s.projectName.toLowerCase().includes(q) ||
+        s.inspectedBy.toLowerCase().includes(q) ||
+        (s.inspectionDate || "").includes(q) ||
+        typeLabel(s.templateKey).toLowerCase().includes(q)
     );
-  }, [projectSubmissions, query]);
+  }, [projectSubmissions, query, t]);
 
-  const typeLabel = (templateKey: string) =>
-    t.checklistNames[templateKey as keyof typeof t.checklistNames] ?? templateKey;
 
   // Word in the company's form layout (Cover, Inspection + Summary, Corrective Actions, Photos).
   const handleExportWord = async (submission: ChecklistSubmission) => {
@@ -62,7 +72,7 @@ function MyChecklistList() {
 
   return (
     <div>
-      <PageTitle section={t.myChecklist.title} title={`Monthly Checklists · ${project}`} back={{ href: "/reports?tab=monthly", label: "Monthly Reports" }} />
+      <PageTitle section={t.myChecklist.title} title={`Monthly Checklists · ${isAdmin ? "All Projects" : project}`} back={{ href: "/reports?tab=monthly", label: "Monthly Reports" }} />
 
       <div className="mb-4">
         <input

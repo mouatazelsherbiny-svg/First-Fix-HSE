@@ -9,7 +9,7 @@ import {
   ReactNode,
 } from "react";
 import { ChecklistSubmission, ChecklistSignoff } from "@/types/checklistSubmission";
-import { supabase, getCurrentUserId } from "@/lib/supabaseClient";
+import { supabase, getCurrentUserId, fetchAllRows } from "@/lib/supabaseClient";
 import { useAuth } from "@/context/AuthContext";
 import { useProjectScoped } from "@/context/ProjectFilterContext";
 
@@ -116,14 +116,15 @@ export function ChecklistSubmissionProvider({
     }
     let active = true;
     setIsLoading(true);
-    supabase
-      .from("checklist_submissions")
-      .select("*")
-      .order("created_at", { ascending: false })
-      .then(({ data, error }) => {
-        if (!active) return;
-        if (!error && data) setSubmissions(data.map(mapRow));
-        setIsLoading(false);
+    // All pages — the table passes 1000 rows once the monthly history is in.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    fetchAllRows<any>("checklist_submissions", (q) => q.select("*").order("created_at", { ascending: false }).order("id"))
+      .then((data) => {
+        if (active) setSubmissions(data.map(mapRow));
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setIsLoading(false);
       });
     return () => {
       active = false;
