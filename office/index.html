@@ -25,7 +25,7 @@ button.on{background:#ff9a1f;color:#111;border-color:#ff9a1f}
 </head>
 <body>
 <div id="hud"><b>First Fix</b> · AI Command Center</div>
-<div id="views"><button data-v="0">Overview</button><button data-v="1">Desks</button><button data-v="2">Hologram</button><button data-v="3">Lounge</button><button id="demoBtn">Demo</button><a class="btn" href="index-2d.html">2D</a></div>
+<div id="views"><button data-v="0">Overview</button><button data-v="1">Desks</button><button data-v="2">Hologram</button><button data-v="3">Lounge</button><button data-v="4">Chill</button><button id="demoBtn">Demo</button><a class="btn" href="index-2d.html">2D</a></div>
 <div id="panel">
 <div><span id="dot" class="dot"></span><span id="connText">Connecting…</span></div>
 <div id="hint">Open the office with start-office.bat (not by double-clicking index.html).</div>
@@ -195,10 +195,21 @@ const consoleLed=new THREE.Mesh(new THREE.PlaneGeometry(.2,.02),glow(0x4fd2ff));
 // speakers
 [LZ-1.8,LZ+1.8].forEach(z=>box(.35,1.1,.35,std(0x111),15.2,.55,z));
 // sofa facing +x (the TV)
-function sofa(x,z,len){const s=new THREE.Group();s.position.set(x,0,z);scene.add(s);const m=std(0x2c3440,{roughness:.9,metalness:0});
-  box(.95,.42,len,m,0,.21,0,s);box(.25,.85,len,m,-.42,.55,0,s);box(.95,.6,.22,m,0,.3,len/2-.11,s);box(.95,.6,.22,m,0,.3,-len/2+.11,s);
-  for(let k=0;k<3;k++)box(.75,.12,len/3-.12,std(0x38465a,{roughness:.95,metalness:0}),.05,.48,(k-1)*(len/3),s);
-  box(.15,.4,.35,std(0xff9a1f,{roughness:.9,metalness:0}),-.25,.72,len/2-.5,s);}
+function sofa(x,z,len,col=0x6b4a32){
+  // row of 3 recliners (lazy-boy style) facing +x, footrests extended
+  const s=new THREE.Group();s.position.set(x,0,z);scene.add(s);
+  const leather=std(col,{roughness:.55,metalness:.05}),dark=std(0x1a1410,{roughness:.8});
+  const n=3,w=len/n;
+  for(let k=0;k<n;k++){const zc=(k-(n-1)/2)*w;
+    box(1.0,.38,w-.02,dark,0,.19,zc,s);
+    const seat=box(.9,.2,w-.36,leather,.02,.48,zc,s);
+    const back=box(.28,1.05,w-.32,leather,0,0,zc,s);back.position.set(-.52,.98,zc);back.rotation.z=-.32;
+    const head=box(.26,.26,w-.4,leather,0,0,zc,s);head.position.set(-.72,1.48,zc);head.rotation.z=-.32;
+    box(.32,.16,w-.4,leather,.68,.34,zc,s);                       // extended footrest
+    box(.05,.18,.05,dark,.62,.18,zc-(w-.5)/2,s);box(.05,.18,.05,dark,.62,.18,zc+(w-.5)/2,s);
+    [-1,1].forEach(sd=>{const arm=box(1.0,.32,.18,leather,.02,.62,zc+sd*(w/2-.09),s);});
+  }
+}
 sofa(LX,LZ,3.2);
 // bean bags
 function bean(x,z,c){const b=new THREE.Mesh(new THREE.SphereGeometry(.6,16,12),std(c,{roughness:.95,metalness:0}));b.scale.set(1,.55,1);b.position.set(x,.3,z);scene.add(b);}
@@ -216,6 +227,16 @@ for(let k=0;k<4;k++){const cup=new THREE.Mesh(new THREE.CylinderGeometry(.05,.04
 const neon=canvasTex(512,128,(g)=>{g.clearRect(0,0,512,128);g.font='bold 54px Montserrat, sans-serif';g.shadowColor='#ff9a1f';g.shadowBlur=18;g.fillStyle='#ffb347';g.fillText('GAME ZONE',60,60);g.shadowColor='#4fd2ff';g.fillStyle='#9fe8ff';g.font='bold 28px Montserrat, sans-serif';g.fillText('break · coffee · play',95,108);});
 const neonSign=new THREE.Mesh(new THREE.PlaneGeometry(3,.75),new THREE.MeshBasicMaterial({map:neon,transparent:true,toneMapped:false}));neonSign.rotation.y=-Math.PI/2;neonSign.position.set(15.5,3.95,LZ);scene.add(neonSign);
 plant(14.6,11.4);plant(8.2,11.4);
+// second sofa: chill corner by the glass wall
+const CX=-11.6, CZ=8;
+const rug2=new THREE.Mesh(new THREE.PlaneGeometry(4,4.4),std(0x2a2230,{roughness:.95,metalness:0}));rug2.rotation.x=-Math.PI/2;rug2.position.set(CX+1.6,.01,CZ);scene.add(rug2);
+sofa(CX,CZ,3.2,0x4a5a72);
+box(.8,.38,1.5,std(0x3a2a1e,{roughness:.7,metalness:0}),CX+1.9,.19,CZ);
+const book=box(.3,.05,.4,std(0x4fa3ff),CX+1.9,.4,CZ-.3);const mug=new THREE.Mesh(new THREE.CylinderGeometry(.06,.05,.13,10),std(0xffffff));mug.position.set(CX+1.85,.44,CZ+.35);scene.add(mug);
+const lampPole=box(.05,2,.05,std(0x222,{metalness:.8}),CX+.1,1,CZ+2.1);const shade=new THREE.Mesh(new THREE.CylinderGeometry(.2,.32,.35,16,1,true),new THREE.MeshBasicMaterial({color:0xffd9a0,side:THREE.DoubleSide}));shade.position.set(CX+.1,2.05,CZ+2.1);scene.add(shade);
+const lampL=new THREE.PointLight(0xffc48a,14,7,1.5);lampL.position.set(CX+.6,2.2,CZ+1.6);scene.add(lampL);
+bean(CX+3.4,CZ+1.7,0x7b6cff);
+plant(CX+.2,CZ-2.2);
 
 // ---------- pixel cartoon characters ----------
 function faceTex(skin,hair,front,glasses){return canvasTex(16,16,(g)=>{g.fillStyle=skin;g.fillRect(0,0,16,16);g.fillStyle=hair;g.fillRect(0,0,16,front?4:16);if(front){g.fillRect(0,4,2,3);g.fillRect(14,4,2,3);g.fillStyle='#fff';g.fillRect(3,7,3,3);g.fillRect(10,7,3,3);g.fillStyle='#1b1b1b';g.fillRect(4,8,2,2);g.fillRect(11,8,2,2);g.fillStyle='#e08a7a';g.fillRect(2,11,2,1);g.fillRect(12,11,2,1);g.fillStyle='#6b2f2a';g.fillRect(6,12,4,1);g.fillRect(5,11,1,1);g.fillRect(10,11,1,1);if(glasses){g.fillStyle='#111';g.fillRect(2,6,5,1);g.fillRect(9,6,5,1);g.fillRect(7,7,2,1);}}},true);}
@@ -259,36 +280,71 @@ const team=TEAM.map(character);
 const byId=Object.fromEntries(team.map(c=>[c.def.id,c]));
 
 // ---------- spots for every state ----------
-function deskSpot(k){const [x,z,ry]=deskDefs[k];const v=new THREE.Vector3(0,0,1.0).applyAxisAngle(new THREE.Vector3(0,1,0),ry);return {p:new THREE.Vector3(x+v.x,0,z+v.z),ry,pose:'type'};}
-function meetSpot(i){const a=Math.PI*.15+i*(Math.PI*2/5);const p=new THREE.Vector3(hx+Math.sin(a)*2.75,0,hz+Math.cos(a)*2.75);return {p,ry:Math.atan2(hx-p.x,hz-p.z),pose:'meet'};}
-function testSpot(i){return {p:new THREE.Vector3(11.6+i*.75,0,-6.4+(i%2)*.35),ry:Math.PI,pose:'test'};}
-const idleSpots=[
+function deskSpot(k){const [x,z,ry]=deskDefs[k];const v=new THREE.Vector3(0,0,1.0).applyAxisAngle(new THREE.Vector3(0,1,0),ry);return deskSpots[k]||(deskSpots[k]={p:new THREE.Vector3(x+v.x,0,z+v.z),ry,pose:'type',taken:null});}
+const deskSpots={};
+function meetSpot(i){const a=Math.PI*.15+i*(Math.PI*2/5);const p=new THREE.Vector3(hx+Math.sin(a)*2.75,0,hz+Math.cos(a)*2.75);return meetSpots[i]||(meetSpots[i]={p,ry:Math.atan2(hx-p.x,hz-p.z),pose:'meet',taken:null});}
+const meetSpots={};
+const restSpots=[
   {p:new THREE.Vector3(LX+.15,0,LZ-1.05),ry:Math.PI/2,pose:'game'},
   {p:new THREE.Vector3(LX+.15,0,LZ),ry:Math.PI/2,pose:'game'},
   {p:new THREE.Vector3(LX+.15,0,LZ+1.05),ry:Math.PI/2,pose:'game'},
   {p:new THREE.Vector3(12.3,0,LZ-2.4),ry:Math.PI/2+.5,pose:'bean'},
+  {p:new THREE.Vector3(12.3,0,LZ+2.4),ry:Math.PI/2-.5,pose:'bean'},
   {p:new THREE.Vector3(LX+1.2,0,10.6),ry:0,pose:'coffee'},
+  {p:new THREE.Vector3(LX+2.2,0,10.6),ry:0,pose:'coffee'},
+  {p:new THREE.Vector3(CX+.15,0,CZ-1.05),ry:Math.PI/2,pose:'relax'},
+  {p:new THREE.Vector3(CX+.15,0,CZ),ry:Math.PI/2,pose:'relax'},
+  {p:new THREE.Vector3(CX+.15,0,CZ+1.05),ry:Math.PI/2,pose:'relax'},
+  {p:new THREE.Vector3(CX+3.4,0,CZ+1.7),ry:-Math.PI/2-.4,pose:'bean'},
 ];
+restSpots.forEach(r=>r.taken=null);
+const testSpots=[0,1,2,3,4].map(i=>({p:new THREE.Vector3(11.4+i*.75,0,-6.4+(i%2)*.35),ry:Math.PI,pose:'test',taken:null}));
+function pickFree(list,c){const free=list.filter(s=>(!s.taken||s.taken===c)&&s!==c.spot);const pool=free.length?free:list;return pool[Math.floor(Math.random()*pool.length)];}
+function release(c){if(c.spot&&c.spot.taken===c)c.spot.taken=null;}
 function spotFor(c){const s=c.state;
   if(s==='working')return deskSpot(c.def.desk);
   if(s==='meeting')return meetSpot(c.i);
-  if(s==='testing')return testSpot(c.i);
-  return idleSpots[c.i];}
-const AISLE_Z=0.4;
-function goTo(c,spot,instant){
-  c.spot=spot;
-  if(instant){c.g.position.copy(spot.p);c.g.rotation.y=spot.ry;c.route=[];c.pose=spot.pose;return;}
-  const from=c.g.position.clone();
-  const r=[];
-  if(Math.abs(from.z-AISLE_Z)>.3)r.push(new THREE.Vector3(from.x,0,AISLE_Z));
-  r.push(new THREE.Vector3(spot.p.x,0,AISLE_Z));r.push(spot.p.clone());
-  c.route=r;c.pose='walk';
+  if(s==='testing')return pickFree(testSpots,c);
+  return pickFree(restSpots,c);}
+const BACK_Z=0.4, FRONT_Z=5.8;
+function route(from,to){
+  const fz=from.z>5?'f':'b', tz=to.z>5?'f':'b', r=[];
+  const P=(x,z)=>new THREE.Vector3(x,0,z);
+  if(fz==='b'&&tz==='b'){r.push(P(from.x,BACK_Z),P(to.x,BACK_Z));}
+  else if(fz==='f'&&tz==='f'){r.push(P(from.x,FRONT_Z),P(to.x,FRONT_Z));}
+  else if(fz==='b'){const cx=to.x>0?7:-7;r.push(P(from.x,BACK_Z),P(cx,BACK_Z),P(cx,FRONT_Z),P(to.x,FRONT_Z));}
+  else {const cx=from.x>0?7:-7;r.push(P(from.x,FRONT_Z),P(cx,FRONT_Z),P(cx,BACK_Z),P(to.x,BACK_Z));}
+  r.push(to.clone());return r;
 }
+function goTo(c,spot,instant){
+  release(c);c.spot=spot;spot.taken=c;
+  if(instant){c.g.position.copy(spot.p);c.g.rotation.y=spot.ry;c.route=[];c.pose=spot.pose;return;}
+  c.route=route(c.g.position.clone(),spot.p);c.pose='walk';
+}
+window.T=null;const clock=new THREE.Clock();const now=()=>window.T??clock.getElapsedTime();
+const rand=(a,b)=>a+Math.random()*(b-a);
+function schedule(c){const t=now();
+  if(c.onBreak)c.nextAct=t+rand(10,18);
+  else if(c.state==='working')c.nextAct=t+rand(22,45);
+  else if(c.state==='testing')c.nextAct=t+rand(8,14);
+  else if(c.state==='idle')c.nextAct=t+rand(14,26);
+  else c.nextAct=Infinity;}
 function setState(c,state,task,instant){
   state=STATE_COL[state]?state:'idle';
   const changed=state!==c.state||!c.spot;
-  c.state=state;c.task=task||(state==='idle'?'Break':'');c.setLabel();
-  if(changed)goTo(c,spotFor(c),instant);
+  c.state=state;c.task=task||(state==='idle'?'Break':'');c.onBreak=false;c.setLabel();
+  if(changed){goTo(c,spotFor(c),instant);}
+  schedule(c);
+}
+// life: take short breaks while working, hop around the lounge while idle, move along the racks while testing
+function live(c){
+  if(c.route.length||now()<c.nextAct)return;
+  if(c.state==='working'){
+    if(c.onBreak){c.onBreak=false;goTo(c,deskSpot(c.def.desk));}
+    else{c.onBreak=true;goTo(c,pickFree(restSpots,c));}
+    drawLabel(c.lt.userData.g,c.def.id,c.onBreak?'quick break':c.task,'working',c.def.shirt);c.lt.needsUpdate=true;
+  } else if(c.state==='idle'||c.state==='testing'){goTo(c,spotFor(c));}
+  schedule(c);
 }
 team.forEach(c=>setState(c,'idle','Break',true));
 
@@ -332,7 +388,7 @@ setInterval(poll,3000);poll();
 document.getElementById('togglePanel').onclick=e=>{const p=document.getElementById('panel');const hide=p.style.display!=='none';p.style.display=hide?'none':'block';e.target.textContent=hide?'Show panel':'Hide panel';};
 
 // ---------- camera ----------
-const views=[{p:[3,7.3,20.5],t:[3,2.2,0]},{p:[-6.5,3.4,2.5],t:[0,1.5,-4]},{p:[3.6,3.4,8.2],t:[0,2.2,2.6]},{p:[5.2,3.8,5.2],t:[12.5,1.2,LZ]}];
+const views=[{p:[3,7.3,20.5],t:[3,2.2,0]},{p:[-6.5,3.4,2.5],t:[0,1.5,-4]},{p:[3.6,3.4,8.2],t:[0,2.2,2.6]},{p:[5.2,3.8,5.2],t:[12.5,1.2,LZ]},{p:[-3.5,3.6,4.5],t:[-11,1.2,CZ]}];
 let camT=new THREE.Vector3();
 function setView(i){follow=null;camera.position.set(...views[i].p);camT.set(...views[i].t);camera.lookAt(camT);}
 window.setView=setView;setView(0);
@@ -343,9 +399,9 @@ renderer.domElement.addEventListener('wheel',e=>{const off=camera.position.clone
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
 
 // ---------- animate ----------
-const clock=new THREE.Clock();let lastWall=-1,lastTV=-1,prev=0;
+let lastWall=-1,lastTV=-1,prev=0;
 window.T=null;
-function resetLimbs(c){c.aL.rotation.set(0,0,0);c.aR.rotation.set(0,0,0);c.lL.rotation.set(0,0,0);c.lR.rotation.set(0,0,0);c.head.rotation.set(0,0,0);c.pad.visible=false;c.cup.visible=false;c.g.position.y=0;}
+function resetLimbs(c){c.aL.rotation.set(0,0,0);c.aR.rotation.set(0,0,0);c.lL.rotation.set(0,0,0);c.lR.rotation.set(0,0,0);c.head.rotation.set(0,0,0);c.g.rotation.x=0;c.pad.visible=false;c.cup.visible=false;c.g.position.y=0;}
 function tick(){
   const t=window.T??clock.getElapsedTime();const dt=Math.min(.1,Math.max(0,t-prev));prev=t;
   globe.rotation.y=t*.4;orbit.forEach((r,i)=>r.rotation.z=t*(.3+i*.2));tower.rotation.y=-t*.25;
@@ -354,6 +410,7 @@ function tick(){
   if(t-lastWall>.5||window.T!=null){const {g,c}=wallTex.userData;drawWall(g,c.width,c.height,t);wallTex.needsUpdate=true;lastWall=t;}
   if(t-lastTV>.08||window.T!=null){drawTV(t);lastTV=t;tvLight.intensity=8+3*Math.sin(t*5);}
   team.forEach((c,i)=>{
+    live(c);
     if(c.route.length){
       const tgt=c.route[0];const d=tgt.clone().sub(c.g.position);d.y=0;const L=d.length();const step=2.2*dt;
       if(L<=step){c.g.position.set(tgt.x,0,tgt.z);c.route.shift();if(!c.route.length){c.g.rotation.y=c.spot.ry;c.pose=c.spot.pose;}}
@@ -365,7 +422,8 @@ function tick(){
     else if(p==='type'){c.aL.rotation.x=-1.25+Math.sin(t*14+i)*.12;c.aR.rotation.x=-1.25+Math.sin(t*14+i+1.5)*.12;c.lL.rotation.x=c.lR.rotation.x=-1.5;c.g.position.y=-.25;c.head.rotation.x=Math.sin(t*1.3+i)*.05;}
     else if(p==='meet'){const talk=Math.sin(t*.9+i*2)>.4;c.aR.rotation.x=talk?-1+Math.sin(t*3+i)*.3:0;c.aL.rotation.x=talk?-.3:0;c.head.rotation.x=Math.max(0,Math.sin(t*1.6+i))*.12;}
     else if(p==='test'){c.aR.rotation.x=-1.6+Math.sin(t*4+i)*.15;c.aL.rotation.x=-.9;c.head.rotation.y=Math.sin(t*.8+i)*.35;}
-    else if(p==='game'||p==='bean'){c.lL.rotation.x=c.lR.rotation.x=-1.45;c.g.position.y=p==='bean'?-.42:-.3;c.aL.rotation.x=-.95+Math.sin(t*11+i)*.06;c.aR.rotation.x=-.95+Math.sin(t*12+i+1)*.06;c.aL.rotation.z=.25;c.aR.rotation.z=-.25;c.pad.visible=true;c.pad.position.y=.9+Math.sin(t*9+i)*.015;c.head.rotation.z=Math.sin(t*2.2+i)*.08;}
+    else if(p==='game'||p==='bean'){c.lL.rotation.x=c.lR.rotation.x=-1.45;c.g.position.y=p==='bean'?-.42:-.22;if(p==='game'){c.g.rotation.order='YXZ';c.g.rotation.x=-.28;}c.aL.rotation.x=-.95+Math.sin(t*11+i)*.06;c.aR.rotation.x=-.95+Math.sin(t*12+i+1)*.06;c.aL.rotation.z=.25;c.aR.rotation.z=-.25;c.pad.visible=true;c.pad.position.y=.9+Math.sin(t*9+i)*.015;c.head.rotation.z=Math.sin(t*2.2+i)*.08;}
+    else if(p==='relax'){c.lL.rotation.x=c.lR.rotation.x=-1.3;c.g.position.y=-.2;c.g.rotation.order='YXZ';c.g.rotation.x=-.35;c.aL.rotation.x=-.2;c.aR.rotation.x=-1.2+Math.sin(t*.6+i)*.1;c.aR.rotation.z=-.3;c.head.rotation.y=Math.sin(t*.4+i)*.5;c.head.rotation.x=-.05;}
     else if(p==='coffee'){c.cup.visible=true;const sip=Math.sin(t*.8+i)>.6;c.aR.rotation.x=sip?-2.1:-.5;c.head.rotation.y=Math.sin(t*.5)*.4+Math.PI*0;}
   });
   if(follow){const tp=follow.g.position;camT.lerp(new THREE.Vector3(tp.x,1.4,tp.z),.08);const want=new THREE.Vector3(tp.x+4,4,tp.z+5.5);camera.position.lerp(want,.05);camera.lookAt(camT);}
