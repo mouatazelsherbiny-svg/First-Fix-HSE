@@ -835,6 +835,8 @@ export interface TranslationShape {
     ppeReplacementDue: string;
     trainingExpired: string;
     checklistsNotSubmitted: string;
+    iirAssigned: string;
+    iirAssignedOverdue: string;
     iirOverdue: string;
     dailyKpiMissing: string;
     weeklyKpiMissing: string;
@@ -1679,6 +1681,8 @@ export const translations: Record<Locale, TranslationShape> = {
       ppeReplacementDue: "{count} PPE item(s) due for replacement soon",
       trainingExpired: "{count} training record(s) have expired",
       checklistsNotSubmitted: "{count} monthly checklist(s) not submitted yet this month",
+      iirAssigned: "FICC #{number} ({project}): upload the Incident Report within {hours} hours.",
+      iirAssignedOverdue: "FICC #{number} ({project}): the Incident Report is overdue. Upload it now.",
       iirOverdue: "{count} IIR report(s) overdue — 48-hour deadline has passed",
       dailyKpiMissing: "Daily · Daily KPI for today ({date}) not submitted yet",
       weeklyKpiMissing: "Weekly · Weekly KPI for the week ending {date} not submitted yet",
@@ -2521,6 +2525,8 @@ export const translations: Record<Locale, TranslationShape> = {
       ppeReplacementDue: "{count} من مهمات الوقاية الشخصية بحاجة للاستبدال قريبًا",
       trainingExpired: "{count} من سجلات التدريب منتهية الصلاحية",
       checklistsNotSubmitted: "{count} من قوائم الفحص الشهرية لم تُرسل بعد هذا الشهر",
+      iirAssigned: "FICC رقم {number} ({project}): يجب رفع تقرير الحادث خلال {hours} ساعة.",
+      iirAssignedOverdue: "FICC رقم {number} ({project}): تأخر رفع تقرير الحادث، يرجى رفعه الآن.",
       iirOverdue: "{count} تقرير IIR متأخر — انتهى الموعد النهائي (48 ساعة)",
       dailyKpiMissing: "يومي · مؤشرات الأداء اليومية لليوم ({date}) لم تُرفع بعد",
       weeklyKpiMissing: "أسبوعي · مؤشرات الأداء الأسبوعية للأسبوع المنتهي {date} لم تُرفع بعد",

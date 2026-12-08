@@ -9,6 +9,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Camera, ChevronDown, Filter, ImagePlus, Paperclip, Plus, Search, X } from "lucide-react";
 import { compressImage } from "@/lib/compressImage";
+import { useProfileNames } from "@/lib/profileNames";
 import Badge from "@/components/Badge";
 import { useLanguage } from "@/context/LanguageContext";
 import { useIncidents } from "@/context/IncidentsContext";
@@ -68,7 +69,7 @@ function readFileAsDataUrl(file: File): Promise<string> {
 
 export default function FiccSection() {
   const { t, locale } = useLanguage();
-  const { incidents, isLoading, submitFicc, attachIirFile, setIncidentPhotos, setIirStatus } = useIncidents();
+  const { incidents, isLoading, getById, submitFicc, attachIirFile, setIncidentPhotos, setIirStatus } = useIncidents();
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
   const [showAddModal, setShowAddModal] = useState(false);
@@ -76,7 +77,13 @@ export default function FiccSection() {
   const [category, setCategory] = useState("");
   const [page, setPage] = useState(0);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const selected = useMemo(() => incidents.find((x) => x.id === selectedId) ?? null, [incidents, selectedId]);
+  // Any record, also one the page's project filter hides.
+  const selected = (selectedId && getById(selectedId)) || null;
+  // Opened from a bell notification: /incidents?ficc=<id>.
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("ficc");
+    if (id) setSelectedId(id);
+  }, []);
   const [uploadingId, setUploadingId] = useState<string | null>(null);
   const [uploadError, setUploadError] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -389,6 +396,9 @@ export default function FiccSection() {
           locale={locale}
           onClose={() => setSelectedId(null)}
           onPhotosChange={(photos) => setIncidentPhotos(selected.id, photos)}
+          onAttachIir={selected.iirStatus !== "Closed" ? () => handleAttachClick(selected) : undefined}
+          attaching={uploadingId === selected.id}
+          attachError={uploadError}
           onStatusChange={isAdmin ? (status) => setIirStatus(selected.id, status) : undefined}
         />
       )}
@@ -405,12 +415,19 @@ function FiccDetails({
   locale,
   onClose,
   onPhotosChange,
+  onAttachIir,
+  attaching,
+  attachError,
   onStatusChange,
 }: {
   incident: Incident;
   locale: string;
   onClose: () => void;
   onPhotosChange: (photos: string[]) => Promise<void>;
+  /** While the IIR is not closed: pick the IIR file to upload. */
+  onAttachIir?: () => void;
+  attaching: boolean;
+  attachError: string;
   /** Only passed for admins. */
   onStatusChange?: (status: "Open" | "Closed") => Promise<void>;
 }) {
@@ -427,6 +444,7 @@ function FiccDetails({
     }
   };
   const canEditContent = !!useAuth().user?.canEditContent;
+  const names = useProfileNames();
   const photos = i.incidentPhotos ?? [];
   const photoInput = useRef<HTMLInputElement>(null);
   const [photoBusy, setPhotoBusy] = useState(false);
@@ -520,6 +538,7 @@ function FiccDetails({
           ) : null,
         ],
         ["IIR due", fmt(i.iirDueAt, true)],
+        ["IIR responsible", i.iirAssignedTo ? names.get(i.iirAssignedTo) ?? "…" : null],
         ["IIR submitted", fmt(i.iirSubmissionDate)],
         [
           "IIR file",
@@ -532,6 +551,19 @@ function FiccDetails({
               <Paperclip className="h-3.5 w-3.5" />
               {i.iirFileName || "Download"}
             </a>
+          ) : onAttachIir ? (
+            <span className="block">
+              <button
+                type="button"
+                onClick={onAttachIir}
+                disabled={attaching}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#f36f24] px-3 py-1.5 text-xs font-bold text-white transition hover:opacity-90 disabled:opacity-60"
+              >
+                <Paperclip className="h-3.5 w-3.5" />
+                {attaching ? "Uploading…" : "Upload IIR"}
+              </button>
+              {attachError && <span className="mt-1 block text-xs text-red-500">{attachError}</span>}
+            </span>
           ) : null,
         ],
       ],

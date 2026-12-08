@@ -29,6 +29,8 @@ export interface Incident {
   ficcSubmittedBy: string | null;
   /** Deadline (48h after FICC submission) by which the IIR must be filed. */
   iirDueAt: string | null;
+  /** User asked to upload the IIR (reminded in their bell). */
+  iirAssignedTo: string | null;
   ficcDeadlineEmailSent: boolean;
   /** Report number / incident number shared by the FICC row and its IIR
    *  detail row (see incident_number above) — the link the user asked for
@@ -62,4 +64,6 @@ export interface FiccInput {
   investigationCommenced: boolean;
   /** Site photos (data URLs, already shrunk); the first one shows on the home page. */
   photos: string[];
+  /** User id asked to upload the IIR within 48 hours; "" = nobody. */
+  iirAssignedTo: string;
 }

@@ -6,12 +6,15 @@ import { Incident } from "@/types/incident";
 import { WeeklyKpiRecord } from "@/types/weeklyKpi";
 import { DailyKpiRecord } from "@/types/dailyKpi";
 import { getPermitProgress } from "@/lib/permitProgress";
+import type { IirTask } from "@/lib/useMyIirTasks";
 import { TranslationShape } from "@/lib/i18n";
 
 export interface AppNotification {
   id: string;
   text: string;
   tone: "red" | "amber" | "blue";
+  /** Page it opens when clicked. */
+  href?: string;
 }
 
 /** Must match every `key` in lib/checklists/*.ts (and CHECKLIST_PAGES in
@@ -48,6 +51,7 @@ export function buildNotifications({
   incidents,
   dailyKpi = [],
   weeklyKpi = [],
+  iirTasks = [],
 }: {
   t: TranslationShape;
   project: string;
@@ -61,9 +65,27 @@ export function buildNotifications({
   dailyKpi?: DailyKpiRecord[];
   /** Weekly KPI rows (uploaded, or totalled from daily entries). */
   weeklyKpi?: WeeklyKpiRecord[];
+  /** FICCs whose IIR this user was asked to upload. */
+  iirTasks?: IirTask[];
 }): AppNotification[] {
   const notifications: AppNotification[] = [];
   const now = Date.now();
+
+  // First: Incident Reports this person was asked for in "Add FICC" (48 hours).
+  for (const task of iirTasks) {
+    const due = task.dueAt ? new Date(task.dueAt).getTime() : NaN;
+    const late = due <= now;
+    const hours = Number.isNaN(due) ? 48 : Math.max(1, Math.ceil((due - now) / (60 * 60 * 1000)));
+    notifications.push({
+      id: `iir-task-${task.id}`,
+      text: (late ? t.topbar.iirAssignedOverdue : t.topbar.iirAssigned)
+        .replace("{number}", String(task.incidentNumber))
+        .replace("{project}", [task.projectName, task.category].filter(Boolean).join(" · "))
+        .replace("{hours}", String(hours)),
+      tone: late ? "red" : "amber",
+      href: `/incidents?ficc=${task.id}`,
+    });
+  }
 
   // Permits currently "In Progress" that are ending within 2 hours, or
   // already past their scheduled end time and still awaiting manual closure.

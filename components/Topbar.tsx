@@ -13,6 +13,7 @@ import { useHsePassport } from "@/context/HsePassportContext";
 import { useChecklistSubmissions } from "@/context/ChecklistSubmissionContext";
 import { useIncidents } from "@/context/IncidentsContext";
 import { useWeeklyKpi } from "@/context/WeeklyKpiContext";
+import { useMyIirTasks } from "@/lib/useMyIirTasks";
 import { buildNotifications } from "@/lib/notifications";
 import { BrandMark, SHELL_BG, TOPBAR_HEIGHT } from "@/components/Sidebar";
 
@@ -36,6 +37,7 @@ export default function Topbar({ onMenu }: { onMenu: () => void }) {
   const { submissions: checklistSubmissions } = useChecklistSubmissions();
   const { records: kpiRecords, dailyRecords } = useWeeklyKpi();
   const { incidents } = useIncidents();
+  const iirTasks = useMyIirTasks(incidents);
 
   // `now` starts null so the server-rendered markup and the first client
   // render match (no time-dependent text) — filled in after mount, then
@@ -82,8 +84,9 @@ export default function Topbar({ onMenu }: { onMenu: () => void }) {
       incidents,
       dailyKpi: dailyRecords,
       weeklyKpi: kpiRecords,
+      iirTasks,
     });
-  }, [t, user, permits, employees, ppeRecords, expiredTrainingCount, checklistSubmissions, incidents, dailyRecords, kpiRecords]);
+  }, [t, user, permits, employees, ppeRecords, expiredTrainingCount, checklistSubmissions, incidents, dailyRecords, kpiRecords, iirTasks, now]);
 
   const handleLogout = () => {
     logout();
@@ -177,7 +180,14 @@ export default function Topbar({ onMenu }: { onMenu: () => void }) {
                       key={n.id}
                       className={`rounded-lg px-3 py-2 text-xs font-medium ${TONE_CLASSES[n.tone]}`}
                     >
-                      {n.text}
+                      {/* a plain link: a fresh load, so a FICC added a minute ago is there to open */}
+                      {n.href ? (
+                        <a href={n.href} className="block underline-offset-2 hover:underline">
+                          {n.text}
+                        </a>
+                      ) : (
+                        n.text
+                      )}
                     </li>
                   ))}
                 </ul>

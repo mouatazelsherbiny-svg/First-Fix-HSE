@@ -16,6 +16,7 @@ import { createPortal } from "react-dom";
 import { ImagePlus, X } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 import { compressImage } from "@/lib/compressImage";
+import { supabase } from "@/lib/supabaseClient";
 import { PROJECTS } from "@/lib/mockData";
 import EmployeeTextAutocomplete from "@/components/EmployeeTextAutocomplete";
 import type { FiccInput } from "@/types/incident";
@@ -64,12 +65,30 @@ export default function FiccFormModal({ onClose, onSubmit, embedded = false }: F
     spic: "",
     investigationCommenced: false,
     photos: [],
+    iirAssignedTo: "",
   });
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState("");
 
   const update = <K extends keyof FiccInput>(key: K, value: FiccInput[K]) =>
     setValues((prev) => ({ ...prev, [key]: value }));
+
+  // App users who can be asked for the IIR (it shows in their bell).
+  const [people, setPeople] = useState<{ id: string; name: string; project: string }[]>([]);
+  useEffect(() => {
+    let active = true;
+    supabase
+      .from("profiles")
+      .select("id, full_name, email, project")
+      .eq("is_approved", true)
+      .order("full_name")
+      .then(({ data }) => {
+        if (active) setPeople((data ?? []).map((p) => ({ id: p.id, name: p.full_name || p.email || "—", project: p.project ?? "" })));
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const [readingPhotos, setReadingPhotos] = useState(false);
   const addPhotos = async (files: File[]) => {
@@ -80,7 +99,7 @@ export default function FiccFormModal({ onClose, onSubmit, embedded = false }: F
       const added = await Promise.all(files.map((f) => compressImage(f)));
       setValues((prev) => ({ ...prev, photos: [...prev.photos, ...added] }));
     } catch {
-      setError(ar ? "الصورة دي مش مدعومة، جرّب صورة JPG أو PNG." : "That photo can't be read. Try a JPG or PNG.");
+      setError(ar ? "تعذرت قراءة الصورة، جرّب صورة JPG أو PNG." : "That photo can't be read. Try a JPG or PNG.");
     } finally {
       setReadingPhotos(false);
     }
@@ -235,6 +254,23 @@ export default function FiccFormModal({ onClose, onSubmit, embedded = false }: F
                 onChange={(v) => update("spic", v)}
               />
             </div>
+          </div>
+
+          <div>
+            <label className="label-field" htmlFor="ficc-iir-person">
+              {ar ? "المسؤول عن رفع تقرير الحادث (IIR)" : "Person to upload the Incident Report (IIR)"}
+            </label>
+            <select id="ficc-iir-person" value={values.iirAssignedTo} onChange={(e) => update("iirAssignedTo", e.target.value)} className="input-field">
+              <option value="">{t.common.select}</option>
+              {people.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.project ? `${p.name} · ${p.project}` : p.name}
+                </option>
+              ))}
+            </select>
+            <p className="mt-1 text-xs text-brand-gray">
+              {ar ? "سيظهر له تنبيه في الجرس لرفع التقرير خلال يومين (48 ساعة)." : "They get a bell notification to upload the report within 2 days (48 hours)."}
+            </p>
           </div>
 
           <div>
