@@ -15,6 +15,7 @@ import { useIncidents } from "@/context/IncidentsContext";
 import { useAuth } from "@/context/AuthContext";
 import FiccFormModal from "@/components/ficc/FiccFormModal";
 import { ColumnFilter, useColumnFilters, type FilterColumn } from "@/components/table/ColumnFilter";
+import { monthKey, usePageMonth } from "@/components/table/MonthFilter";
 import { SEARCH_INPUT, TABLE_TITLE, TH_ROW } from "@/components/charts/InjuryStyle";
 import type { FiccInput, Incident } from "@/types/incident";
 
@@ -116,8 +117,11 @@ export default function FiccSection() {
     [incidents]
   );
 
+  // Month chosen in the page header (Incidents page); "" = all.
+  const month = usePageMonth();
   const searched = useMemo(() => {
     const all = [...incidents]
+      .filter((i) => !month || monthKey(i.incidentDate) === month)
       .filter((i) => !category || i.incidentCategory?.trim() === category)
       .sort((a, b) => (b.incidentDate ?? "").localeCompare(a.incidentDate ?? ""));
     const q = query.trim().toLowerCase();
@@ -129,7 +133,7 @@ export default function FiccSection() {
         i.incidentCategory.toLowerCase().includes(q) ||
         String(i.incidentNumber).includes(q)
     );
-  }, [incidents, query, category]);
+  }, [incidents, query, category, month]);
   // Header funnels narrow the searched rows further.
   const columnFilters = useColumnFilters(searched, FICC_FILTERS);
   const ficcRecords = columnFilters.filtered;

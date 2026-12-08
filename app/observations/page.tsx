@@ -12,6 +12,7 @@ import { useAuth } from "@/context/AuthContext";
 import ExportExcelButton from "@/components/ExportExcelButton";
 import { ColumnFilter, useColumnFilters, type FilterColumn } from "@/components/table/ColumnFilter";
 import BackToReports, { presetFromUrl } from "@/components/reports/BackToReports";
+import MonthFilter, { monthKey, monthOptions } from "@/components/table/MonthFilter";
 import { BarList, MonthAreaChart, PILL_SELECT, SEARCH_INPUT, TABLE_TITLE, TH_ROW } from "@/components/charts/InjuryStyle";
 import { PhotoThumbPair, useLinkedPhotosForObservations, type PhotoUrl } from "@/components/observations/ObservationPhotos";
 import { useLanguage } from "@/context/LanguageContext";
@@ -171,8 +172,11 @@ function ObservationsList() {
     };
   }, []);
 
-  // The project filter in the header already narrows `observations`; the text search only narrows the table.
-  const byProject = observations;
+  // The project filter in the header already narrows `observations`; the month filter next to it
+  // narrows the whole page (cards, charts and table); the text search only narrows the table.
+  const [month, setMonth] = useState("");
+  const months = useMemo(() => monthOptions(observations.map((o) => o.createdAt)), [observations]);
+  const byProject = useMemo(() => (month ? observations.filter((o) => monthKey(o.createdAt) === month) : observations), [observations, month]);
 
   const summary = useMemo(() => {
     const active = byProject.filter((o) => o.status !== "Cancelled");
@@ -331,6 +335,7 @@ function ObservationsList() {
         <h1 className="text-xl font-extrabold uppercase tracking-wide sm:text-[30px]">HSE Observations Summary</h1>
         <div className="ms-auto flex flex-wrap items-center justify-end gap-3">
           <ProjectFilter className="!text-white/75" />
+          <MonthFilter value={month} onChange={setMonth} months={months} />
           <ExportExcelButton
             filename={t.list.title}
             sheets={exportSheets}

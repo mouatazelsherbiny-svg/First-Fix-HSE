@@ -5,6 +5,7 @@ import { Montserrat } from "next/font/google";
 import { HardHat } from "lucide-react";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import ProjectFilter from "@/components/ProjectFilter";
+import MonthFilter, { monthKey, monthOptions, PageMonthContext } from "@/components/table/MonthFilter";
 import FiccSection from "@/components/ficc/FiccSection";
 import { BarList } from "@/components/charts/InjuryStyle";
 import { useIncidents } from "@/context/IncidentsContext";
@@ -145,7 +146,11 @@ function runningSeries(times: (number | undefined)[], total: number, start: numb
 // ---------------------------------------------------------------------------
 
 function IncidentsOverview() {
-  const { incidents, isLoading } = useIncidents();
+  const { incidents: allIncidents, isLoading } = useIncidents();
+  // Month filter in the header (next to the project filter): narrows the cards, charts and the FICC table.
+  const [month, setMonth] = useState("");
+  const months = useMemo(() => monthOptions(allIncidents.map((i) => i.incidentDate)), [allIncidents]);
+  const incidents = useMemo(() => (month ? allIncidents.filter((i) => monthKey(i.incidentDate) === month) : allIncidents), [allIncidents, month]);
 
   // The whole page is dark, like Injury and PMV: paint the app's content area black while here.
   useEffect(() => {
@@ -196,8 +201,9 @@ function IncidentsOverview() {
         </span>
         <span className="hidden h-10 w-px bg-gradient-to-b from-transparent via-[#f36f24] to-transparent sm:block" />
         <h1 className="text-xl font-extrabold uppercase tracking-wide sm:text-[30px]">HSE Incident Summary</h1>
-        <div className="ms-auto flex flex-col items-end gap-2.5">
+        <div className="ms-auto flex flex-wrap items-center justify-end gap-3">
           <ProjectFilter className="!text-white/75" />
+          <MonthFilter value={month} onChange={setMonth} months={months} />
         </div>
       </header>
 
@@ -235,7 +241,9 @@ function IncidentsOverview() {
           </div>
 
           {/* ---- FICC records (was its own page) ---- */}
-          <FiccSection />
+          <PageMonthContext.Provider value={month}>
+            <FiccSection />
+          </PageMonthContext.Provider>
         </>
       )}
     </div>
