@@ -237,16 +237,27 @@ function ObservationsList() {
     return counts.slice(0, upTo).map((value, i) => ({ label: MONTHS[i], value }));
   }, [summary.active, shownYear]);
 
+  // A KPI card clicked: the table shows just those records (same rule as the card's number).
+  const [cardFilter, setCardFilter] = useState<"" | "total" | "open" | "closed" | "gp">("");
   const searched = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return byProject;
-    return byProject.filter(
+    const byCard = !cardFilter
+      ? byProject
+      : byProject.filter((o) => {
+          if (o.status === "Cancelled") return false;
+          if (cardFilter === "open") return OPEN_STATUSES.has(o.status);
+          if (cardFilter === "closed") return o.status === "Closed";
+          if (cardFilter === "gp") return isGoodPractice(o);
+          return true;
+        });
+    if (!q) return byCard;
+    return byCard.filter(
       (o) =>
         String(o.reportNumber).includes(q) ||
         o.projectName.toLowerCase().includes(q) ||
         o.observationType.toLowerCase().includes(q)
     );
-  }, [byProject, query]);
+  }, [byProject, query, cardFilter]);
   // Header funnels narrow the searched rows further.
   const columnFilters = useColumnFilters(searched, OBS_FILTERS);
   // Opened from a Reports card (?type=Good Practice): start filtered to that type.
@@ -348,7 +359,20 @@ function ObservationsList() {
       {/* ---- KPI cards ---- */}
       <div className="mb-5 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         {summary.kpis.map((k) => (
-          <KpiCard key={k.key} label={k.label} icon={k.icon} value={k.value} series={k.series} share={k.key === "total" ? 1 : summary.total ? k.value / summary.total : 0} />
+          <KpiCard
+            key={k.key}
+            label={k.label}
+            icon={k.icon}
+            value={k.value}
+            series={k.series}
+            share={k.key === "total" ? 1 : summary.total ? k.value / summary.total : 0}
+            active={cardFilter === k.key}
+            onClick={() => {
+              setCardFilter(k.key as typeof cardFilter);
+              columnFilters.clearAll();
+              document.getElementById("obs-table")?.scrollIntoView({ behavior: "smooth", block: "start" });
+            }}
+          />
         ))}
       </div>
 
@@ -405,9 +429,21 @@ function ObservationsList() {
           </Link>
         </div>
       ) : (
-        <div className={`${CARD} p-4 sm:p-5`} style={{ background: CARD_BG }}>
+        <div id="obs-table" className={`${CARD} scroll-mt-24 p-4 sm:p-5`} style={{ background: CARD_BG }}>
           <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <h2 className={TABLE_TITLE}>Observation Details</h2>
+            <div className="flex flex-wrap items-center gap-3">
+              <h2 className={TABLE_TITLE}>Observation Details</h2>
+              {cardFilter && (
+                <button
+                  type="button"
+                  onClick={() => setCardFilter("")}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#f36f24] bg-[#f36f24]/15 px-3 py-1 text-xs font-bold text-white"
+                  title="Show all"
+                >
+                  {summary.kpis.find((k) => k.key === cardFilter)?.label} ✕
+                </button>
+              )}
+            </div>
             <label className="relative w-full sm:max-w-xs">
               <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-white/50" />
               <input type="text" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t.list.search} className={SEARCH_INPUT} />
@@ -541,9 +577,31 @@ function ChecklistDoc({ className, strokeWidth = 1.3 }: { className?: string; st
   );
 }
 
-function KpiCard({ label, icon: Icon, value, series, share }: { label: string; icon: LucideIcon | typeof ChecklistDoc; value: number; series: number[]; share: number }) {
+function KpiCard({
+  label,
+  icon: Icon,
+  value,
+  series,
+  share,
+  active,
+  onClick,
+}: {
+  label: string;
+  icon: LucideIcon | typeof ChecklistDoc;
+  value: number;
+  series: number[];
+  share: number;
+  active?: boolean;
+  onClick?: () => void;
+}) {
   return (
-    <div className={`${CARD} flex min-w-0 flex-col justify-between gap-3 px-5 pb-4 pt-5`} style={{ background: CARD_BG }}>
+    <button
+      type="button"
+      onClick={onClick}
+      title="Show these records in the table"
+      className={`${CARD} flex min-w-0 flex-col justify-between gap-3 px-5 pb-4 pt-5 text-start transition hover:border-[#f36f24]/70 ${active ? "!border-[#f36f24] shadow-[0_0_18px_rgba(243,111,36,0.35)]" : ""}`}
+      style={{ background: CARD_BG }}
+    >
       <div className="flex items-center gap-4">
         <Icon className="h-9 w-9 shrink-0 text-white/75" strokeWidth={1.4} />
         <div className="min-w-0">
@@ -562,7 +620,7 @@ function KpiCard({ label, icon: Icon, value, series, share }: { label: string; i
           }}
         />
       </div>
-    </div>
+    </button>
   );
 }
 
