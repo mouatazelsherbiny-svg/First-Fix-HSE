@@ -7,6 +7,7 @@
  * written summary, then every report with Edit / Word / PDF.
  */
 
+import { useMonthScoped } from "@/components/table/PageMonth";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -128,7 +129,10 @@ function PerformanceDashboard() {
     };
   }, []);
 
-  const scoped = useProjectScoped(reports, (r) => r.projectName);
+  const scoped = useMonthScoped(
+    useProjectScoped(reports, (r) => r.projectName),
+    (r) => r.assessmentDate
+  );
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
     return scoped

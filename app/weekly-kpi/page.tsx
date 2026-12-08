@@ -7,6 +7,7 @@
  *  - KPI's Details: the weekly KPI records table.
  */
 
+import { useMonthScoped } from "@/components/table/PageMonth";
 import { useEffect, useState } from "react";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import PageTitle from "@/components/PageTitle";
@@ -67,7 +68,8 @@ function WeeklyKpi() {
 }
 
 function Dashboard({ loadingText }: { loadingText: string }) {
-  const { records, isLoading } = useWeeklyKpi();
+  const { records: allRecords, isLoading } = useWeeklyKpi();
+  const records = useMonthScoped(allRecords, (r) => r.date);
   const { hero } = useHomeDashboard();
 
   if (isLoading) {

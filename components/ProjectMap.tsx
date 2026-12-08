@@ -1,5 +1,6 @@
 "use client";
 
+import { useMonthScoped } from "@/components/table/PageMonth";
 import { useMemo } from "react";
 import { MapContainer, TileLayer, Marker, Popup, Tooltip } from "react-leaflet";
 import L from "leaflet";
@@ -34,7 +35,7 @@ function pinIcon(count: number) {
 }
 
 export default function ProjectMap() {
-  const { permits } = usePermits();
+  const permits = useMonthScoped(usePermits().permits, (p) => p.startDate || p.createdAt);
   const { t, locale } = useLanguage();
 
   const counts = useMemo(() => {

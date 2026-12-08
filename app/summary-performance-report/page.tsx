@@ -1,5 +1,6 @@
 "use client";
 
+import { useMonthScoped } from "@/components/table/PageMonth";
 import { useEffect, useMemo, useRef, useState } from "react";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import { useLanguage } from "@/context/LanguageContext";
@@ -23,9 +24,13 @@ export default function SummaryPerformanceReportPage() {
 
 function SummaryPerformanceReport() {
   const { t } = useLanguage();
-  const { disciplinaryRecords, ppeRecords, fetchTrainingFor } = useHsePassport();
-  const [training, setTraining] = useState<TrainingCourseRecord[]>([]);
-  const { observations } = useObservations();
+  const passport = useHsePassport();
+  const { fetchTrainingFor } = passport;
+  const [allTraining, setTraining] = useState<TrainingCourseRecord[]>([]);
+  const disciplinaryRecords = useMonthScoped(passport.disciplinaryRecords, (r) => r.date);
+  const ppeRecords = useMonthScoped(passport.ppeRecords, (r) => r.dateReceived);
+  const training = useMonthScoped(allTraining, (r) => r.date);
+  const observations = useMonthScoped(useObservations().observations, (o) => o.createdAt);
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
   const [query, setQuery] = useState("");

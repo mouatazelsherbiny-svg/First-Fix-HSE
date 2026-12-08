@@ -8,7 +8,10 @@
  * new form), with a "Reports Dashboard" button back here.
  */
 
-import { useEffect, useState } from "react";
+import { useReportMonths, useSelectedMonth } from "@/components/table/PageMonth";
+import { useObservations } from "@/context/ObservationsContext";
+import { useChecklistSubmissions } from "@/context/ChecklistSubmissionContext";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   CalendarDays,
@@ -47,10 +50,30 @@ const REPORTS: { label: string; icon: LucideIcon; tab?: "daily" | "monthly"; hre
   { label: "Incident Report", icon: FileSearch, href: "/iir?from=reports", fill: 0.75 },
 ];
 
+const DATE_COLUMN: Record<string, string> = {
+  observations: "created_at",
+  daily_kpi_records: "date",
+  checklist_submissions: "inspection_date",
+  iir_reports: "incident_date",
+};
+
 /** Count of one table's rows, narrowed to the selected project. */
-async function countRows(table: string, project: string, extra?: (q: any) => any): Promise<number> { // eslint-disable-line @typescript-eslint/no-explicit-any
+async function countRows(table: string, project: string, month: string, extra?: (q: any) => any): Promise<number> { // eslint-disable-line @typescript-eslint/no-explicit-any
   let q = supabase.from(table).select("id", { count: "exact", head: true });
   if (project) q = q.eq("project_name", project);
+  if (month) {
+    const [y, m] = month.split("-").map(Number);
+    const next = m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`;
+    const days = [`${month}-01`, `${next}-01`];
+    // Timestamps by the local month, as the tables show them.
+    const times = [new Date(y, m - 1, 1).toISOString(), new Date(y, m, 1).toISOString()];
+    const col = DATE_COLUMN[table];
+    if (table === "observations") q = q.gte(col, times[0]).lt(col, times[1]);
+    else if (table === "iir_reports")
+      // An IIR without an incident date counts in the month it was filed (as in its list).
+      q = q.or(`and(${col}.gte.${days[0]},${col}.lt.${days[1]}),and(${col}.is.null,created_at.gte.${times[0]},created_at.lt.${times[1]})`);
+    else q = q.gte(col, days[0]).lt(col, days[1]);
+  }
   if (extra) q = extra(q);
   const { count } = await q;
   return count ?? 0;
@@ -58,18 +81,22 @@ async function countRows(table: string, project: string, extra?: (q: any) => any
 
 function useReportCounts() {
   const { project } = useProjectFilter();
+  const month = useSelectedMonth();
+  const { observations } = useObservations();
+  const { submissions } = useChecklistSubmissions();
+  useReportMonths(useMemo(() => [...observations.map((o) => o.createdAt), ...submissions.map((s) => s.inspectionDate)], [observations, submissions]));
   const [counts, setCounts] = useState<Partial<Record<CountKey, number>>>({});
   useEffect(() => {
     let active = true;
     const jobs: [CountKey, Promise<number>][] = [
-      ["obs", countRows("observations", project, (q) => q.neq("observation_type", "Good Practice"))],
-      ["good", countRows("observations", project, (q) => q.eq("observation_type", "Good Practice"))],
-      ["kpi", countRows("daily_kpi_records", project)],
-      ["sh", countRows("checklist_submissions", project, (q) => q.eq("template_key", "safetyHealth"))],
-      ["env", countRows("checklist_submissions", project, (q) => q.eq("template_key", "environmental"))],
-      ["tc", countRows("checklist_submissions", project, (q) => q.eq("template_key", "tcEnergization"))],
-      ["fire", countRows("checklist_submissions", project, (q) => q.eq("template_key", "fireAssessment"))],
-      ["iir", countRows("iir_reports", project)],
+      ["obs", countRows("observations", project, month, (q) => q.neq("observation_type", "Good Practice"))],
+      ["good", countRows("observations", project, month, (q) => q.eq("observation_type", "Good Practice"))],
+      ["kpi", countRows("daily_kpi_records", project, month)],
+      ["sh", countRows("checklist_submissions", project, month, (q) => q.eq("template_key", "safetyHealth"))],
+      ["env", countRows("checklist_submissions", project, month, (q) => q.eq("template_key", "environmental"))],
+      ["tc", countRows("checklist_submissions", project, month, (q) => q.eq("template_key", "tcEnergization"))],
+      ["fire", countRows("checklist_submissions", project, month, (q) => q.eq("template_key", "fireAssessment"))],
+      ["iir", countRows("iir_reports", project, month)],
     ];
     Promise.all(jobs.map(([k, p]) => p.then((n) => [k, n] as const).catch(() => [k, 0] as const))).then((rows) => {
       if (active) setCounts(Object.fromEntries(rows));
@@ -77,7 +104,7 @@ function useReportCounts() {
     return () => {
       active = false;
     };
-  }, [project]);
+  }, [project, month]);
   return counts;
 }
 
@@ -100,6 +127,7 @@ function Bar({ fill }: { fill: number }) {
 
 export default function ReportsLanding({ onOpen }: { onOpen: (tab: "daily" | "monthly") => void }) {
   const counts = useReportCounts();
+  const month = useSelectedMonth();
   const max = Math.max(1, ...Object.values(counts).map((n) => n ?? 0));
 
   return (
@@ -111,7 +139,7 @@ export default function ReportsLanding({ onOpen }: { onOpen: (tab: "daily" | "mo
           return (
             <Link
               key={c.key}
-              href={c.href}
+              href={month ? `${c.href}&month=${month}` : c.href}
               className="group flex items-center gap-3 rounded-2xl border border-white/15 bg-[#141414] px-4 py-4 transition hover:border-[#ff6a13]/70 hover:shadow-[0_0_18px_rgba(255,106,19,0.25)]"
             >
               <c.icon className="h-9 w-9 shrink-0 text-white" strokeWidth={1.6} />

@@ -6,6 +6,7 @@
  * its scores / findings / status and report links, then the open findings.
  */
 
+import { useMonthScoped } from "@/components/table/PageMonth";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -116,7 +117,10 @@ function HseAuditDashboard() {
     };
   }, []);
 
-  const scoped = useProjectScoped(audits, (a) => a.projectName);
+  const scoped = useMonthScoped(
+    useProjectScoped(audits, (a) => a.projectName),
+    (a) => a.auditDate
+  );
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
     return scoped

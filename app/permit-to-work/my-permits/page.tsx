@@ -1,5 +1,6 @@
 "use client";
 
+import { useMonthScoped } from "@/components/table/PageMonth";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import ProtectedRoute from "@/components/ProtectedRoute";
@@ -27,9 +28,12 @@ function MyPermitsList() {
 
   const project = user?.project ?? "KSP";
 
-  const projectPermits = useMemo(
+  const projectPermits = useMonthScoped(
+    useMemo(
     () => permits.filter((p) => p.projectName === project),
     [permits, project]
+    ),
+    (p) => p.startDate || p.createdAt
   );
 
   const filtered = useMemo(() => {

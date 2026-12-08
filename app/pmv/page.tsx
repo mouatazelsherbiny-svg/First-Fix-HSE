@@ -1,5 +1,6 @@
 "use client";
 
+import PageMonthFilter from "@/components/table/PageMonth";
 import { useEffect, useState } from "react";
 import { Montserrat } from "next/font/google";
 import {
@@ -125,7 +126,10 @@ function PmvPageContent() {
           <h1 className="text-xl font-extrabold uppercase tracking-wide sm:text-[30px]">Plant, Machinery, and Vehicles</h1>
         </div>
         <div className="ms-auto flex flex-col items-end gap-2.5">
-          <ProjectFilter className="!text-white/75" />
+          <div className="flex flex-wrap items-center justify-end gap-3">
+            <ProjectFilter className="!text-white/75" />
+            <PageMonthFilter />
+          </div>
           <div className="flex flex-wrap items-center justify-end gap-3">
             {/* Dashboard and Equipment Register together; Logistic (PMV) on its own as a separate choice. */}
             <div className="inline-flex rounded-xl border border-white/10 bg-white/[0.04] p-1">

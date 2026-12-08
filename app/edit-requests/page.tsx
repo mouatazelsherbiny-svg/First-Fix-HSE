@@ -1,5 +1,6 @@
 "use client";
 
+import { useMonthScoped } from "@/components/table/PageMonth";
 import { useState } from "react";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import ComingSoonPage from "@/components/ComingSoonPage";
@@ -21,7 +22,8 @@ export default function EditRequestsPage() {
 function EditRequestsList() {
   const { t, locale } = useLanguage();
   const { user } = useAuth();
-  const { requests, isLoading, updateStatus } = useEditRequests();
+  const { requests: allRequests, isLoading, updateStatus } = useEditRequests();
+  const requests = useMonthScoped(allRequests, (r) => r.createdAt);
   const [busyId, setBusyId] = useState<string | null>(null);
 
   if (user?.role !== "admin") {

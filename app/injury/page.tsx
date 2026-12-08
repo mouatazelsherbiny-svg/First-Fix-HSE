@@ -1,5 +1,6 @@
 "use client";
 
+import PageMonthFilter, { useMonthScoped } from "@/components/table/PageMonth";
 import { useEffect, useMemo, useState } from "react";
 import { Montserrat } from "next/font/google";
 import {
@@ -91,7 +92,8 @@ function InjuryOverview() {
     };
   }, []);
 
-  const injuries = useMemo(() => incidents.filter((i) => i.recordType === "Injury"), [incidents]);
+  const allInjuries = useMemo(() => incidents.filter((i) => i.recordType === "Injury"), [incidents]);
+  const injuries = useMonthScoped(allInjuries, (i) => i.incidentDate);
 
   // Years with injuries, newest first; the page opens on the latest one.
   const years = useMemo(() => {
@@ -220,6 +222,7 @@ function InjuryOverview() {
           )}
           {/* App-wide project filter, moved into this header (hidden above the page). */}
           <ProjectFilter className="!text-white/75" />
+            <PageMonthFilter />
         </div>
       </header>
 

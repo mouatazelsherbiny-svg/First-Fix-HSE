@@ -1,5 +1,6 @@
 "use client";
 
+import { useMonthScoped } from "@/components/table/PageMonth";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { FileDown, FileText, Loader2, Pencil } from "lucide-react";
@@ -25,7 +26,8 @@ export default function MyChecklistPage() {
 function MyChecklistList() {
   const { t } = useLanguage();
   const { user } = useAuth();
-  const { submissions, isLoading } = useChecklistSubmissions();
+  const { submissions: allSubmissions, isLoading } = useChecklistSubmissions();
+  const submissions = useMonthScoped(allSubmissions, (s) => s.inspectionDate);
   const [query, setQuery] = useState("");
   const [exportingId, setExportingId] = useState<string | null>(null);
 

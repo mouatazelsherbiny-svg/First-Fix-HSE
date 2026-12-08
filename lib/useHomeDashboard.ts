@@ -6,6 +6,9 @@
  * app/layout.tsx. Read-only: no extra Supabase queries are issued here.
  */
 
+import { monthKey } from "@/components/table/MonthFilter";
+import { useReportMonths, useSelectedMonth } from "@/components/table/PageMonth";
+import { useTrainingByMonth } from "@/lib/useTrainingByMonth";
 import { useMemo } from "react";
 import { useObservations } from "@/context/ObservationsContext";
 import { useIncidents } from "@/context/IncidentsContext";
@@ -153,11 +156,15 @@ export function computeHomeDashboard(
   observations: Observation[],
   incidents: Incident[],
   kpi: WeeklyKpiRecord[],
-  trainingHours = 0
+  trainingHours = 0,
+  /** "2026-11" narrows safe hours and the latest incidents to that month; "" = all. */
+  month = ""
 ): Omit<HomeDashboardData, "isLoading"> {
   // ---- Hero stats ----------------------------------------------------------
-  const totalSafeWorkHours = kpi.reduce((s, r) => s + (r.totalSafeWorkHours || 0), 0);
-  const safeHoursAsOf = kpi.reduce<string | null>(
+  const kpiShown = month ? kpi.filter((r) => monthKey(r.date) === month) : kpi;
+  const incidentsShown = month ? incidents.filter((i) => monthKey(i.incidentDate) === month) : incidents;
+  const totalSafeWorkHours = kpiShown.reduce((s, r) => s + (r.totalSafeWorkHours || 0), 0);
+  const safeHoursAsOf = kpiShown.reduce<string | null>(
     (latest, r) => (!latest || (r.date && r.date > latest) ? r.date || latest : latest),
     null
   );
@@ -178,7 +185,7 @@ export function computeHomeDashboard(
   ]);
 
   // ---- Latest incidents ----------------------------------------------------
-  const latestIncidents: LatestIncident[] = [...incidents]
+  const latestIncidents: LatestIncident[] = [...incidentsShown]
     .sort(
       (a, b) =>
         (toTime(b.incidentDate) ?? toTime(b.createdAt) ?? 0) -
@@ -330,11 +337,16 @@ export function useHomeDashboard(): HomeDashboardData {
   const { incidents, isLoading: incLoading } = useIncidents();
   const { records, isLoading: kpiLoading } = useWeeklyKpi();
   const { trainingSummary, isLoading: passportLoading } = useHsePassport();
-  const trainingHours = trainingSummary?.hours ?? 0;
+  // The page's month filter: safe hours, training hours and latest incidents.
+  // "Days since …" always counts to today.
+  const month = useSelectedMonth();
+  useReportMonths(useMemo(() => [...incidents.map((i) => i.incidentDate), ...records.map((r) => r.date)], [incidents, records]));
+  const trainingMonths = useTrainingByMonth(!!month);
+  const trainingHours = month ? Number(trainingMonths.find((m) => m.month === month)?.hours ?? 0) : trainingSummary?.hours ?? 0;
 
   const data = useMemo(
-    () => computeHomeDashboard(observations, incidents, records, trainingHours),
-    [observations, incidents, records, trainingHours]
+    () => computeHomeDashboard(observations, incidents, records, trainingHours, month),
+    [observations, incidents, records, trainingHours, month]
   );
 
   return { isLoading: obsLoading || incLoading || kpiLoading || passportLoading, ...data };

@@ -1,5 +1,6 @@
 "use client";
 
+import PageMonthFilter from "@/components/table/PageMonth";
 import { useEffect } from "react";
 import Link from "next/link";
 import { Montserrat } from "next/font/google";
@@ -63,6 +64,7 @@ export default function PassportShell({
         <div className="ms-auto flex flex-col items-end gap-2.5">
           <div className="flex flex-wrap items-center justify-end gap-3">
             <ProjectFilter className="!text-white/75" />
+            <PageMonthFilter />
             {actions}
           </div>
           <PassportTabs />

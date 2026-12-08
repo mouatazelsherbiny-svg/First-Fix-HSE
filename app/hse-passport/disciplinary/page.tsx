@@ -1,5 +1,6 @@
 "use client";
 
+import { useMonthScoped } from "@/components/table/PageMonth";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -58,7 +59,8 @@ export default function DisciplinaryActionPage() {
 
 function DisciplinaryActionContent() {
   const { t } = useLanguage();
-  const { disciplinaryRecords, addDisciplinaryRecord, employees } = useHsePassport();
+  const { disciplinaryRecords: allRecords, addDisciplinaryRecord, employees } = useHsePassport();
+  const disciplinaryRecords = useMonthScoped(allRecords, (r) => r.date);
 
   const [query, setQuery] = useState("");
   const [selectedEmployee, setSelectedEmployee] = useState<EmployeeRecord | null>(null);

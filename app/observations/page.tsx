@@ -11,7 +11,7 @@ import ConfirmDialog from "@/components/ConfirmDialog";
 import { useAuth } from "@/context/AuthContext";
 import ExportExcelButton from "@/components/ExportExcelButton";
 import { ColumnFilter, useColumnFilters, type FilterColumn } from "@/components/table/ColumnFilter";
-import BackToReports, { presetFromUrl } from "@/components/reports/BackToReports";
+import BackToReports, { presetFromUrl, useFromReports } from "@/components/reports/BackToReports";
 import MonthFilter, { monthKey, monthOptions } from "@/components/table/MonthFilter";
 import { BarList, MonthAreaChart, PILL_SELECT, SEARCH_INPUT, TABLE_TITLE, TH_ROW } from "@/components/charts/InjuryStyle";
 import { PhotoThumbPair, useLinkedPhotosForObservations, type PhotoUrl } from "@/components/observations/ObservationPhotos";
@@ -265,8 +265,21 @@ function ObservationsList() {
   useEffect(() => {
     const preset = presetFromUrl("type");
     if (preset) setTypeFilter([preset]);
+    const presetMonth = presetFromUrl("month");
+    if (/^\d{4}-\d{2}$/.test(presetMonth)) setMonth(presetMonth);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // …and straight at the Observation Details table, once it is on the page.
+  const fromReports = useFromReports();
+  const tableReady = !isLoading && byProject.length > 0;
+  useEffect(() => {
+    if (!fromReports || !tableReady) return;
+    const jump = () => document.getElementById("obs-table")?.scrollIntoView({ block: "start" });
+    jump();
+    // Again once the charts above have taken their final height.
+    const timer = setTimeout(jump, 400);
+    return () => clearTimeout(timer);
+  }, [fromReports, tableReady]);
   const filtered = columnFilters.filtered;
 
   // Keep the rendered table light — page the (already client-filtered) results.

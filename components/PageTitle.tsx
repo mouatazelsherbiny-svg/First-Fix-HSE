@@ -6,6 +6,7 @@
  * white capitals, and on the right the page's buttons plus the project filter.
  */
 
+import PageMonthFilter, { useHasPageMonth } from "@/components/table/PageMonth";
 import { createContext, useContext, useEffect, useLayoutEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
@@ -37,6 +38,7 @@ export default function PageTitle({
   className?: string;
 }) {
   const { show, claim } = useContext(HeaderFilterContext);
+  const hasMonth = useHasPageMonth();
   const [mobile, setMobile] = useState(false);
   useEffect(() => setMobile(inMobileApp(window.location.pathname)), []);
   useLayoutEffect(() => (show ? claim() : undefined), [show, claim]);
@@ -66,10 +68,11 @@ export default function PageTitle({
           <h1 className="text-xl font-extrabold uppercase tracking-wide sm:text-[30px]">{title}</h1>
         </>
       )}
-      {(children || show) && (
+      {(children || show || hasMonth) && (
         <div className="ms-auto flex flex-wrap items-center justify-end gap-2.5">
           {children}
           {show && <ProjectFilter className="!text-white/75" />}
+          <PageMonthFilter />
         </div>
       )}
     </header>

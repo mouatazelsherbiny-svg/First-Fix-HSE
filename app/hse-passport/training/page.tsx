@@ -1,5 +1,7 @@
 "use client";
 
+import { useMonthScoped, useReportMonths, useSelectedMonth } from "@/components/table/PageMonth";
+import { useTrainingByMonth } from "@/lib/useTrainingByMonth";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import ProtectedRoute from "@/components/ProtectedRoute";
@@ -33,7 +35,11 @@ function TrainingContent() {
   const [showAddForm, setShowAddForm] = useState(false);
   // The selected employee's history, fetched on demand — the training table
   // holds the whole company's records (~90k rows), so it is never loaded whole.
-  const [records, setRecords] = useState<TrainingCourseRecord[]>([]);
+  const [allRecords, setRecords] = useState<TrainingCourseRecord[]>([]);
+  const records = useMonthScoped(allRecords, (r) => r.date);
+  const month = useSelectedMonth();
+  const trainingMonths = useTrainingByMonth();
+  useReportMonths(useMemo(() => trainingMonths.map((m) => `${m.month}-01`), [trainingMonths]));
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
@@ -59,7 +65,9 @@ function TrainingContent() {
         valid: records.filter((r) => r.status === "Valid").length,
         expired: records.filter((r) => r.status === "Expired").length,
       }
-    : trainingSummary;
+    : month
+      ? trainingMonths.find((m) => m.month === month) ?? null
+      : trainingSummary;
 
   const totalCourses = records.length;
   const totalHours = records.reduce((a, r) => a + r.hours, 0);

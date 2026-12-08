@@ -8,6 +8,7 @@
  * in view and the rest by scrolling.
  */
 
+import { useMonthScoped } from "@/components/table/PageMonth";
 import { useEffect, useMemo, useState } from "react";
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { KpiPanel } from "@/components/kpi/KpiDashboard";
@@ -20,7 +21,7 @@ const RED_BELOW = 50;
 const TARGET = 70;
 
 interface MonthlyResult {
-  projectName: string;
+  projectName: string; date: string | null;
   pct: number;
 }
 
@@ -32,7 +33,7 @@ export default function AuditScoreChart() {
     let active = true;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     fetchAllRows<any>("checklist_submissions", (q) =>
-      q.select("id,project_name,grand_scored,grand_possible,grand_pct").order("id")
+      q.select("id,project_name,inspection_date,grand_scored,grand_possible,grand_pct").order("id")
     )
       .then(
         (rows) =>
@@ -41,6 +42,7 @@ export default function AuditScoreChart() {
             rows
               .map((r) => ({
                 projectName: String(r.project_name ?? "").trim(),
+                date: (r.inspection_date ?? null) as string | null,
                 // Exact result of the report (scored / possible); fall back to the saved %.
                 pct: Number(r.grand_possible) > 0 ? (Number(r.grand_scored) / Number(r.grand_possible)) * 100 : Number(r.grand_pct),
               }))
@@ -54,7 +56,10 @@ export default function AuditScoreChart() {
     };
   }, []);
 
-  const scoped = useProjectScoped(results, (r) => r.projectName);
+  const scoped = useMonthScoped(
+    useProjectScoped(results, (r) => r.projectName),
+    (r) => r.date
+  );
   const target = TARGET;
   const rows = useMemo(() => {
     const by = new Map<string, number[]>();

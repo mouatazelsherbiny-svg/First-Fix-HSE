@@ -6,6 +6,8 @@
  * Remarks with its dates; a re-issue within 6 months turns the row red.
  */
 
+import { monthKey } from "@/components/table/MonthFilter";
+import { useReportMonths, useSelectedMonth } from "@/components/table/PageMonth";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, Footprints, Glasses, Hand, HardHat, Package, Repeat, Shirt, Upload, Users, X } from "lucide-react";
 import ProtectedRoute from "@/components/ProtectedRoute";
@@ -102,9 +104,17 @@ function PpeContent() {
 
   const analyzed = useMemo(() => rows.map((r) => ({ row: r, a: analyzeRow(r) })), [rows]);
 
+  // Month filter: people issued PPE that month (their remarks still cover the whole history).
+  const month = useSelectedMonth();
+  useReportMonths(useMemo(() => rows.flatMap((r) => PPE_ITEMS.flatMap((i) => r.items[i]?.dates ?? [])), [rows]));
   const inProject = useMemo(
-    () => (project ? analyzed.filter(({ row }) => row.project.split(" / ").includes(project)) : analyzed),
-    [analyzed, project]
+    () =>
+      analyzed.filter(
+        ({ row }) =>
+          (!project || row.project.split(" / ").includes(project)) &&
+          (!month || PPE_ITEMS.some((i) => row.items[i]?.dates.some((d) => monthKey(d) === month)))
+      ),
+    [analyzed, project, month]
   );
 
   const filtered = useMemo(() => {
@@ -117,12 +127,14 @@ function PpeContent() {
     });
   }, [inProject, query, view]);
 
-  useEffect(() => setLimit(PAGE), [query, view, project]);
+  useEffect(() => setLimit(PAGE), [query, view, project, month]);
 
   const totals = useMemo(
     () => ({
       employees: inProject.length,
-      issues: inProject.reduce((s, x) => s + x.a.totalIssues, 0),
+      issues: month
+        ? inProject.reduce((s, x) => s + PPE_ITEMS.reduce((n, i) => n + (x.row.items[i]?.dates.filter((d) => monthKey(d) === month).length ?? 0), 0), 0)
+        : inProject.reduce((s, x) => s + x.a.totalIssues, 0),
       repeat: inProject.filter((x) => x.a.repeats.length > 0).length,
       early: inProject.filter((x) => x.a.earlyItems.length > 0).length,
       // Times each item was issued (a cell with no date still counts once).
@@ -131,12 +143,13 @@ function PpeContent() {
           item,
           inProject.reduce((s, x) => {
             const issue = x.row.items[item];
+            if (month) return s + (issue?.dates.filter((d) => monthKey(d) === month).length ?? 0);
             return s + (issue ? Math.max(1, issue.dates.length) : 0);
           }, 0),
         ])
       ) as Record<PpeItem, number>,
     }),
-    [inProject]
+    [inProject, month]
   );
 
   const exportSheets = useMemo(

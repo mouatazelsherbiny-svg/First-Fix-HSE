@@ -6,6 +6,7 @@
  * per-log bespoke markup. Manages its own add/edit modal state.
  */
 
+import { useMonthScoped } from "@/components/table/PageMonth";
 import { useState } from "react";
 import { Pencil, Plus } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
@@ -13,15 +14,29 @@ import type { PmvLogDefinition, PmvLogColumn } from "@/lib/pmvLogs";
 import { usePmvLogRecords, type PmvLogRow } from "@/lib/usePmvLogRecords";
 import PmvLogFormModal from "./PmvLogFormModal";
 
+const NO_ROWS: PmvLogRow[] = [];
+const LOG_DATE: Record<string, string> = {
+  operationLog: "date",
+  downtimeLog: "date_reported",
+  dieselIssuance: "date",
+  dieselStock: "date",
+  equipmentLog: "date",
+  scheduledMaintenance: "next_maintenance_date",
+};
+
 export default function PmvLogTable({
   definition,
 }: {
   definition: PmvLogDefinition;
 }) {
   const { t, locale } = useLanguage();
-  const { rows, isLoading, error, addRow, updateRow } = usePmvLogRecords(
+  const { rows: allRows, isLoading, error, addRow, updateRow } = usePmvLogRecords(
     definition.table
   );
+  // Month filter: the log's own date. Registers (assets, operators) are lists, not dated entries.
+  const dateKey = LOG_DATE[definition.key];
+  const dated = useMonthScoped(dateKey ? allRows : NO_ROWS, (r) => r[dateKey ?? ""]);
+  const rows = dateKey ? dated : allRows;
   // undefined = modal closed, null = add new, a row = editing that row
   const [modalRow, setModalRow] = useState<PmvLogRow | null | undefined>(
     undefined

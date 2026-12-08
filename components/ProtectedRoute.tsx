@@ -1,5 +1,6 @@
 "use client";
 
+import { PageMonthProvider } from "@/components/table/PageMonth";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Montserrat } from "next/font/google";
 import { usePathname, useRouter } from "next/navigation";
@@ -92,7 +93,9 @@ export default function ProtectedRoute({
     if (!isAllowedInMobile(pathname)) return null; // on its way to the phone app's home
     return (
       <MobileShell className={montserrat.className}>
-        <HeaderFilterContext.Provider value={headerFilter}>{children}</HeaderFilterContext.Provider>
+        <PageMonthProvider>
+          <HeaderFilterContext.Provider value={headerFilter}>{children}</HeaderFilterContext.Provider>
+        </PageMonthProvider>
       </MobileShell>
     );
   }
@@ -113,7 +116,9 @@ export default function ProtectedRoute({
             </div>
           )}
           <HeaderFilterContext.Provider value={headerFilter}>
-            <ScrollReveal>{children}</ScrollReveal>
+            <PageMonthProvider>
+              <ScrollReveal>{children}</ScrollReveal>
+            </PageMonthProvider>
           </HeaderFilterContext.Provider>
         </div>
       </main>

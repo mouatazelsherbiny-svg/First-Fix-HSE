@@ -1,5 +1,6 @@
 "use client";
 
+import { useMonthScoped } from "@/components/table/PageMonth";
 import { useMemo } from "react";
 import dynamic from "next/dynamic";
 import ProtectedRoute from "@/components/ProtectedRoute";
@@ -30,7 +31,8 @@ export default function ProjectMapPage() {
 
 function ProjectMapContent() {
   const { t } = useLanguage();
-  const { permits, isLoading } = usePermits();
+  const { permits: allPermits, isLoading } = usePermits();
+  const permits = useMonthScoped(allPermits, (p) => p.startDate || p.createdAt);
 
   const counts = useMemo(() => {
     const map = new Map<string, number>();

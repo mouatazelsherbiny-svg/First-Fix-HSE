@@ -13,6 +13,8 @@
  * beyond swapping its data source to this hook.
  */
 
+import { monthKey } from "@/components/table/MonthFilter";
+import { useReportMonths, useSelectedMonth } from "@/components/table/PageMonth";
 import { useEffect, useState } from "react";
 import { useProjectFilter } from "@/context/ProjectFilterContext";
 import { fetchAllRows } from "@/lib/supabaseClient";
@@ -132,6 +134,11 @@ export function usePmvDashboard(ownership: PmvOwnershipFilter = "all"): PmvDashb
   const [data, setData] = useState<LiveData>(EMPTY_DATA);
   const [isLoading, setIsLoading] = useState(true);
   const { project } = useProjectFilter();
+  // Month filter: inspections due and documents expiring in that month. The fleet
+  // and operator counts are today's status, so they don't change.
+  const month = useSelectedMonth();
+  const [dates, setDates] = useState<string[]>([]);
+  useReportMonths(dates);
 
   useEffect(() => {
     let active = true;
@@ -197,6 +204,7 @@ export function usePmvDashboard(ownership: PmvOwnershipFilter = "all"): PmvDashb
           .map((m) => ({ m, days: daysUntil(m.next_maintenance_date) }))
           .filter(
             ({ m, days }) =>
+              month ? monthKey(m.next_maintenance_date) === month :
               m.current_maintenance_status === "Overdue" || (days !== null && days <= INSPECTION_WINDOW_DAYS)
           )
           .map(({ m, days }) => {
@@ -259,12 +267,16 @@ export function usePmvDashboard(ownership: PmvOwnershipFilter = "all"): PmvDashb
           totalDocuments += withDate.length;
           return {
             documentType: d.documentType,
-            count: withDate.filter((r) => isExpiringOrExpired(r[d.field])).length,
+            count: withDate.filter((r) => (month ? monthKey(String(r[d.field])) === month : isExpiringOrExpired(r[d.field]))).length,
             logKey: d.logKey,
           };
         });
         const expiringDocumentsCount = expiringDocuments.reduce((a, r) => a + r.count, 0);
         const upcomingInspections = dueRows.slice(0, 10);
+        setDates([
+          ...maintenance.map((m) => m.next_maintenance_date),
+          ...docSpecs.flatMap((d) => d.rows.map((r) => r[d.field])),
+        ].filter(Boolean).map(String));
 
         setData({
           summary: {
@@ -295,7 +307,7 @@ export function usePmvDashboard(ownership: PmvOwnershipFilter = "all"): PmvDashb
     return () => {
       active = false;
     };
-  }, [project, ownership]);
+  }, [project, ownership, month]);
 
   return { ...data, isLoading };
 }

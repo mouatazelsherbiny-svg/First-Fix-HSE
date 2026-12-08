@@ -5,6 +5,7 @@
  * filters, Excel export, "New"), using the full height of the page.
  */
 
+import { useMonthScoped } from "@/components/table/PageMonth";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import ExportExcelButton from "@/components/ExportExcelButton";
@@ -29,7 +30,8 @@ const KPI_FILTERS: FilterColumn<WeeklyKpiRecord>[] = [
 
 export default function KpiData() {
   const { t } = useLanguage();
-  const { records, isLoading } = useWeeklyKpi();
+  const { records: allRecords, isLoading } = useWeeklyKpi();
+  const records = useMonthScoped(allRecords, (r) => r.date);
   const [query, setQuery] = useState("");
   
   const searched = useMemo(() => {

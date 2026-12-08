@@ -1,5 +1,6 @@
 "use client";
 
+import { useMonthScoped } from "@/components/table/PageMonth";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -22,7 +23,8 @@ export default function PermitToWorkPage() {
 
 function PermitList() {
   const { t, locale } = useLanguage();
-  const { permits, isLoading } = usePermits();
+  const { permits: allPermits, isLoading } = usePermits();
+  const permits = useMonthScoped(allPermits, (p) => p.startDate || p.createdAt);
   const [query, setQuery] = useState("");
   const router = useRouter();
 

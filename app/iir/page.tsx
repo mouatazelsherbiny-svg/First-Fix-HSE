@@ -2,6 +2,7 @@
 
 /** IIR — Incident Investigation Reports (main app, admin only): every report, open / Word / PDF, and New IIR. */
 
+import { useMonthScoped } from "@/components/table/PageMonth";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -48,7 +49,10 @@ function IirList() {
     load();
   }, []);
 
-  const scoped = useProjectScoped(rows, (r) => r.data.project);
+  const scoped = useMonthScoped(
+    useProjectScoped(rows, (r) => r.data.project),
+    (r) => r.data.incidentDate || r.createdAt
+  );
   const list = useMemo(() => {
     const q = query.trim().toLowerCase();
     return q
