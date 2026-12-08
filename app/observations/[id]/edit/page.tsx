@@ -23,9 +23,15 @@ function ObservationEdit() {
   const { t } = useLanguage();
   const params = useParams<{ id: string }>();
   const router = useRouter();
-  const { getById, updateObservation } = useObservations();
+  const { getById, updateObservation, loadInlinePhotos } = useObservations();
 
   const observation = getById(params.id);
+  // Older records keep their photos inside the row; fetch them before editing
+  // so saving never overwrites them with an empty list.
+  useEffect(() => {
+    if (params.id) loadInlinePhotos([params.id]);
+  }, [params.id, loadInlinePhotos]);
+  const photosReady = !!observation && (observation.photosLoaded || ((observation.photoCount ?? 0) === 0 && (observation.closeOutPhotoCount ?? 0) === 0));
 
   const [status, setStatus] = useState<ObservationStatus>("Open");
   const [closeOutDetails, setCloseOutDetails] = useState("");
@@ -58,7 +64,8 @@ function ObservationEdit() {
       await updateObservation(observation.id, {
         status,
         closeOutDetails,
-        closeOutPhotos,
+        // Only send the photos once the real ones are loaded (never wipe them).
+        closeOutPhotos: photosReady ? closeOutPhotos : undefined,
       });
       setSaved(true);
       setTimeout(() => {
@@ -132,7 +139,7 @@ function ObservationEdit() {
         />
 
         <div className="flex justify-end border-t border-brand-border pt-5">
-          <button onClick={handleSave} className="btn-primary">
+          <button onClick={handleSave} disabled={!photosReady} className="btn-primary disabled:opacity-60">
             {t.detail.save}
           </button>
         </div>

@@ -11,6 +11,7 @@ import Link from "next/link";
 import { Pencil, X } from "lucide-react";
 import { PhotoSection, useLinkedObservationPhotos } from "@/components/observations/ObservationPhotos";
 import { useLanguage } from "@/context/LanguageContext";
+import { useObservations } from "@/context/ObservationsContext";
 import type { Observation } from "@/types/observation";
 
 const GOOD_PRACTICE = "Good Practice";
@@ -48,6 +49,11 @@ function Pill({ value }: { value: string }) {
 export default function ObservationModal({ observation: o, onClose }: { observation: Observation; onClose: () => void }) {
   const { t, locale } = useLanguage();
   const linked = useLinkedObservationPhotos(o.id);
+  // Older records keep their photos inside the row — fetched on open.
+  const { loadInlinePhotos } = useObservations();
+  useEffect(() => {
+    loadInlinePhotos([o.id]);
+  }, [o.id, loadInlinePhotos]);
   const gp = o.observationType === GOOD_PRACTICE || o.classification === GOOD_PRACTICE;
 
   useEffect(() => {

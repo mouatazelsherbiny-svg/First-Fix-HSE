@@ -135,7 +135,7 @@ function Pill({ value, label }: { value: string; label?: string }) {
 
 function ObservationsList() {
   const { t, locale } = useLanguage();
-  const { observations, isLoading, getById, deleteObservation } = useObservations();
+  const { observations, isLoading, getById, deleteObservation, loadInlinePhotos } = useObservations();
   const isAdmin = useAuth().user?.role === "admin";
   // Admin-only delete: the observation waiting for confirmation.
   const [deleteTarget, setDeleteTarget] = useState<Observation | null>(null);
@@ -265,6 +265,11 @@ function ObservationsList() {
   const pageItems = filtered.slice(pageStart, pageStart + PAGE_SIZE);
   // Photos only for the rows on screen: one batched query + one signed-URL request.
   const linkedPhotos = useLinkedPhotosForObservations(pageItems.map((o) => o.id));
+  // …and the in-row photos of older records on this page, fetched on demand.
+  const inlineIds = pageItems.filter((o) => !o.photosLoaded && ((o.photoCount ?? 0) > 0 || (o.closeOutPhotoCount ?? 0) > 0)).map((o) => o.id).join(",");
+  useEffect(() => {
+    if (inlineIds) loadInlinePhotos(inlineIds.split(","));
+  }, [inlineIds, loadInlinePhotos]);
 
   const fmtDate = (iso: string) => {
     const d = new Date(iso);

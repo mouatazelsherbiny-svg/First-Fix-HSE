@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import Badge from "@/components/Badge";
 import ConfirmDialog from "@/components/ConfirmDialog";
@@ -23,7 +23,11 @@ export default function ObservationDetailPage() {
 function ObservationDetail() {
   const { t, locale } = useLanguage();
   const params = useParams<{ id: string }>();
-  const { getById, updateObservation, deleteObservation } = useObservations();
+  const { getById, updateObservation, deleteObservation, loadInlinePhotos } = useObservations();
+  // Older records keep their photos inside the row — fetched on open.
+  useEffect(() => {
+    if (params.id) loadInlinePhotos([params.id]);
+  }, [params.id, loadInlinePhotos]);
   const router = useRouter();
   const isAdmin = useAuth().user?.role === "admin";
   const [deleteOpen, setDeleteOpen] = useState(false);

@@ -2,7 +2,9 @@
 
 import {
   createContext,
+  useCallback,
   useContext,
+  useRef,
   useEffect,
   useMemo,
   useState,
@@ -11,7 +13,7 @@ import {
 import { Observation } from "@/types/observation";
 import { supabase, getCurrentUserId, fetchAllRows } from "@/lib/supabaseClient";
 import { useAuth } from "@/context/AuthContext";
-import { readCache, writeCache } from "@/lib/rowCache";
+import { deleteCache, readCache, writeCache } from "@/lib/rowCache";
 import { useProjectScoped } from "@/context/ProjectFilterContext";
 
 interface ObservationsContextValue {
@@ -25,7 +27,16 @@ interface ObservationsContextValue {
   /** Admin only (enforced by RLS): removes the observation, its photo rows
    * (FK cascade) and, best-effort, its files in the observation-photos bucket. */
   deleteObservation: (id: string) => Promise<void>;
+  /** Fetch the in-row photos (observation_photos / close_out_photos) of these
+   *  observations — the list itself is downloaded without them (they were
+   *  ~60 MB of the ~70 MB the app loaded on every page). Resolves when they
+   *  are in state; already-loaded ids are skipped. */
+  loadInlinePhotos: (ids: string[]) => Promise<void>;
 }
+
+/** Everything the list needs — no photo arrays. */
+const LIST_COLUMNS =
+  "id,report_number,project_name,observation_type,observation_type_other,observation_details,classification,risk_rating,close_out_details,status,inspected_by,created_at,updated_at,photo_count,close_out_photo_count";
 
 const ObservationsContext = createContext<ObservationsContextValue | undefined>(
   undefined
@@ -44,6 +55,10 @@ function mapRow(row: any): Observation {
     riskRating: row.risk_rating,
     observationPhotos: row.observation_photos ?? [],
     closeOutPhotos: row.close_out_photos ?? [],
+    photoCount: row.photo_count ?? (row.observation_photos ?? []).length,
+    closeOutPhotoCount: row.close_out_photo_count ?? (row.close_out_photos ?? []).length,
+    // A row fetched with all columns (insert / update / single) carries its photos.
+    photosLoaded: "observation_photos" in row,
     closeOutDetails: row.close_out_details ?? "",
     status: row.status,
     inspectedBy: row.inspected_by,
@@ -56,6 +71,9 @@ export function ObservationsProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const [observations, setObservations] = useState<Observation[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const observationsRef = useRef<Observation[]>([]);
+  observationsRef.current = observations;
+  const loadedPhotoIds = useRef(new Set<string>());
 
   // Gated on `user` (only set once AuthContext confirms a signed-in AND
   // approved account — context/AuthContext.tsx). This provider is mounted
@@ -73,7 +91,9 @@ export function ObservationsProvider({ children }: { children: ReactNode }) {
     let active = true;
     setIsLoading(true);
     let fresh = false;
-    const cacheKey = `observations:${user.id}`;
+    const cacheKey = `observations:v2:${user.id}`;
+    // The old cache held every photo too (~70 MB) — drop it.
+    deleteCache(`observations:${user.id}`);
     // Show the copy saved on this device straight away (if any), then
     // replace it with fresh data from the server.
     readCache<Observation>(cacheKey).then((cached) => {
@@ -83,7 +103,7 @@ export function ObservationsProvider({ children }: { children: ReactNode }) {
     });
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     fetchAllRows<any>("observations", (q) =>
-      q.select("*").order("created_at", { ascending: false }).order("id")
+      q.select(LIST_COLUMNS).order("created_at", { ascending: false }).order("id")
     )
       .then((data) => {
         if (!active) return;
@@ -102,6 +122,32 @@ export function ObservationsProvider({ children }: { children: ReactNode }) {
   }, [user?.id]);
 
   const scopedObservations = useProjectScoped(observations, (o) => o.projectName);
+
+  // In-row photos, fetched on demand (see loadInlinePhotos).
+  const loadInlinePhotos = useCallback(async (ids: string[]) => {
+    const want = ids.filter((id) => {
+      if (loadedPhotoIds.current.has(id)) return false;
+      const o = observationsRef.current.find((x) => x.id === id);
+      return !o || ((o.photoCount ?? 0) > 0 || (o.closeOutPhotoCount ?? 0) > 0) && !o.photosLoaded;
+    });
+    if (want.length === 0) return;
+    want.forEach((id) => loadedPhotoIds.current.add(id));
+    for (let i = 0; i < want.length; i += 10) {
+      const chunk = want.slice(i, i + 10);
+      const { data, error } = await supabase.from("observations").select("id,observation_photos,close_out_photos").in("id", chunk);
+      if (error || !data) {
+        chunk.forEach((id) => loadedPhotoIds.current.delete(id));
+        continue;
+      }
+      const byId = new Map(data.map((r) => [r.id as string, r]));
+      setObservations((prev) =>
+        prev.map((o) => {
+          const r = byId.get(o.id);
+          return r ? { ...o, observationPhotos: r.observation_photos ?? [], closeOutPhotos: r.close_out_photos ?? [], photosLoaded: true } : o;
+        })
+      );
+    }
+  }, []);
 
   const value = useMemo<ObservationsContextValue>(
     () => ({
@@ -191,8 +237,9 @@ export function ObservationsProvider({ children }: { children: ReactNode }) {
         }
         setObservations((prev) => prev.filter((o) => o.id !== id));
       },
+      loadInlinePhotos,
     }),
-    [observations, scopedObservations, isLoading]
+    [observations, scopedObservations, isLoading, loadInlinePhotos]
   );
 
   return (

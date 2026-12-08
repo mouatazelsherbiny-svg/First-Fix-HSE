@@ -45,3 +45,13 @@ export async function writeCache<T>(key: string, rows: T[]): Promise<void> {
     /* ignore */
   }
 }
+
+export async function deleteCache(key: string): Promise<void> {
+  const db = await openDb();
+  if (!db) return;
+  try {
+    db.transaction(STORE, "readwrite").objectStore(STORE).delete(key);
+  } catch {
+    /* ignore */
+  }
+}
