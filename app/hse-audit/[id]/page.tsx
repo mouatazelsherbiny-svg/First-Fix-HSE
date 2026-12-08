@@ -49,9 +49,10 @@ function AuditDetail() {
   const remove = async () => {
     if (!window.confirm("Delete this audit and all its findings?")) return;
     setDeleting(true);
-    const { error: e } = await supabase.from("hse_audits").delete().eq("id", id);
+    const { data, error: e } = await supabase.from("hse_audits").delete().eq("id", id).select("id");
     setDeleting(false);
     if (e) return setError(e.message);
+    if (!data || data.length === 0) return setError("Not deleted — you don't have permission to delete this audit.");
     router.push("/hse-audit");
   };
 
@@ -76,7 +77,7 @@ function AuditDetail() {
                   <Download className="h-4 w-4" /> Report File
                 </a>
               )}
-              {isAdmin && (
+              {canEdit && (
                 <button type="button" onClick={remove} disabled={deleting} className="btn-secondary gap-2 !text-red-600 disabled:opacity-60">
                   <Trash2 className="h-4 w-4" /> {deleting ? "Deleting…" : "Delete"}
                 </button>

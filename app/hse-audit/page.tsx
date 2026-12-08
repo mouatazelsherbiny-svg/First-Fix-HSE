@@ -18,10 +18,12 @@ import {
   FileText,
   Layers,
   Leaf,
+  Pencil,
   Plus,
   Search,
   ShieldCheck,
   Target,
+  Trash2,
   TriangleAlert,
   type LucideIcon,
 } from "lucide-react";
@@ -75,7 +77,22 @@ function HseAuditDashboard() {
   const [query, setQuery] = useState("");
   const names = useProfileNames();
   const creatorOf = (a: HseAudit) => (a.createdBy ? names.get(a.createdBy) ?? "…" : "—");
-  const isAdmin = useAuth().user?.role === "admin"; // "Created by" is shown to admins only
+  const authUser = useAuth().user;
+  const isAdmin = authUser?.role === "admin"; // "Created by" is shown to admins only
+  const canEdit = isAdmin || !!authUser?.canEditAudit;
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  const removeAudit = async (audit: HseAudit) => {
+    if (!audit.id) return;
+    if (!window.confirm(`Delete the audit for ${audit.projectName} (${formatDate(audit.auditDate)}) and all its findings?`)) return;
+    setDeletingId(audit.id);
+    const { data, error } = await supabase.from("hse_audits").delete().eq("id", audit.id).select("id");
+    setDeletingId(null);
+    if (error) return window.alert(error.message);
+    if (!data || data.length === 0) return window.alert("Not deleted — you don't have permission to delete this audit.");
+    setAudits((prev) => prev.filter((a) => a.id !== audit.id));
+    setFindings((prev) => prev.filter((f) => f.auditId !== audit.id));
+  };
 
   useEffect(() => {
     let active = true;
@@ -396,7 +413,7 @@ function HseAuditDashboard() {
                 <th className={`${TH} !text-center`}>Overall</th>
                 <th className={`${TH} !text-center`}>Findings (O/C)</th>
                 <th className={TH}>Status</th>
-                <th className={`${TH} rounded-e-lg !text-center`}>Audit Report</th>
+                <th className={`${TH} rounded-e-lg !text-center`}>{canEdit ? "Report / Actions" : "Audit Report"}</th>
               </tr>
             </thead>
             <tbody>
@@ -461,6 +478,29 @@ function HseAuditDashboard() {
                             PDF
                           </a>
                           <ReportDownload id={audit.id!} name={audit.reportFileName} />
+                          {canEdit && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => router.push(`/hse-audit/${audit.id}`)}
+                                title="Edit this audit"
+                                aria-label="Edit this audit"
+                                className="flex h-9 w-8 items-center justify-center rounded-md bg-white/10 text-white transition hover:bg-brand-orange"
+                              >
+                                <Pencil className="h-4 w-4" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => removeAudit(audit)}
+                                disabled={deletingId === audit.id}
+                                title="Delete this audit"
+                                aria-label="Delete this audit"
+                                className="flex h-9 w-8 items-center justify-center rounded-md bg-red-600/20 text-red-400 transition hover:bg-red-600 hover:text-white disabled:opacity-50"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </button>
+                            </>
+                          )}
                         </div>
                       </td>
                     </tr>

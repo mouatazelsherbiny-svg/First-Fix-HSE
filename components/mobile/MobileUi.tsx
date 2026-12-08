@@ -366,7 +366,7 @@ export function MobileMenuPage({ cards }: { cards: MenuCard[] }) {
 
       <div
         className="relative flex flex-col px-5"
-        style={{ minHeight: "calc(var(--mvh, 1dvh) * 100)", paddingTop: "calc(env(safe-area-inset-top) + 14px)", paddingBottom: "calc(env(safe-area-inset-bottom) + 18px)" }}
+        style={{ minHeight: "calc(var(--mvh, 1dvh) * 100)", paddingTop: "calc(env(safe-area-inset-top) + 14px)", paddingBottom: "calc(env(safe-area-inset-bottom) + 112px)" /* room for the fixed bottom bar */ }}
       >
         {/* Header */}
         <div className="relative flex justify-center">

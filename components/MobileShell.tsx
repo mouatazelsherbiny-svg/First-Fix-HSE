@@ -2,9 +2,9 @@
 
 /**
  * Layout of the phone app (see lib/mobileApp.ts), three kinds of page:
- *  - home (/m/reports): the page draws its own header (with 🔍); no bottom bar.
+ *  - home (/m/reports): the page draws its own header (with 🔍), plus the bottom bar.
  *  - menu pages (Daily / Monthly / Incident): full-screen "REPORTS" pages
- *    with their own back button and search bar; no bottom bar.
+ *    with their own back button and search bar, plus the bottom bar.
  *  - every other page (the forms, checklists, IIR, search): a slim header
  *    (back + First Fix + 🔍 + notifications) and the floating bottom bar.
  *
@@ -69,6 +69,7 @@ export default function MobileShell({ children, className = "" }: { children: Re
     return (
       <div className={`bg-black text-white ${className}`} style={{ zoom: k, minHeight: FULL_H }}>
         {children}
+        <MobileNav />
       </div>
     );
   }
