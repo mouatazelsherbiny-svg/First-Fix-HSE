@@ -174,7 +174,7 @@ export default function KpiDashboard({ records, headline }: { records: WeeklyKpi
 
           <div className="grid gap-5 xl:grid-cols-2">
             {/* ---- Leading indicators: each indicator, one bar per month ---- */}
-            <KpiPanel title="Leading Indicators" subtitle="Per Month">
+            <KpiPanel title="Leading Indicators" subtitle="Per Month" fill>
               <div className="h-96">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={data.leading} margin={{ top: 22, right: 6, left: 0, bottom: 4 }} barGap={1}>
@@ -192,6 +192,7 @@ export default function KpiDashboard({ records, headline }: { records: WeeklyKpi
                 </ResponsiveContainer>
               </div>
               <KpiTable
+                fill
                 head={["Month", ...LEADING.map((f) => f.label)]}
                 rows={data.months.map((m, i) => ({
                   key: m,
@@ -236,9 +237,9 @@ export default function KpiDashboard({ records, headline }: { records: WeeklyKpi
   );
 }
 
-export function KpiPanel({ title, subtitle, children }: { title: string; subtitle?: string; children: React.ReactNode }) {
+export function KpiPanel({ title, subtitle, children, fill }: { title: string; subtitle?: string; children: React.ReactNode; /** Its table grows to the bottom of the card. */ fill?: boolean }) {
   return (
-    <DarkPanel>
+    <DarkPanel className={fill ? "flex flex-col" : ""}>
       <h2 className={CHART_TITLE}>{title}</h2>
       {subtitle && <p className="mb-3 mt-0.5 text-xs text-white/55">{subtitle}</p>}
       {children}
@@ -249,17 +250,20 @@ export function KpiPanel({ title, subtitle, children }: { title: string; subtitl
 function KpiTable({
   head,
   rows,
+  fill,
 }: {
+  /** Fill the card: full height, every column in view. */
+  fill?: boolean;
   head: string[];
   rows: { key: string; swatch: string; label: string; cells: number[] }[];
 }) {
   return (
-    <div className="mt-3 overflow-x-auto rounded-lg border border-white/15">
-      <table className="kpi-grid w-full text-[12.5px]">
+    <div className={`mt-3 overflow-x-auto rounded-lg border border-white/15 ${fill ? "grid flex-1" : ""}`}>
+      <table className={`kpi-grid w-full ${fill ? "h-full text-[15px]" : "text-[12.5px]"}`}>
         <thead>
           <tr className={TH_ROW}>
             {head.map((h, i) => (
-              <th key={i} className={`px-2.5 py-2.5 ${i === 0 ? "rounded-s-lg text-start" : "min-w-[64px] text-center"} ${i === head.length - 1 ? "rounded-e-lg" : ""}`}>
+              <th key={i} className={`${fill ? "!px-1.5 py-2.5 !text-[11.5px]" : "px-2.5 py-2.5"} ${i === 0 ? "rounded-s-lg text-start" : `${fill ? "" : "min-w-[64px]"} text-center`} ${i === head.length - 1 ? "rounded-e-lg" : ""}`}>
                 {h}
               </th>
             ))}
@@ -268,12 +272,12 @@ function KpiTable({
         <tbody>
           {rows.map((r) => (
             <tr key={r.key} className={TR}>
-              <td className="whitespace-nowrap px-2.5 py-1.5 font-medium text-white/90">
+              <td className={`whitespace-nowrap py-1.5 font-medium text-white/90 ${fill ? "px-1.5" : "px-2.5"}`}>
                 <span className="me-2 inline-block h-2.5 w-2.5 rounded-sm align-middle" style={{ background: r.swatch }} />
                 {r.label}
               </td>
               {r.cells.map((c, i) => (
-                <td key={i} className="px-2.5 py-1.5 text-center tabular-nums text-white/85">
+                <td key={i} className="px-1.5 py-1.5 text-center tabular-nums text-white/85">
                   {fmt(c)}
                 </td>
               ))}

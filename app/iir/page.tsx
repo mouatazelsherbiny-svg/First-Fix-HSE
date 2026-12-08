@@ -9,7 +9,8 @@ import { useRouter } from "next/navigation";
 import { FileDown, FileText, Loader2, Plus, Search, Trash2 } from "lucide-react";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import PageTitle from "@/components/PageTitle";
-import BackToReports from "@/components/reports/BackToReports";
+import BackToReports, { useFromReports } from "@/components/reports/BackToReports";
+import ReportTabs from "@/components/reports/ReportTabs";
 import AdminOnly from "@/components/iir/AdminOnly";
 import { DarkPanel, SEARCH_INPUT, TABLE_TITLE, TD, TH, TH_ROW, TR } from "@/components/charts/InjuryStyle";
 import { useProjectScoped } from "@/context/ProjectFilterContext";
@@ -31,6 +32,7 @@ const TONE: Record<string, string> = { high: "bg-red-600 text-white", medium: "b
 
 function IirList() {
   const router = useRouter();
+  const fromReports = useFromReports();
   const [rows, setRows] = useState<IirReport[]>([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
@@ -83,6 +85,7 @@ function IirList() {
           <Plus className="h-4 w-4" /> New IIR
         </Link>
       </PageTitle>
+      {fromReports && <ReportTabs active="incident" />}
       <DarkPanel>
         <div className="mb-3 flex flex-wrap items-center gap-3">
           <h2 className={TABLE_TITLE}>Reports</h2>

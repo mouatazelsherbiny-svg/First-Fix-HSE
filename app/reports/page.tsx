@@ -7,10 +7,10 @@ import DailyKpiGrid from "@/components/reports/DailyKpiGrid";
 import ObservationForm from "@/components/observations/ObservationForm";
 import { useLanguage } from "@/context/LanguageContext";
 import PageTitle from "@/components/PageTitle";
+import ReportTabs, { type ReportTab } from "@/components/reports/ReportTabs";
 import ReportsLanding from "@/components/reports/ReportsLanding";
 import MonthlyLanding, { DailyLanding } from "@/components/reports/MonthlyLanding";
 
-type ReportTab = "daily" | "monthly";
 const REPORT_TABS: ReportTab[] = ["daily", "monthly"];
 
 export default function ReportsPage() {
@@ -47,11 +47,6 @@ function ReportsContent() {
 
 
 
-  const TABS: { key: ReportTab; label: string }[] = [
-    { key: "daily", label: t.reports.tabDaily },
-    { key: "monthly", label: t.reports.tabMonthly },
-  ];
-
   if (!tab) {
     return (
       <div>
@@ -69,22 +64,7 @@ function ReportsContent() {
         <ArrowLeft className="h-4 w-4" /> All Reports
       </button>
 
-      <div className="mb-6 flex gap-1 border-b border-brand-border">
-        {TABS.map((tabItem) => (
-          <button
-            key={tabItem.key}
-            type="button"
-            onClick={() => setTab(tabItem.key)}
-            className={`-mb-px border-b-2 px-4 py-2.5 text-sm font-semibold transition ${
-              tab === tabItem.key
-                ? "border-brand-orange text-brand-orange"
-                : "border-transparent text-brand-grayDark hover:text-brand-black"
-            }`}
-          >
-            {tabItem.label}
-          </button>
-        ))}
-      </div>
+      <ReportTabs active={tab} onSelect={setTab} />
 
       {tab === "monthly" ? (
         <MonthlyLanding />

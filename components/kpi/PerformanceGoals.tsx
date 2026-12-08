@@ -127,9 +127,9 @@ export default function PerformanceGoals({ records }: { records: WeeklyKpiRecord
 
       <div className="grid gap-5 xl:grid-cols-2">
         {/* Lagging */}
-        <Panel title="Performance Goals (Lagging Indicators)">
-          <div className="overflow-x-auto rounded-lg border border-white/15">
-          <table className="kpi-grid w-full text-sm">
+        <Panel title="Performance Goals (Lagging Indicators)" fill>
+          <div className="grid h-full overflow-x-auto rounded-lg border border-white/15">
+          <table className="kpi-grid h-full w-full text-[15px]">
             <thead>
               <tr className={TH_ROW}>
                 <Th className="text-start">Performance Subject</Th>
@@ -199,11 +199,11 @@ export default function PerformanceGoals({ records }: { records: WeeklyKpiRecord
   );
 }
 
-function Panel({ title, children }: { title: string; children: React.ReactNode }) {
+function Panel({ title, children, fill }: { title: string; children: React.ReactNode; /** The table grows to the bottom of the card. */ fill?: boolean }) {
   return (
-    <DarkPanel>
+    <DarkPanel className={fill ? "flex flex-col" : ""}>
       <h2 className={`${CHART_TITLE} mb-3`}>{title}</h2>
-      <div className="overflow-x-auto rounded-lg">{children}</div>
+      <div className={`overflow-x-auto rounded-lg ${fill ? "grid flex-1" : ""}`}>{children}</div>
     </DarkPanel>
   );
 }
