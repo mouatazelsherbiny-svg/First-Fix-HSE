@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
-import { ArrowLeft, ChartColumn, Eye, Flame, HeartPulse, Leaf, Sparkles, Zap } from "lucide-react";
+import { ArrowLeft, ChartColumn, Eye, Sparkles } from "lucide-react";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import DailyKpiGrid from "@/components/reports/DailyKpiGrid";
 import ObservationForm from "@/components/observations/ObservationForm";
@@ -10,6 +9,7 @@ import PhotoCards from "@/components/PhotoCards";
 import { useLanguage } from "@/context/LanguageContext";
 import PageTitle from "@/components/PageTitle";
 import ReportsLanding from "@/components/reports/ReportsLanding";
+import MonthlyLanding from "@/components/reports/MonthlyLanding";
 
 type ReportTab = "daily" | "monthly";
 const REPORT_TABS: ReportTab[] = ["daily", "monthly"];
@@ -50,15 +50,6 @@ function ReportsContent() {
     { key: "good" as const, label: t.list.goodPracticeBtn.replace(/^\+\s*/, ""), icon: Sparkles, color: "#22c55e" },
   ];
 
-  // The 4 monthly HSE checklist templates — previously their own sidebar
-  // group, now surfaced here under Reports → Monthly (see the sidebar
-  // restructure). The pages themselves are unchanged.
-  const monthlyChecklists = [
-    { href: "/checklists/environmental", label: t.nav.envChecklist, icon: Leaf, color: "#2dd4bf" },
-    { href: "/checklists/fire-assessment", label: t.nav.fireChecklist, icon: Flame, color: "#ef4444" },
-    { href: "/checklists/safety-health", label: t.nav.shChecklist, icon: HeartPulse, color: "#f472b6" },
-    { href: "/checklists/tc-energization", label: t.nav.tcChecklist, icon: Zap, color: "#facc15" },
-  ];
 
   const TABS: { key: ReportTab; label: string }[] = [
     { key: "daily", label: t.reports.tabDaily },
@@ -100,22 +91,7 @@ function ReportsContent() {
       </div>
 
       {tab === "monthly" ? (
-        <div className="space-y-5">
-          <div>
-            <h2 className="mb-3 text-center text-sm font-semibold tracking-wide text-brand-gray">
-              {t.reports.monthlyIntro}
-            </h2>
-            <PhotoCards
-              className=""
-              items={monthlyChecklists.map((c) => ({ key: c.href, label: c.label, icon: c.icon, color: c.color, href: c.href }))}
-            />
-          </div>
-          <div className="flex justify-center">
-            <Link href="/my-checklists" className="btn-secondary inline-flex">
-              {t.reports.viewMyChecklist}
-            </Link>
-          </div>
-        </div>
+        <MonthlyLanding />
       ) : (
         <div>
           <PhotoCards
