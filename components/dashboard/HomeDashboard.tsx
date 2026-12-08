@@ -2,9 +2,8 @@
 
 /**
  * Dashboard page layout — built to the approved "First Fix HSE Department"
- * mockup: hero banner with headline stats, Latest Incidents + Trending HSE
- * Alerts on the left, Projects spotlight + Good Practices on the right, and
- * HSE Performance Trends + Top 3 Observations underneath.
+ * mockup: hero banner with headline stats, HSE News + weather, Good Practices
+ * + Latest Incidents, and Tips of the day.
  *
  * Purely presentational: every number arrives through `data`
  * (see lib/useHomeDashboard.ts).
@@ -43,24 +42,7 @@ import {
   TriangleAlert,
   type LucideIcon,
 } from "lucide-react";
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  LabelList,
-  Line,
-  LineChart,
-  ReferenceLine,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
-import {
-  LTIFR_TARGET,
-  TRIR_TARGET,
-  type HomeDashboardData,
-} from "@/lib/useHomeDashboard";
+import type { HomeDashboardData } from "@/lib/useHomeDashboard";
 import { getProjectLocation } from "@/lib/projectLocations";
 import PageTitle from "@/components/PageTitle";
 import { GOOD_PRACTICE_POSTS, NEWS_POSTS, type GoodPracticePost, type NewsPost } from "@/lib/dashboardContent";
@@ -68,15 +50,6 @@ import { useDashboardPosts } from "@/lib/dashboardPosts";
 import { useAuth } from "@/context/AuthContext";
 import SlideModal, { type SlideItem } from "@/components/dashboard/SlideModal";
 
-const ACCENT = "rgb(var(--brand-orange-rgb))";
-const LTIFR_COLOR = "#4f8fd6";
-const LSR_COLOR = "#3b82c4";
-// Dark chart styling, same as the Injury / Incidents charts.
-const GRID = "rgba(255,255,255,0.08)";
-const TICK = { fontSize: 11, fill: "#d4d4d8" };
-const TICK_MUTED = { fontSize: 11, fill: "#a1a1aa" };
-const LABEL_FILL = "#e4e4e7";
-const TOOLTIP_STYLE = { background: "#18181b", border: "1px solid rgba(255,255,255,0.12)", borderRadius: 10, fontSize: 12, color: "#fff" };
 const HERO_IMAGE = "/brand/dashboard-hero.jpg";
 const SLIDE_INTERVAL_MS = 6000;
 
@@ -542,86 +515,6 @@ function GoodPractices({ posts }: { posts: GoodPracticePost[] }) {
 }
 
 // ---------------------------------------------------------------------------
-// Bottom row
-// ---------------------------------------------------------------------------
-
-function PerformanceTrends({ points }: { points: HomeDashboardData["trends"] }) {
-  return (
-    <Panel title="HSE Incident Frequency Rates" href="/weekly-kpi" linkLabel="View Details">
-      {points.length === 0 ? (
-        <EmptyState text="Trends appear once Weekly KPI data is recorded" />
-      ) : (
-        <>
-          <div className="h-64 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={points} margin={{ top: 18, right: 16, bottom: 0, left: -12 }}>
-                <CartesianGrid stroke={GRID} vertical={false} />
-                <XAxis dataKey="month" tick={TICK} axisLine={{ stroke: "rgba(255,255,255,0.15)" }} tickLine={false} />
-                <YAxis
-                  tick={TICK_MUTED}
-                  axisLine={false}
-                  tickLine={false}
-                  width={44}
-                  domain={[0, (max: number) => Math.ceil(Math.max(max, TRIR_TARGET, LTIFR_TARGET) * 1.2 * 10) / 10]}
-                />
-                <Tooltip
-                  formatter={(v, name) => [Number(v).toFixed(3), name === "trir" ? "TRIR" : "LTIFR"]}
-                  contentStyle={TOOLTIP_STYLE}
-                  labelStyle={{ color: "#fff" }}
-                />
-                <ReferenceLine y={TRIR_TARGET} stroke={ACCENT} strokeDasharray="5 4" strokeOpacity={0.6} />
-                <ReferenceLine y={LTIFR_TARGET} stroke={LTIFR_COLOR} strokeDasharray="5 4" strokeOpacity={0.6} />
-                <Line type="linear" dataKey="trir" stroke={ACCENT} strokeWidth={2.5} dot={{ r: 3.5, fill: ACCENT }} isAnimationActive={false}>
-                  <LabelList dataKey="trir" position="top" fontSize={10} fill={LABEL_FILL} formatter={(v) => Number(v).toFixed(3)} />
-                </Line>
-                <Line type="linear" dataKey="ltifr" stroke={LTIFR_COLOR} strokeWidth={2.5} dot={{ r: 3.5, fill: LTIFR_COLOR }} isAnimationActive={false} />
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
-          <div className="mt-2 overflow-x-auto">
-            <table className="w-full min-w-[560px] text-center text-xs tabular-nums">
-              <thead>
-                <tr className="text-[11px] text-brand-gray">
-                  <th />
-                  {points.map((p) => (
-                    <th key={p.month} className="py-1 font-medium">
-                      {p.month}
-                    </th>
-                  ))}
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {[
-                  { key: "trir" as const, label: "TRIR", color: ACCENT, target: TRIR_TARGET },
-                  { key: "ltifr" as const, label: "LTIFR", color: LTIFR_COLOR, target: LTIFR_TARGET },
-                ].map((s) => (
-                  <tr key={s.key} className="border-t border-brand-border">
-                    <th className="whitespace-nowrap py-1.5 pe-2 text-start font-semibold text-brand-grayDark">
-                      <span className="me-1.5 inline-block h-0.5 w-4 align-middle" style={{ background: s.color }} />
-                      {s.label}
-                    </th>
-                    {points.map((p) => (
-                      <td key={p.month} className="py-1.5 text-brand-black">
-                        {p[s.key].toFixed(3)}
-                      </td>
-                    ))}
-                    <td className="whitespace-nowrap py-1.5 ps-2 text-[10px] text-brand-gray">Target {s.target}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <p className="mt-2 text-[10px] text-brand-gray">
-            TRIR per 200,000 man-hours · LTIFR per 1,000,000 man-hours · from Weekly KPI records
-          </p>
-        </>
-      )}
-    </Panel>
-  );
-}
-
-// ---------------------------------------------------------------------------
 // Weather by region (Open-Meteo, no API key) — one live reading per region,
 // fetched in a single request. The region that holds the signed-in user's
 // project is highlighted and listed first.
@@ -828,9 +721,9 @@ function TipsOfTheDay() {
       linkLabel="Training"
       className="h-full"
     >
-      <div className="flex flex-1 flex-col overflow-hidden rounded-xl" style={{ background: "rgb(var(--brand-orange-light-rgb))" }}>
+      <div className="flex flex-1 flex-col overflow-hidden rounded-xl md:flex-row" style={{ background: "rgb(var(--brand-orange-light-rgb))" }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={`/brand/tips/${tip.image}.svg`} alt={tip.topic} className="aspect-[16/10] w-full object-cover" />
+        <img src={`/brand/tips/${tip.image}.svg`} alt={tip.topic} className="aspect-[16/10] w-full object-cover md:w-80 md:shrink-0" />
         <div className="flex flex-1 flex-col p-5">
           <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.14em] text-brand-orange">
             <GraduationCap className="h-4 w-4" />
@@ -868,65 +761,6 @@ function TipsOfTheDay() {
           </div>
         </div>
       </div>
-    </Panel>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// "Most ... by project" bar charts
-// ---------------------------------------------------------------------------
-
-function ByProjectBarChart({
-  title,
-  rows,
-  unit,
-  href,
-  color,
-  emptyText,
-}: {
-  title: string;
-  rows: { label: string; count: number }[];
-  unit: string;
-  href: string;
-  color: string;
-  emptyText: string;
-}) {
-  return (
-    <Panel title={title} href={href} className="h-full">
-      <p className="-mt-2 mb-3 text-xs text-white/55">By Project</p>
-      {rows.length === 0 ? (
-        <EmptyState text={emptyText} />
-      ) : (
-        // Grows with the card, so the chart fills it (no empty space under it).
-        <div className="min-h-[16rem] w-full flex-1">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={rows} margin={{ top: 18, right: 4, bottom: 0, left: -18 }} barCategoryGap="22%">
-              <CartesianGrid stroke={GRID} vertical={false} />
-              <XAxis
-                dataKey="label"
-                tick={TICK}
-                axisLine={{ stroke: "rgba(255,255,255,0.15)" }}
-                tickLine={false}
-                interval={0}
-                angle={-35}
-                textAnchor="end"
-                height={56}
-                tickFormatter={(v: string) => (v.length > 11 ? `${v.slice(0, 10)}…` : v)}
-              />
-              <YAxis tick={TICK_MUTED} axisLine={false} tickLine={false} allowDecimals={false} />
-              <Tooltip
-                cursor={{ fill: "rgba(255,255,255,0.06)" }}
-                formatter={(v) => [`${Number(v).toLocaleString("en-US")} ${unit}`, "Total"]}
-                contentStyle={TOOLTIP_STYLE}
-                labelStyle={{ color: "#fff" }}
-              />
-              <Bar dataKey="count" fill={color} radius={[4, 4, 0, 0]} maxBarSize={40} isAnimationActive={false} style={{ filter: `drop-shadow(0 0 6px ${color}66)` }}>
-                <LabelList dataKey="count" position="top" fontSize={11} fontWeight={600} fill={LABEL_FILL} />
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-      )}
     </Panel>
   );
 }
@@ -988,9 +822,7 @@ export default function HomeDashboard({ data, project }: { data: HomeDashboardDa
       <PageTitle section="Dashboard" title="HSE Department Overview" className="!mb-0" />
       <Hero data={data.hero} />
 
-      {/* Left: HSE News + Good Practices, then the two by-project charts.
-          Right: Site Weather + Latest Incidents, then Tips of the day level
-          with the charts. */}
+      {/* HSE News + weather, Good Practices + Latest Incidents, then Tips of the day. */}
       <div className="grid gap-6 lg:grid-cols-12">
         {/* HSE News wider, the weather narrower beside it. */}
         <div className="flex min-w-0 lg:col-span-9">
@@ -1006,30 +838,10 @@ export default function HomeDashboard({ data, project }: { data: HomeDashboardDa
           <LatestIncidents items={data.latestIncidents} />
         </div>
 
-        <div className="grid min-w-0 gap-6 sm:grid-cols-2 lg:col-span-8 [&>section]:h-full">
-          <ByProjectBarChart
-            title="Most HSE Observation"
-            rows={data.observationsByProject}
-            unit="observations"
-            href="/observations"
-            color={ACCENT}
-            emptyText="No observations recorded yet"
-          />
-          <ByProjectBarChart
-            title="Most LSR Violations"
-            rows={data.lsrByProject}
-            unit="LSR violations"
-            href="/incidents#ficc"
-            color={LSR_COLOR}
-            emptyText="No LSR violations recorded"
-          />
-        </div>
-        <div className="flex min-w-0 lg:col-span-4 [&>section]:flex-1">
+        <div className="flex min-w-0 lg:col-span-12 [&>section]:flex-1">
           <TipsOfTheDay />
         </div>
       </div>
-
-      <PerformanceTrends points={data.trends} />
     </div>
   );
 }
