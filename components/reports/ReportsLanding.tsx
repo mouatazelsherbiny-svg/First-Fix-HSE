@@ -4,7 +4,8 @@
  * Reports → the landing page, drawn to the approved mock-up: eight "Submitted"
  * cards (one per report type, following the project filter), the two banners,
  * and "The Reports" — Daily / Monthly / Incident Report — which open the inner
- * pages. Every card is a link too.
+ * pages. Each card opens the list of that report's submitted records (not a
+ * new form), with a "Reports Dashboard" button back here.
  */
 
 import { useEffect, useState } from "react";
@@ -30,20 +31,20 @@ const ORANGE = "#ff6a13";
 type CountKey = "obs" | "kpi" | "good" | "sh" | "env" | "tc" | "fire" | "iir";
 
 const CARDS: { key: CountKey; label: string; icon: LucideIcon; href: string }[] = [
-  { key: "obs", label: "Daily Observations", icon: ClipboardCheck, href: "/observations" },
-  { key: "kpi", label: "KPI", icon: ChartColumn, href: "/reports?tab=daily" },
-  { key: "good", label: "Good Practice", icon: ThumbsUp, href: "/observations" },
-  { key: "sh", label: "Health & Safety Checklist", icon: HardHat, href: "/checklists/safety-health" },
-  { key: "env", label: "Environmental Checklist", icon: Leaf, href: "/checklists/environmental" },
-  { key: "tc", label: "Testing & Commissioning / Energization", icon: Settings, href: "/checklists/tc-energization" },
-  { key: "fire", label: "Fire Assessment Checklist", icon: Flame, href: "/checklists/fire-assessment" },
-  { key: "iir", label: "Incident Investigation Report (IIR)", icon: FileSearch, href: "/iir" },
+  { key: "obs", label: "Daily Observations", icon: ClipboardCheck, href: "/observations?from=reports" },
+  { key: "kpi", label: "KPI", icon: ChartColumn, href: "/weekly-kpi?from=reports&tab=details" },
+  { key: "good", label: "Good Practice", icon: ThumbsUp, href: "/observations?from=reports&type=Good%20Practice" },
+  { key: "sh", label: "Health & Safety Checklist", icon: HardHat, href: "/my-checklists?from=reports&type=safetyHealth" },
+  { key: "env", label: "Environmental Checklist", icon: Leaf, href: "/my-checklists?from=reports&type=environmental" },
+  { key: "tc", label: "Testing & Commissioning / Energization", icon: Settings, href: "/my-checklists?from=reports&type=tcEnergization" },
+  { key: "fire", label: "Fire Assessment Checklist", icon: Flame, href: "/my-checklists?from=reports&type=fireAssessment" },
+  { key: "iir", label: "Incident Investigation Report (IIR)", icon: FileSearch, href: "/iir?from=reports" },
 ];
 
 const REPORTS: { label: string; icon: LucideIcon; tab?: "daily" | "monthly"; href?: string; fill: number }[] = [
   { label: "Daily", icon: CalendarDays, tab: "daily", fill: 0.66 },
   { label: "Monthly", icon: ClipboardList, tab: "monthly", fill: 0.68 },
-  { label: "Incident Report", icon: FileSearch, href: "/iir", fill: 0.75 },
+  { label: "Incident Report", icon: FileSearch, href: "/iir?from=reports", fill: 0.75 },
 ];
 
 /** Count of one table's rows, narrowed to the selected project. */

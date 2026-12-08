@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { FileDown, FileText, Loader2, Pencil } from "lucide-react";
 import ProtectedRoute from "@/components/ProtectedRoute";
@@ -11,6 +11,7 @@ import { exportChecklistWord } from "@/lib/checklistWord";
 import { CHECKLIST_TEMPLATES } from "@/lib/checklists";
 import { ChecklistSubmission } from "@/types/checklistSubmission";
 import PageTitle from "@/components/PageTitle";
+import { presetFromUrl } from "@/components/reports/BackToReports";
 import { ColumnFilter, useColumnFilters, type FilterColumn } from "@/components/table/ColumnFilter";
 
 export default function MyChecklistPage() {
@@ -70,6 +71,13 @@ function MyChecklistList() {
     [t]
   );
   const columnFilters = useColumnFilters(searched, filterColumns);
+  // Opened from a Reports card (?type=safetyHealth …): start filtered to that checklist type.
+  const presetType = useMemo(() => presetFromUrl("type"), []);
+  const setTypeFilter = columnFilters.header("type").onChange;
+  useEffect(() => {
+    if (presetType) setTypeFilter([typeLabel(presetType)]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [presetType]);
   const filtered = columnFilters.filtered;
 
 
@@ -88,7 +96,7 @@ function MyChecklistList() {
 
   return (
     <div>
-      <PageTitle section={t.myChecklist.title} title={`Monthly Checklists · ${isAdmin ? "All Projects" : project}`} back={{ href: "/reports?tab=monthly", label: "Monthly Reports" }} />
+      <PageTitle section={t.myChecklist.title} title={`Monthly Checklists · ${isAdmin ? "All Projects" : project}`} back={{ href: "/reports", label: "Reports Dashboard" }} />
 
       <div className="mb-4">
         <input

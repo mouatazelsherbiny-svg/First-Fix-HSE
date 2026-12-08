@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import { FileDown, FileText, Loader2, Plus, Search, Trash2 } from "lucide-react";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import PageTitle from "@/components/PageTitle";
+import BackToReports from "@/components/reports/BackToReports";
 import AdminOnly from "@/components/iir/AdminOnly";
 import { DarkPanel, SEARCH_INPUT, TABLE_TITLE, TD, TH, TH_ROW, TR } from "@/components/charts/InjuryStyle";
 import { useProjectScoped } from "@/context/ProjectFilterContext";
@@ -72,6 +73,7 @@ function IirList() {
 
   return (
     <div>
+      <BackToReports />
       <PageTitle section="IIR" title="Incident Investigation Report">
         <Link href="/iir/new" className="btn-primary gap-2">
           <Plus className="h-4 w-4" /> New IIR

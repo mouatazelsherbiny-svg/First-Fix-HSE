@@ -11,6 +11,7 @@ import ConfirmDialog from "@/components/ConfirmDialog";
 import { useAuth } from "@/context/AuthContext";
 import ExportExcelButton from "@/components/ExportExcelButton";
 import { ColumnFilter, useColumnFilters, type FilterColumn } from "@/components/table/ColumnFilter";
+import BackToReports, { presetFromUrl } from "@/components/reports/BackToReports";
 import { BarList, MonthAreaChart, PILL_SELECT, SEARCH_INPUT, TABLE_TITLE, TH_ROW } from "@/components/charts/InjuryStyle";
 import { PhotoThumbPair, useLinkedPhotosForObservations, type PhotoUrl } from "@/components/observations/ObservationPhotos";
 import { useLanguage } from "@/context/LanguageContext";
@@ -244,6 +245,13 @@ function ObservationsList() {
   }, [byProject, query]);
   // Header funnels narrow the searched rows further.
   const columnFilters = useColumnFilters(searched, OBS_FILTERS);
+  // Opened from a Reports card (?type=Good Practice): start filtered to that type.
+  const setTypeFilter = columnFilters.header("type").onChange;
+  useEffect(() => {
+    const preset = presetFromUrl("type");
+    if (preset) setTypeFilter([preset]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const filtered = columnFilters.filtered;
 
   // Keep the rendered table light — page the (already client-filtered) results.
@@ -308,6 +316,7 @@ function ObservationsList() {
           "radial-gradient(1200px 500px at 15% -10%, rgba(243,111,36,0.10), transparent 60%), radial-gradient(900px 500px at 110% 110%, rgba(243,111,36,0.08), transparent 60%), #0a0a0c",
       }}
     >
+      <BackToReports />
       {/* ---- Header (same as PMV): title on the left; project filter and export on the right ---- */}
       <header className="mb-5 flex flex-wrap items-center gap-x-5 gap-y-3 border-b border-white/10 pb-4">
         <span className="text-2xl font-bold uppercase tracking-tight text-[#ff7a2f] sm:text-[30px]" style={{ textShadow: "0 0 16px rgba(243,111,36,0.5)" }}>

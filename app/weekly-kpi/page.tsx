@@ -7,9 +7,10 @@
  *  - KPI's Details: the weekly KPI records table.
  */
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import PageTitle from "@/components/PageTitle";
+import BackToReports, { presetFromUrl } from "@/components/reports/BackToReports";
 import KpiData from "@/components/kpi/KpiData";
 import KpiDashboard from "@/components/kpi/KpiDashboard";
 import PerformanceGoals from "@/components/kpi/PerformanceGoals";
@@ -34,9 +35,13 @@ const TABS = [
 function WeeklyKpi() {
   const { t } = useLanguage();
   const [tab, setTab] = useState<(typeof TABS)[number][0]>("dashboard");
+  useEffect(() => {
+    if (presetFromUrl("tab") === "details") setTab("details");
+  }, []);
 
   return (
     <div>
+      <BackToReports />
       <PageTitle section="KPI's" title="Key Project Indicator" />
 
       <div className="mb-5 flex gap-1 border-b border-brand-border">
