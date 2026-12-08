@@ -91,9 +91,10 @@ export const NAV = [
   { href: "/m/reports/daily", match: ["/m/reports/daily"], label: "Daily", icon: ClipboardList },
   { href: "/m/reports/monthly", match: ["/m/reports/monthly", "/checklists", "/my-checklists"], label: "Monthly", icon: CalendarDays },
   { href: "/m/reports/incident", match: ["/m/reports/incident", "/m/reports/iir", "/iir"], label: "Incident", icon: TriangleAlert },
+  { href: "/m/search", match: ["/m/search"], label: "Search", icon: Search },
 ];
-/** The side menu also lists Search (reached from the 🔍 at the top of the pages). */
-const DRAWER = [...NAV, { href: "/m/search", match: ["/m/search"], label: "Search", icon: Search }];
+/** The side menu lists the same five as the bottom bar. */
+const DRAWER = NAV;
 
 /** 🔍 at the top of the pages → the Search page. */
 export function SearchButton({ size = 52, className = "" }: { size?: number; className?: string }) {
@@ -345,6 +346,8 @@ export interface MenuCard {
 export function MobileMenuPage({ cards }: { cards: MenuCard[] }) {
   const shown = cards;
   const compact = cards.length >= 4;
+  const router = useRouter();
+  const [search, setSearch] = useState("");
 
   return (
     <div className="relative mx-auto w-full max-w-xl overflow-hidden bg-black text-white" style={{ minHeight: "calc(var(--mvh, 1dvh) * 100)" }}>
@@ -410,6 +413,11 @@ export function MobileMenuPage({ cards }: { cards: MenuCard[] }) {
           <p className="text-[24px] font-extrabold leading-tight" style={{ color: ORANGE }}>
             HSE Reports
           </p>
+        </div>
+
+        {/* Search (mock-up: the search bar closes the page) → the Search page with the text. */}
+        <div className="mt-5">
+          <SearchBar value={search} onChange={setSearch} onSubmit={() => router.push(`/m/search${search.trim() ? `?q=${encodeURIComponent(search.trim())}` : ""}`)} />
         </div>
       </div>
     </div>

@@ -11,6 +11,7 @@ import { exportChecklistWord } from "@/lib/checklistWord";
 import { CHECKLIST_TEMPLATES } from "@/lib/checklists";
 import { ChecklistSubmission } from "@/types/checklistSubmission";
 import PageTitle from "@/components/PageTitle";
+import { ColumnFilter, useColumnFilters, type FilterColumn } from "@/components/table/ColumnFilter";
 
 export default function MyChecklistPage() {
   return (
@@ -42,7 +43,7 @@ function MyChecklistList() {
     [submissions, project, isAdmin]
   );
 
-  const filtered = useMemo(() => {
+  const searched = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return projectSubmissions;
     return projectSubmissions.filter(
@@ -55,6 +56,21 @@ function MyChecklistList() {
         typeLabel(s.templateKey).toLowerCase().includes(q)
     );
   }, [projectSubmissions, query, t]);
+
+  // Excel-style filters on the table headers (the date column also sorts).
+  const filterColumns = useMemo<FilterColumn<ChecklistSubmission>[]>(
+    () => [
+      { key: "type", get: (s) => typeLabel(s.templateKey) },
+      { key: "inspectedBy", get: (s) => s.inspectedBy },
+      { key: "date", get: (s) => s.inspectionDate, sortBy: (s) => (s.inspectionDate ? Date.parse(s.inspectionDate) : null) },
+      { key: "director", get: (s) => s.projectDirector },
+      { key: "project", get: (s) => s.projectName },
+    ],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [t]
+  );
+  const columnFilters = useColumnFilters(searched, filterColumns);
+  const filtered = columnFilters.filtered;
 
 
   // Word in the company's form layout (Cover, Inspection + Summary, Corrective Actions, Photos).
@@ -88,7 +104,7 @@ function MyChecklistList() {
         <div className="card flex flex-col items-center justify-center py-16 text-center">
           <p className="text-sm font-medium text-brand-gray">{t.common.loading}</p>
         </div>
-      ) : filtered.length === 0 ? (
+      ) : projectSubmissions.length === 0 ? (
         <div className="card flex flex-col items-center justify-center py-16 text-center">
           <p className="text-sm font-medium text-brand-gray">{t.myChecklist.empty}</p>
         </div>
@@ -97,18 +113,30 @@ function MyChecklistList() {
           <table className="w-full min-w-[1100px] text-start text-sm">
             <thead>
               <tr className="border-b border-brand-border bg-brand-grayLight/50 text-xs font-semibold tracking-wide text-brand-gray">
-                <th className="px-4 py-3 text-start">{t.myChecklist.colType}</th>
-                <th className="px-4 py-3 text-start">{t.myChecklist.colInspectedBy}</th>
-                <th className="px-4 py-3 text-start">{t.myChecklist.colInspectionDate}</th>
-                <th className="px-4 py-3 text-start">{t.myChecklist.colProjectDirector}</th>
+                <th className="px-4 py-3 text-start"><ColumnFilter label={t.myChecklist.colType} align="start" {...columnFilters.header("type")} /></th>
+                <th className="px-4 py-3 text-start"><ColumnFilter label={t.myChecklist.colInspectedBy} align="start" {...columnFilters.header("inspectedBy")} /></th>
+                <th className="px-4 py-3 text-start"><ColumnFilter label={t.myChecklist.colInspectionDate} align="start" {...columnFilters.header("date")} /></th>
+                <th className="px-4 py-3 text-start"><ColumnFilter label={t.myChecklist.colProjectDirector} align="start" {...columnFilters.header("director")} /></th>
                 <th className="px-4 py-3 text-start">{t.myChecklist.colTotalManpower}</th>
                 <th className="px-4 py-3 text-start">{t.myChecklist.colActivity}</th>
-                <th className="px-4 py-3 text-start">{t.myChecklist.colProjectName}</th>
+                <th className="px-4 py-3 text-start"><ColumnFilter label={t.myChecklist.colProjectName} align="start" {...columnFilters.header("project")} /></th>
                 <th className="px-4 py-3 text-start">{t.myChecklist.colFinalScore}</th>
                 <th className="px-4 py-3 text-end">{t.myChecklist.colActions}</th>
               </tr>
             </thead>
             <tbody>
+              {filtered.length === 0 && (
+                <tr>
+                  <td colSpan={9} className="px-4 py-10 text-center text-sm text-brand-gray">
+                    No reports match the filters.{" "}
+                    {columnFilters.activeCount > 0 && (
+                      <button type="button" onClick={columnFilters.clearAll} className="font-semibold text-[#ff8a3d] hover:underline">
+                        Clear filters
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              )}
               {filtered.map((s) => (
                 <tr
                   key={s.id}
@@ -118,7 +146,7 @@ function MyChecklistList() {
                     {typeLabel(s.templateKey)}
                   </td>
                   <td className="px-4 py-3 text-brand-grayDark">{s.inspectedBy || "—"}</td>
-                  <td className="px-4 py-3 text-brand-grayDark">{s.inspectionDate || "—"}</td>
+                  <td className="whitespace-nowrap px-4 py-3 text-brand-grayDark">{s.inspectionDate || "—"}</td>
                   <td className="px-4 py-3 text-brand-grayDark">{s.projectDirector || "—"}</td>
                   <td className="px-4 py-3 text-brand-grayDark">{s.totalManpower}</td>
                   <td className="px-4 py-3 text-brand-grayDark">{s.activity || "—"}</td>

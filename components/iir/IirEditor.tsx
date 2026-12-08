@@ -11,6 +11,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CircleCheck, FileDown, FileText, Loader2, Save } from "lucide-react";
 import IirSheet from "@/components/iir/IirSheet";
+import IirMobileForm from "@/components/iir/IirMobileForm";
 import { useAuth } from "@/context/AuthContext";
 import { supabase } from "@/lib/supabaseClient";
 import { emptyIir, emptyPhoto, mapIir, toIirRow, type IirReport } from "@/lib/iir";
@@ -131,9 +132,14 @@ export default function IirEditor({
         )}
       </div>
 
-      <div className="mx-auto max-w-[900px] rounded-xl bg-white p-3 shadow-[0_10px_40px_rgba(0,0,0,0.5)] sm:p-6">
-        <IirSheet mode="edit" report={report} onChange={setReport} />
-      </div>
+      {variant === "mobile" ? (
+        // Phone app: field-by-field form (like Daily Observation); Word / PDF still use the company form.
+        <IirMobileForm report={report} onChange={setReport} />
+      ) : (
+        <div className="mx-auto max-w-[900px] rounded-xl bg-white p-3 shadow-[0_10px_40px_rgba(0,0,0,0.5)] sm:p-6">
+          <IirSheet mode="edit" report={report} onChange={setReport} />
+        </div>
+      )}
     </div>
   );
 }

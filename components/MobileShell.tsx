@@ -93,7 +93,7 @@ export default function MobileShell({ children, className = "" }: { children: Re
         </header>
       )}
       <main
-        className={kind === "home" ? "pb-8" : "pb-32"}
+        className="pb-32"
         style={{
           paddingTop: kind === "page" ? "calc(64px + env(safe-area-inset-top) + 1.1rem)" : "calc(env(safe-area-inset-top) + 0.75rem)",
           paddingLeft: "max(10px, env(safe-area-inset-left))",
@@ -102,7 +102,8 @@ export default function MobileShell({ children, className = "" }: { children: Re
       >
         <div className={`mx-auto w-full ${kind === "home" ? "max-w-xl" : "max-w-6xl"}`}>{children}</div>
       </main>
-      {kind === "page" && <MobileNav />}
+      {/* Bottom bar on the home page and every inner page (menu pages end with their own search bar). */}
+      <MobileNav />
     </div>
   );
 }

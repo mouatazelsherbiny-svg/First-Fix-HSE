@@ -2,13 +2,14 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ChartColumn, Eye, Flame, HeartPulse, Leaf, Sparkles, Zap } from "lucide-react";
+import { ArrowLeft, ChartColumn, Eye, Flame, HeartPulse, Leaf, Sparkles, Zap } from "lucide-react";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import DailyKpiGrid from "@/components/reports/DailyKpiGrid";
 import ObservationForm from "@/components/observations/ObservationForm";
 import PhotoCards from "@/components/PhotoCards";
 import { useLanguage } from "@/context/LanguageContext";
 import PageTitle from "@/components/PageTitle";
+import ReportsLanding from "@/components/reports/ReportsLanding";
 
 type ReportTab = "daily" | "monthly";
 const REPORT_TABS: ReportTab[] = ["daily", "monthly"];
@@ -23,12 +24,23 @@ export default function ReportsPage() {
 
 function ReportsContent() {
   const { t } = useLanguage();
-  const [tab, setTab] = useState<ReportTab>("daily");
-  // Links can open a tab directly: /reports?tab=monthly.
+  // "" = the landing page (cards + The Reports); a tab = the inner page.
+  // Links can open an inner page directly: /reports?tab=monthly.
+  const [tab, setTabState] = useState<ReportTab | "">("");
   useEffect(() => {
-    const want = new URLSearchParams(window.location.search).get("tab") as ReportTab | null;
-    if (want && REPORT_TABS.includes(want)) setTab(want);
+    const read = () => {
+      const want = new URLSearchParams(window.location.search).get("tab") as ReportTab | null;
+      setTabState(want && REPORT_TABS.includes(want) ? want : "");
+    };
+    read();
+    window.addEventListener("popstate", read);
+    return () => window.removeEventListener("popstate", read);
   }, []);
+  const setTab = (next: ReportTab | "") => {
+    setTabState(next);
+    window.history.pushState(null, "", next ? `/reports?tab=${next}` : "/reports");
+    window.scrollTo({ top: 0 });
+  };
   // Observation / Good Practice open as a pop-up (like PMV → Asset Register); KPI stays on the page.
   const [adding, setAdding] = useState<"" | "observation" | "good">("");
 
@@ -53,9 +65,22 @@ function ReportsContent() {
     { key: "monthly", label: t.reports.tabMonthly },
   ];
 
+  if (!tab) {
+    return (
+      <div>
+        <PageTitle section="First Fix" title="HSE Reporting" />
+        <ReportsLanding onOpen={setTab} />
+      </div>
+    );
+  }
+
   return (
     <div>
       <PageTitle section={t.nav.reports} title="HSE Reporting" />
+
+      <button type="button" onClick={() => setTab("")} className="mb-4 inline-flex items-center gap-1.5 text-sm font-semibold text-white/70 hover:text-[#ff8a3d]">
+        <ArrowLeft className="h-4 w-4" /> All Reports
+      </button>
 
       <div className="mb-6 flex gap-1 border-b border-brand-border">
         {TABS.map((tabItem) => (
