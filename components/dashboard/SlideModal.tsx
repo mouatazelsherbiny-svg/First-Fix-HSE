@@ -3,7 +3,7 @@
 /**
  * A full-size "HSE News" style card shown over the home page (the page stays
  * visible, blurred, behind it). Used for Latest Incidents (FICC), HSE News and
- * Good Practices: photo on the left, text on the right, 1 of N with
+ * Good Practices: text on the left, photo on the right, 1 of N with
  * previous / next, dots, Esc / ← → keys, and ✕ to close.
  */
 
@@ -40,11 +40,14 @@ export default function SlideModal({
   items,
   start,
   onClose,
+  photoLeft = false,
 }: {
   kicker: string;
   items: SlideItem[];
   start: number;
   onClose: () => void;
+  /** HSE News: photo on the left, and the text on the right fills its column. */
+  photoLeft?: boolean;
 }) {
   const [index, setIndex] = useState(start);
   const n = items.length;
@@ -67,17 +70,18 @@ export default function SlideModal({
 
   if (n === 0 || typeof document === "undefined") return null;
   const s = items[Math.min(index, n - 1)];
+  const long = s.title.join(" ").length > 70;
   const roundBtn = "flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-white transition hover:bg-white/20";
 
   return createPortal(
     <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/55 p-3 backdrop-blur-sm sm:p-6" onClick={onClose} role="dialog" aria-modal="true">
       <div
-        className="relative flex max-h-[92vh] w-full max-w-6xl flex-col overflow-hidden rounded-[22px] border border-white/10 shadow-[0_30px_80px_-20px_rgba(0,0,0,0.9)] md:h-[min(620px,88vh)] md:flex-row rtl:md:flex-row-reverse"
+        className={`relative flex max-h-[92vh] w-full max-w-6xl flex-col overflow-hidden rounded-[22px] border border-white/10 shadow-[0_30px_80px_-20px_rgba(0,0,0,0.9)] md:h-[min(620px,88vh)] md:flex-row ${photoLeft ? "rtl:md:flex-row-reverse" : ""}`}
         style={{ background: "#0d0f14" }}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Text */}
-        <div className="order-2 flex min-h-0 flex-col overflow-y-auto p-6 md:w-[40%] md:shrink-0 md:p-7" style={{ background: "linear-gradient(180deg, #14171f 0%, #0d0f14 100%)" }}>
+        <div className={`order-2 flex min-h-0 flex-col overflow-y-auto p-6 md:w-[40%] md:shrink-0 ${photoLeft ? "md:p-7" : "md:order-1 md:p-9"}`} style={{ background: "linear-gradient(180deg, #14171f 0%, #0d0f14 100%)" }}>
           <div className="flex items-center justify-between gap-3">
             <p className="flex items-center gap-2.5 text-sm font-extrabold uppercase tracking-[0.16em] text-white">
               <span className="h-5 w-1.5 rounded bg-brand-orange" />
@@ -95,6 +99,7 @@ export default function SlideModal({
             </div>
           </div>
 
+          {photoLeft ? (
           <FitText key={s.id}>
             <h2 className="text-[1em] font-extrabold leading-[1.1] text-white">
               {s.title.map((t, k) => (
@@ -133,6 +138,46 @@ export default function SlideModal({
               </p>
             )}
           </FitText>
+          ) : (
+          <div key={s.id} className="flex flex-1 flex-col justify-center py-6">
+            <h2 className={`font-extrabold leading-[1.1] text-white ${long ? "text-2xl xl:text-3xl" : "text-3xl xl:text-[40px]"}`}>
+              {s.title.map((t, k) => (
+                <span key={k} className="block">
+                  {t}
+                </span>
+              ))}
+            </h2>
+            <span className="mt-5 h-1.5 w-16 rounded bg-brand-orange" />
+            {s.description && <p className="mt-5 text-base font-medium leading-relaxed text-white/85 xl:text-lg">{s.description}</p>}
+            {s.lines && s.lines.length > 0 && (
+              <div className="mt-5 space-y-1.5">
+                {s.lines.map((l, k) => (
+                  <p key={k} className="text-base font-medium leading-snug text-white/85 xl:text-lg">
+                    {l}
+                  </p>
+                ))}
+              </div>
+            )}
+            {s.meta && s.meta.length > 0 && (
+              <ul className="mt-6 space-y-3">
+                {s.meta.map((m) => (
+                  <li key={m.label} className="flex items-center gap-3 text-base text-white/90">
+                    <m.icon className="h-6 w-6 shrink-0 text-brand-orange" strokeWidth={1.8} />
+                    <span>
+                      <b className="font-bold text-white">{m.label}:</b> {m.value}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {s.status && (
+              <p className="mt-6 flex items-center gap-3 border-t border-white/10 pt-5 text-base font-bold italic text-white">
+                <CircleAlert className="h-6 w-6 shrink-0 text-brand-orange" strokeWidth={1.8} />
+                {s.status}
+              </p>
+            )}
+          </div>
+          )}
 
           {n > 1 && (
             <div className="flex items-center justify-between gap-3">
@@ -160,7 +205,7 @@ export default function SlideModal({
         </div>
 
         {/* Photo */}
-        <div className="relative order-1 min-h-[16rem] flex-1 overflow-hidden md:m-3 md:rounded-2xl">
+        <div className={`relative order-1 min-h-[16rem] flex-1 overflow-hidden md:m-3 md:rounded-2xl ${photoLeft ? "" : "md:order-2"}`}>
           {s.photo ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img key={s.id} src={s.photo} alt="" className="absolute inset-0 h-full w-full object-cover" style={{ objectPosition: s.position ?? "center" }} />

@@ -48,7 +48,6 @@ import PageTitle from "@/components/PageTitle";
 import { GOOD_PRACTICE_POSTS, NEWS_POSTS, type GoodPracticePost, type NewsPost } from "@/lib/dashboardContent";
 import { useDashboardPosts } from "@/lib/dashboardPosts";
 import { useAuth } from "@/context/AuthContext";
-import FitText from "@/components/dashboard/FitText";
 import SlideModal, { type SlideItem } from "@/components/dashboard/SlideModal";
 
 const HERO_IMAGE = "/brand/dashboard-hero.jpg";
@@ -376,10 +375,10 @@ function ProjectsSpotlight({ slides }: { slides: NewsPost[] }) {
     "flex h-9 w-9 items-center justify-center rounded-full text-white transition hover:scale-105";
 
   return (
-    <section className="relative flex min-h-[20rem] flex-1 flex-col overflow-hidden rounded-2xl border border-white/[0.08] shadow-[0_10px_30px_-12px_rgba(0,0,0,0.8)] sm:min-h-[24rem] md:flex-row rtl:md:flex-row-reverse" style={{ background: "#0d0f14" }}>
-      {open !== null && <SlideModal kicker="HSE News" items={newsSlides} start={open} onClose={() => setOpen(null)} />}
-      {/* Text: its own column on the right, so the photo stays fully visible. */}
-      <div className="relative z-10 order-2 flex flex-col border-t border-white/10 p-5 md:w-[36%] md:shrink-0 md:border-l md:border-t-0 md:p-6" style={{ background: "linear-gradient(180deg, #14171f 0%, #0d0f14 100%)" }}>
+    <section className="relative flex min-h-[20rem] flex-1 flex-col overflow-hidden rounded-2xl border border-white/[0.08] shadow-[0_10px_30px_-12px_rgba(0,0,0,0.8)] sm:min-h-[24rem] md:flex-row" style={{ background: "#0d0f14" }}>
+      {open !== null && <SlideModal photoLeft kicker="HSE News" items={newsSlides} start={open} onClose={() => setOpen(null)} />}
+      {/* Text: its own column on the side, so the photo stays fully visible. */}
+      <div className="relative z-10 order-2 flex flex-col border-t border-white/10 p-5 md:order-1 md:w-[36%] md:shrink-0 md:border-e md:border-t-0 md:p-7" style={{ background: "linear-gradient(180deg, #14171f 0%, #0d0f14 100%)" }}>
         <div className="flex items-center justify-between gap-3">
           <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.16em] text-white">
             <span className="h-4 w-1 rounded bg-brand-orange" />
@@ -407,19 +406,24 @@ function ProjectsSpotlight({ slides }: { slides: NewsPost[] }) {
           )}
         </div>
 
-        <FitText key={slide.id} max={60}>
-          <h2 onClick={() => setOpen(index)} className="cursor-pointer text-[1em] font-extrabold leading-[1.12] text-white hover:text-white/85">
+        <div key={slide.id} className="flex flex-1 flex-col justify-center py-5">
+          <h2
+            onClick={() => setOpen(index)}
+            className={`cursor-pointer font-extrabold leading-tight text-white hover:text-white/85 ${
+              slide.title.length > 90 ? "text-lg sm:text-xl xl:text-2xl" : "text-xl sm:text-2xl xl:text-[30px] xl:leading-[1.15]"
+            }`}
+          >
             {slide.title}
           </h2>
-          <span className="h-1 w-12 shrink-0 rounded bg-brand-orange" />
-          <div className="space-y-1.5">
+          <span className="mt-4 h-1 w-12 rounded bg-brand-orange" />
+          <div className="mt-4 space-y-1.5">
             {slide.lines.map((line, k) => (
-              <p key={k} className="text-[max(0.55em,15px)] font-medium leading-snug text-white/85">
+              <p key={k} className="text-sm font-medium leading-snug text-white/85 sm:text-base xl:text-lg">
                 {line}
               </p>
             ))}
           </div>
-        </FitText>
+        </div>
 
         {slides.length > 1 && (
           <div className="flex items-center justify-between gap-3">
@@ -447,7 +451,7 @@ function ProjectsSpotlight({ slides }: { slides: NewsPost[] }) {
       </div>
 
       {/* Photo: the whole picture, no text or shade over it. */}
-      <div className="relative order-1 min-h-[14rem] flex-1 cursor-zoom-in overflow-hidden" onClick={() => setOpen(index)} title="Open">
+      <div className="relative order-1 min-h-[14rem] flex-1 cursor-zoom-in overflow-hidden md:order-2" onClick={() => setOpen(index)} title="Open">
         {/* the photo fills the whole frame; each slide's `position` keeps its people in view */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img key={slide.id} src={slide.image} alt={slide.title} className="absolute inset-0 h-full w-full object-cover" style={{ objectPosition: slide.position ?? "center" }} />
