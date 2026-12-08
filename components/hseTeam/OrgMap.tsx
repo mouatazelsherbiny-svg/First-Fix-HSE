@@ -5,7 +5,8 @@
  * look. It opens on the HSSE Director; a tap — or zooming in — opens the next
  * level under him (his team → regions → each project's person), and tapping
  * again or zooming out folds it back. Drag to move, search for a name, details
- * on the right. People come from lib/orgChart.ts.
+ * on the right. What was open before shrinks, so the newest level stands out.
+ * People come from lib/orgChart.ts.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -82,19 +83,40 @@ interface Place {
   x: number;
   /** Top of the card. */
   y: number;
+  /** Size: 1 for the level just opened, smaller for the ones above it. */
+  s: number;
 }
+
+/** Card sizes by how many levels above the newest one they are: [on the open branch, the rest]. */
+const SIZES: [number, number][] = [
+  [1, 1],
+  [0.92, 0.6],
+  [0.72, 0.5],
+  [0.62, 0.45],
+];
 
 /** Where everything showing sits: the Director, then one level per node on `path`, centred under it. */
 function layout(root: Node, path: Node[], perRow: number) {
-  const pos = new Map<string, Place>([[root.id, { n: root, x: 0, y: 0 }]]);
-  let y = CARD_H + GAP_Y;
-  for (const p of path) {
-    if (!p.children.length) break;
+  const parents = path.filter((p) => p.children.length);
+  const sizeOf = (n: Node) => {
+    const [open, rest] = SIZES[Math.min(parents.length - n.depth, SIZES.length - 1)];
+    return path.includes(n) ? open : rest;
+  };
+  const pos = new Map<string, Place>([[root.id, { n: root, x: 0, y: 0, s: sizeOf(root) }]]);
+  let y = CARD_H * sizeOf(root) + GAP_Y;
+  for (const p of parents) {
     const cx = perRow === PER_ROW ? pos.get(p.id)!.x : 0;
     for (let r = 0; r < p.children.length; r += perRow) {
       const row = p.children.slice(r, r + perRow);
-      row.forEach((n, i) => pos.set(n.id, { n, x: cx + (i - (row.length - 1) / 2) * (CARD_W + GAP_X), y }));
-      y += Math.max(...row.map(heightOf)) + ROW_GAP;
+      const width = row.reduce((w, n) => w + CARD_W * sizeOf(n), 0) + GAP_X * (row.length - 1);
+      const height = Math.max(...row.map((n) => heightOf(n) * sizeOf(n)));
+      let left = cx - width / 2;
+      row.forEach((n) => {
+        const k = sizeOf(n);
+        pos.set(n.id, { n, x: left + (CARD_W * k) / 2, y: y + (height - heightOf(n) * k) / 2, s: k });
+        left += CARD_W * k + GAP_X;
+      });
+      y += height + ROW_GAP;
     }
     y += GAP_Y - ROW_GAP;
   }
@@ -139,10 +161,10 @@ export default function OrgMap() {
     const H = el.clientHeight;
     if (!W || !H) return;
     const bounds = (at: Place[]) => {
-      const x0 = Math.min(...at.map((p) => p.x)) - CARD_W / 2;
-      const x1 = Math.max(...at.map((p) => p.x)) + CARD_W / 2;
+      const x0 = Math.min(...at.map((p) => p.x - (CARD_W * p.s) / 2));
+      const x1 = Math.max(...at.map((p) => p.x + (CARD_W * p.s) / 2));
       const y0 = Math.min(...at.map((p) => p.y));
-      const y1 = Math.max(...at.map((p) => p.y + heightOf(p.n)));
+      const y1 = Math.max(...at.map((p) => p.y + heightOf(p.n) * p.s));
       const k = Math.min(1.15, (W - (W < 640 ? 32 : 130)) / (x1 - x0), (H - 120) / (y1 - y0));
       return { x0, x1, y0, y1, k };
     };
@@ -170,8 +192,8 @@ export default function OrgMap() {
     return () => ro.disconnect();
   }, [fit]);
 
-  // Zooming: in opens the next level (the branch nearest the pointer), out folds
-  // the last one. Once there is nothing left to open it is an ordinary zoom.
+  // Zooming: in opens the branch nearest the pointer (the next level, or another
+  // branch instead of the one that was open), out folds the last one. Once there is nothing left to open it is an ordinary zoom.
   const busyUntil = useRef(0);
   const zoomAt = useCallback(
     (factor: number, cx: number, cy: number) => {
@@ -184,12 +206,18 @@ export default function OrgMap() {
         setPicked(next);
       };
       if (k > landK.current * 1.18 && factor > 1) {
-        const branches = picked ? picked.children.filter((c) => c.children.length) : [root];
         const dist = (n: Node) => {
           const p = pos.get(n.id)!;
-          return Math.hypot(v.x + p.x * v.k - cx, v.y + (p.y + heightOf(n) / 2) * v.k - cy);
+          return Math.hypot(v.x + p.x * v.k - cx, v.y + (p.y + (heightOf(n) * p.s) / 2) * v.k - cy);
         };
-        if (branches.length) return step(branches.reduce((a, b) => (dist(b) < dist(a) ? b : a)));
+        const nearest = (list: Node[]) => list.reduce((a, b) => (dist(b) < dist(a) ? b : a));
+        const under = nearest(Array.from(pos.values()).map((p) => p.n));
+        const open = picked ? pathOf(picked) : [];
+        // Pointing at (or nearest to) a closed branch: that one.
+        if (under.children.length && !open.includes(under)) return step(under);
+        // Otherwise the next level of the open branch.
+        const next = picked ? picked.children.filter((c) => c.children.length) : [root];
+        if (next.length) return step(nearest(next));
       }
       if (k < landK.current / 1.18 && factor < 1 && picked) return step(picked.parent);
       const next = { k, x: cx - ((cx - v.x) * k) / v.k, y: cy - ((cy - v.y) * k) / v.k };
@@ -325,11 +353,12 @@ export default function OrgMap() {
           >
             {/* Lines: down from the parent, along a bar, down into each card. */}
             <svg className="pointer-events-none absolute left-0 top-0 overflow-visible" width="1" height="1" aria-hidden>
-              {shown.map(({ n, x, y }) => {
+              {shown.map(({ n, x, y, s: size }) => {
                 const p = n.parent && pos.get(n.parent.id);
                 if (!p) return null;
-                const bar = y - ROW_GAP / 2;
-                const top = p.y + heightOf(p.n);
+                // the level's bar, the same height for small and big cards
+                const bar = Math.min(...shown.filter((o) => o.n.parent === n.parent && o.y < y + (heightOf(n) * size) / 2 && o.y + heightOf(o.n) * o.s > y).map((o) => o.y)) - ROW_GAP / 2;
+                const top = p.y + heightOf(p.n) * p.s;
                 const s = Math.sign(x - p.x);
                 const r = Math.min(10, Math.abs(x - p.x) / 2);
                 const onPath = path.includes(n);
@@ -337,7 +366,7 @@ export default function OrgMap() {
                 return <path key={n.id} d={d} fill="none" stroke={ORANGE} strokeWidth={onPath ? 2.5 : 1.8} opacity={onPath ? 1 : 0.5} />;
               })}
             </svg>
-            {shown.map(({ n, x, y }) => {
+            {shown.map(({ n, x, y, s: size }) => {
               const h = heightOf(n);
               const open = path.includes(n);
               const faded = path.length > n.depth && !open;
@@ -348,7 +377,7 @@ export default function OrgMap() {
                   data-node={n.id}
                   aria-expanded={n.children.length ? open : undefined}
                   onClick={() => tap(n)}
-                  className={`absolute flex items-center overflow-hidden rounded-xl border text-left transition-[border-color,box-shadow,filter] hover:border-[#f36f24] ${
+                  className={`absolute flex items-center overflow-hidden rounded-xl border text-left transition-[left,top,transform,border-color,box-shadow,filter] duration-500 hover:border-[#f36f24] ${
                     open ? "border-[#f36f24] shadow-[0_0_18px_rgba(243,111,36,0.45)]" : "border-white/15 shadow-[0_10px_24px_-10px_rgba(0,0,0,0.9)]"
                   }`}
                   style={{
@@ -356,7 +385,9 @@ export default function OrgMap() {
                     top: y,
                     width: CARD_W,
                     height: h,
-                    filter: faded ? "brightness(0.55)" : undefined,
+                    transform: `scale(${size})`,
+                    transformOrigin: "top center",
+                    filter: faded ? "brightness(0.65)" : undefined,
                     background: n.person ? "linear-gradient(160deg, #222226 0%, #161618 100%)" : "linear-gradient(180deg, #ff8a3d, #e2551a)",
                     animation: "orgIn .35s ease-out",
                   }}
@@ -452,7 +483,6 @@ export default function OrgMap() {
         @keyframes orgIn {
           from {
             opacity: 0;
-            transform: translateY(-14px);
           }
         }
       `}</style>

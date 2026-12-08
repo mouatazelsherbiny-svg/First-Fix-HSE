@@ -1,12 +1,13 @@
 "use client";
 
 /**
- * KPI's Dashboard → score per project: the average of its four Monthly
- * reports (Reports → Monthly: Safety & Health, Environmental, Fire Assessment,
- * T&C Energization). Each report counts once, however many times it was
- * submitted; one the project never submitted is left out. Best first, against the 70% target
- * (dashed green line). Below 50% the bar is red. Full width, about 8 projects
- * in view and the rest by scrolling.
+ * KPI's Dashboard → score per project, worked out like the company's "Monthly
+ * Performance" sheet. A month's score is the average of its Monthly reports:
+ * Safety & Health, Environmental and Fire Assessment always count (0% when not
+ * submitted); T&C / Energization counts only when submitted. Over several
+ * months: the average of the months the project reported in. Best first,
+ * against the 70% target (dashed green line). Below 50% the bar is red. Full
+ * width, about 8 projects in view and the rest by scrolling.
  */
 
 import { useMonthScoped } from "@/components/table/PageMonth";
@@ -21,20 +22,23 @@ const IN_VIEW = 8;
 const RED_BELOW = 50;
 const TARGET = 70;
 
-/** The four Monthly reports. */
+/** The Monthly reports. */
 const REPORTS: Record<string, string> = {
   safetyHealth: "Safety & Health",
   environmental: "Environmental",
   fireAssessment: "Fire Assessment",
   tcEnergization: "T&C / Energization",
 };
+/** Counted only in the months it was submitted; the others are required. */
+const OPTIONAL = "tcEnergization";
 
 const mean = (v: number[]) => v.reduce((s, x) => s + x, 0) / v.length;
 
 interface MonthlyResult {
   projectName: string;
   template: string;
-  date: string | null;
+  /** The month it is for ("2026-10"). */
+  month: string;
   pct: number;
 }
 
@@ -46,7 +50,7 @@ export default function AuditScoreChart() {
     let active = true;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     fetchAllRows<any>("checklist_submissions", (q) =>
-      q.select("id,project_name,template_key,inspection_date,grand_scored,grand_possible,grand_pct").order("id")
+      q.select("id,project_name,template_key,inspection_date,report_month,grand_scored,grand_possible,grand_pct").order("id")
     )
       .then(
         (rows) =>
@@ -56,11 +60,11 @@ export default function AuditScoreChart() {
               .map((r) => ({
                 projectName: String(r.project_name ?? "").trim(),
                 template: String(r.template_key ?? ""),
-                date: (r.inspection_date ?? null) as string | null,
+                month: String(r.report_month ?? r.inspection_date ?? "").slice(0, 7),
                 // Exact result of the report (scored / possible); fall back to the saved %.
                 pct: Number(r.grand_possible) > 0 ? (Number(r.grand_scored) / Number(r.grand_possible)) * 100 : Number(r.grand_pct),
               }))
-              .filter((r) => r.projectName && REPORTS[r.template] && Number.isFinite(r.pct))
+              .filter((r) => r.projectName && r.month && REPORTS[r.template] && Number.isFinite(r.pct))
           )
       )
       .catch(() => {})
@@ -72,26 +76,36 @@ export default function AuditScoreChart() {
 
   const scoped = useMonthScoped(
     useProjectScoped(results, (r) => r.projectName),
-    (r) => r.date
+    (r) => `${r.month}-01`
   );
   const target = TARGET;
   const rows = useMemo(() => {
-    const by = new Map<string, Map<string, number[]>>();
+    // project → month → report → results
+    const by = new Map<string, Map<string, Map<string, number[]>>>();
     for (const r of scoped) {
-      const reports = by.get(r.projectName) ?? new Map<string, number[]>();
+      const months = by.get(r.projectName) ?? new Map<string, Map<string, number[]>>();
+      const reports = months.get(r.month) ?? new Map<string, number[]>();
       reports.set(r.template, [...(reports.get(r.template) ?? []), r.pct]);
-      by.set(r.projectName, reports);
+      months.set(r.month, reports);
+      by.set(r.projectName, months);
     }
-    return Array.from(by, ([name, reports]) => {
-      const scores = Object.keys(REPORTS).flatMap((k) => (reports.has(k) ? [{ label: REPORTS[k], pct: mean(reports.get(k)!) }] : []));
-      return { name, scores, pct: Math.round(mean(scores.map((x) => x.pct)) * 100) / 100 };
+    return Array.from(by, ([name, monthMap]) => {
+      // Per month, each report's result; a required one that is missing is 0.
+      const months = Array.from(monthMap.values()).map((reports) =>
+        Object.keys(REPORTS).flatMap((key) => (reports.has(key) ? [{ key, pct: mean(reports.get(key)!) }] : key === OPTIONAL ? [] : [{ key, pct: 0 }]))
+      );
+      const scores = Object.keys(REPORTS).map((key) => {
+        const v = months.flatMap((m) => m.filter((x) => x.key === key).map((x) => x.pct));
+        return { key, pct: v.length ? mean(v) : null, submitted: Array.from(monthMap.values()).filter((m) => m.has(key)).length };
+      });
+      return { name, scores, months: months.length, pct: Math.round(mean(months.map((m) => mean(m.map((x) => x.pct)))) * 100) / 100 };
     }).sort((a, b) => b.pct - a.pct);
   }, [scoped]);
 
   const max = Math.max(80, Math.ceil(Math.max(target, ...rows.map((r) => r.pct)) / 10) * 10);
 
   return (
-    <KpiPanel title="Monthly Reports Score" subtitle={`Per Project · average of the four Monthly reports · target ${target}%`}>
+    <KpiPanel title="Monthly Reports Score" subtitle={`Per Project · average of the Monthly reports, a missing one counts 0% (T&C only if submitted) · target ${target}%`}>
       {loading ? (
         <p className="py-12 text-center text-sm text-white/50">Loading…</p>
       ) : !rows.length ? (
@@ -131,14 +145,14 @@ export default function AuditScoreChart() {
                     return (
                       <div className="rounded-[10px] border border-white/10 bg-[#18181b] px-3 py-2 text-xs text-white">
                         <p className="mb-1 font-semibold">{row.name}</p>
-                        {Object.values(REPORTS).map((label) => {
-                          const score = row.scores.find((x) => x.label === label);
-                          return (
-                            <p key={label} className="flex justify-between gap-6 text-white/75">
-                              {label} <span className="tabular-nums">{score ? `${score.pct.toFixed(2)}%` : "—"}</span>
-                            </p>
-                          );
-                        })}
+                        {row.scores.map((x) => (
+                          <p key={x.key} className="flex justify-between gap-6 text-white/75">
+                            {REPORTS[x.key]}
+                            <span className="tabular-nums">
+                              {x.pct == null ? "N/A" : x.submitted === 0 ? "Not submitted (0%)" : `${x.pct.toFixed(2)}%${row.months > 1 ? ` · ${x.submitted}/${row.months} months` : ""}`}
+                            </span>
+                          </p>
+                        ))}
                         <p className="mt-1 flex justify-between gap-6 border-t border-white/15 pt-1 font-bold">
                           Average <span className="tabular-nums">{row.pct.toFixed(2)}%</span>
                         </p>
