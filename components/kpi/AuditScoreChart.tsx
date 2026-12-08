@@ -1,9 +1,10 @@
 "use client";
 
 /**
- * KPI's Dashboard → score per project: the average result of the project's
- * Monthly reports (Reports → Monthly: Environmental, Fire Assessment, Safety &
- * Health, T&C Energization checklists), best first, against the 70% target
+ * KPI's Dashboard → score per project: the average of its four Monthly
+ * reports (Reports → Monthly: Safety & Health, Environmental, Fire Assessment,
+ * T&C Energization). Each report counts once, however many times it was
+ * submitted; one the project never submitted is left out. Best first, against the 70% target
  * (dashed green line). Below 50% the bar is red. Full width, about 8 projects
  * in view and the rest by scrolling.
  */
@@ -20,8 +21,20 @@ const IN_VIEW = 8;
 const RED_BELOW = 50;
 const TARGET = 70;
 
+/** The four Monthly reports. */
+const REPORTS: Record<string, string> = {
+  safetyHealth: "Safety & Health",
+  environmental: "Environmental",
+  fireAssessment: "Fire Assessment",
+  tcEnergization: "T&C / Energization",
+};
+
+const mean = (v: number[]) => v.reduce((s, x) => s + x, 0) / v.length;
+
 interface MonthlyResult {
-  projectName: string; date: string | null;
+  projectName: string;
+  template: string;
+  date: string | null;
   pct: number;
 }
 
@@ -33,7 +46,7 @@ export default function AuditScoreChart() {
     let active = true;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     fetchAllRows<any>("checklist_submissions", (q) =>
-      q.select("id,project_name,inspection_date,grand_scored,grand_possible,grand_pct").order("id")
+      q.select("id,project_name,template_key,inspection_date,grand_scored,grand_possible,grand_pct").order("id")
     )
       .then(
         (rows) =>
@@ -42,11 +55,12 @@ export default function AuditScoreChart() {
             rows
               .map((r) => ({
                 projectName: String(r.project_name ?? "").trim(),
+                template: String(r.template_key ?? ""),
                 date: (r.inspection_date ?? null) as string | null,
                 // Exact result of the report (scored / possible); fall back to the saved %.
                 pct: Number(r.grand_possible) > 0 ? (Number(r.grand_scored) / Number(r.grand_possible)) * 100 : Number(r.grand_pct),
               }))
-              .filter((r) => r.projectName && Number.isFinite(r.pct))
+              .filter((r) => r.projectName && REPORTS[r.template] && Number.isFinite(r.pct))
           )
       )
       .catch(() => {})
@@ -62,17 +76,22 @@ export default function AuditScoreChart() {
   );
   const target = TARGET;
   const rows = useMemo(() => {
-    const by = new Map<string, number[]>();
-    for (const r of scoped) by.set(r.projectName, [...(by.get(r.projectName) ?? []), r.pct]);
-    return Array.from(by, ([name, v]) => ({ name, pct: Math.round((v.reduce((s, x) => s + x, 0) / v.length) * 100) / 100 })).sort(
-      (a, b) => b.pct - a.pct
-    );
+    const by = new Map<string, Map<string, number[]>>();
+    for (const r of scoped) {
+      const reports = by.get(r.projectName) ?? new Map<string, number[]>();
+      reports.set(r.template, [...(reports.get(r.template) ?? []), r.pct]);
+      by.set(r.projectName, reports);
+    }
+    return Array.from(by, ([name, reports]) => {
+      const scores = Object.keys(REPORTS).flatMap((k) => (reports.has(k) ? [{ label: REPORTS[k], pct: mean(reports.get(k)!) }] : []));
+      return { name, scores, pct: Math.round(mean(scores.map((x) => x.pct)) * 100) / 100 };
+    }).sort((a, b) => b.pct - a.pct);
   }, [scoped]);
 
   const max = Math.max(80, Math.ceil(Math.max(target, ...rows.map((r) => r.pct)) / 10) * 10);
 
   return (
-    <KpiPanel title="Monthly Reports Score" subtitle={`Per Project · average result of the Monthly reports · target ${target}%`}>
+    <KpiPanel title="Monthly Reports Score" subtitle={`Per Project · average of the four Monthly reports · target ${target}%`}>
       {loading ? (
         <p className="py-12 text-center text-sm text-white/50">Loading…</p>
       ) : !rows.length ? (
@@ -105,10 +124,27 @@ export default function AuditScoreChart() {
                 />
                 <YAxis type="category" dataKey="name" tick={{ fontSize: 11, fill: "#d4d4d8" }} axisLine={{ stroke: "rgba(255,255,255,0.15)" }} tickLine={false} width={130} interval={0} />
                 <Tooltip
-                  formatter={(v) => [`${Number(v).toFixed(2)}%`, "Monthly reports average"]}
-                  contentStyle={{ background: "#18181b", border: "1px solid rgba(255,255,255,0.12)", borderRadius: 10, fontSize: 12, color: "#fff" }}
-                  labelStyle={{ color: "#fff", fontWeight: 600 }}
                   cursor={{ fill: "rgba(255,255,255,0.06)" }}
+                  content={({ active, payload }) => {
+                    const row = payload?.[0]?.payload as (typeof rows)[number] | undefined;
+                    if (!active || !row) return null;
+                    return (
+                      <div className="rounded-[10px] border border-white/10 bg-[#18181b] px-3 py-2 text-xs text-white">
+                        <p className="mb-1 font-semibold">{row.name}</p>
+                        {Object.values(REPORTS).map((label) => {
+                          const score = row.scores.find((x) => x.label === label);
+                          return (
+                            <p key={label} className="flex justify-between gap-6 text-white/75">
+                              {label} <span className="tabular-nums">{score ? `${score.pct.toFixed(2)}%` : "—"}</span>
+                            </p>
+                          );
+                        })}
+                        <p className="mt-1 flex justify-between gap-6 border-t border-white/15 pt-1 font-bold">
+                          Average <span className="tabular-nums">{row.pct.toFixed(2)}%</span>
+                        </p>
+                      </div>
+                    );
+                  }}
                 />
                 <ReferenceLine x={target} stroke="#84cc16" strokeDasharray="6 4" strokeWidth={2} />
                 <Bar dataKey="pct" radius={[0, 3, 3, 0]} barSize={22} isAnimationActive={false}>
