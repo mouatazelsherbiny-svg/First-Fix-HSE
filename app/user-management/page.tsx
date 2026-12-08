@@ -18,6 +18,7 @@ interface ProfileRow {
   is_approved: boolean;
   created_at: string;
   can_edit_performance?: boolean;
+  can_edit_audit?: boolean;
 }
 
 export default function UserManagementPage() {
@@ -46,7 +47,9 @@ function UserManagementView() {
     // HSE Performance editor flags (own query: ignored if the column isn't there yet)
     const flags = await supabase.from("profiles").select("id, can_edit_performance");
     const editor = new Map((flags.data ?? []).map((f: { id: string; can_edit_performance: boolean }) => [f.id, f.can_edit_performance]));
-    setProfiles(rows.map((r) => ({ ...r, can_edit_performance: !!editor.get(r.id) })));
+    const auditFlags = await supabase.from("profiles").select("id, can_edit_audit");
+    const auditEditor = new Map((auditFlags.data ?? []).map((f: { id: string; can_edit_audit: boolean }) => [f.id, f.can_edit_audit]));
+    setProfiles(rows.map((r) => ({ ...r, can_edit_performance: !!editor.get(r.id), can_edit_audit: !!auditEditor.get(r.id) })));
     setIsLoading(false);
   };
 
@@ -54,6 +57,14 @@ function UserManagementView() {
     setBusyId(p.id);
     const { error } = await supabase.from("profiles").update({ can_edit_performance: !p.can_edit_performance }).eq("id", p.id);
     if (error) window.alert("Could not change the HSE Performance editor right: " + error.message);
+    await loadProfiles();
+    setBusyId(null);
+  };
+
+  const handleToggleAuditEditor = async (p: ProfileRow) => {
+    setBusyId(p.id);
+    const { error } = await supabase.from("profiles").update({ can_edit_audit: !p.can_edit_audit }).eq("id", p.id);
+    if (error) window.alert("Could not change the HSE Audit editor right: " + error.message);
     await loadProfiles();
     setBusyId(null);
   };
@@ -219,6 +230,7 @@ function UserManagementView() {
                 <th className="px-4 py-3 text-start">{t.userManagement.colProject}</th>
                 <th className="px-4 py-3 text-start">{t.userManagement.colRole}</th>
                 <th className="px-4 py-3 text-center">HSE Performance Editor</th>
+                <th className="px-4 py-3 text-center">HSE Audit Editor</th>
                 <th className="px-4 py-3 text-end">{t.userManagement.colActions}</th>
               </tr>
             </thead>
@@ -256,6 +268,23 @@ function UserManagementView() {
                         className={`relative inline-flex h-6 w-11 items-center rounded-full transition disabled:opacity-60 ${p.can_edit_performance ? "bg-brand-orange" : "bg-white/15"}`}
                       >
                         <span className={`inline-block h-5 w-5 rounded-full bg-white shadow transition ${p.can_edit_performance ? "translate-x-[22px] rtl:-translate-x-[22px]" : "translate-x-0.5 rtl:-translate-x-0.5"}`} />
+                      </button>
+                    )}
+                  </td>
+                  <td className="px-4 py-3 text-center">
+                    {p.role === "admin" ? (
+                      <span className="text-xs font-semibold text-brand-gray">Always</span>
+                    ) : (
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={!!p.can_edit_audit}
+                        title={p.can_edit_audit ? "Can edit HSE Audits — click to remove" : "Click to let this person edit HSE Audits"}
+                        onClick={() => handleToggleAuditEditor(p)}
+                        disabled={busyId === p.id}
+                        className={`relative inline-flex h-6 w-11 items-center rounded-full transition disabled:opacity-60 ${p.can_edit_audit ? "bg-brand-orange" : "bg-white/15"}`}
+                      >
+                        <span className={`inline-block h-5 w-5 rounded-full bg-white shadow transition ${p.can_edit_audit ? "translate-x-[22px] rtl:-translate-x-[22px]" : "translate-x-0.5 rtl:-translate-x-0.5"}`} />
                       </button>
                     )}
                   </td>

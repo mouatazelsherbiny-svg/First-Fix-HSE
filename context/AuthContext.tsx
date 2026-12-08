@@ -23,6 +23,8 @@ interface AuthUser {
   avatarUrl?: string;
   /** May add / edit Weekly Performance Reports (admins always can). */
   canEditPerformance?: boolean;
+  /** May edit HSE Audits (admin, or given the right in User Management). */
+  canEditAudit?: boolean;
 }
 
 export interface SignUpInput {
@@ -105,6 +107,7 @@ async function loadProfile(
   // Editor right for HSE Performance — read on its own so a missing column
   // (before the database update) never breaks signing in.
   const flag = await supabase.from("profiles").select("can_edit_performance").eq("id", userId).maybeSingle<{ can_edit_performance: boolean }>();
+  const auditFlag = await supabase.from("profiles").select("can_edit_audit").eq("id", userId).maybeSingle<{ can_edit_audit: boolean }>();
   const role = data.role || "employee";
 
   return {
@@ -117,6 +120,7 @@ async function loadProfile(
       role,
       avatarUrl: data.avatar_url || undefined,
       canEditPerformance: role === "admin" || !!flag.data?.can_edit_performance,
+      canEditAudit: role === "admin" || !!auditFlag.data?.can_edit_audit,
     },
     isApproved: data.is_approved !== false,
   };

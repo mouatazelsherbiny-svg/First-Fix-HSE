@@ -69,10 +69,13 @@ export default function AuditForm({
   initial,
   onSaved,
   onCancel,
+  readOnly = false,
 }: {
   initial: HseAudit;
   onSaved: (id: string) => void;
   onCancel: () => void;
+  /** View only: every field locked and no Save (no HSE Audit editor right). */
+  readOnly?: boolean;
 }) {
   const [a, setA] = useState<HseAudit>(initial);
   const [removed, setRemoved] = useState<string[]>([]);
@@ -141,6 +144,12 @@ export default function AuditForm({
 
   return (
     <div className="space-y-6">
+      {readOnly && (
+        <p className="rounded-lg border border-white/15 bg-white/[0.04] px-4 py-2.5 text-sm text-white/75">
+          View only — editing HSE Audits needs the HSE Audit Editor right (User Management).
+        </p>
+      )}
+      <fieldset disabled={readOnly} className="m-0 min-w-0 space-y-6 border-0 p-0">
       {/* Header */}
       <div className="card">
         <h2 className="mb-4 text-lg font-bold text-brand-black">Audit Details</h2>
@@ -349,14 +358,18 @@ export default function AuditForm({
         </div>
       </div>
 
+      </fieldset>
+
       {error && <p className="text-sm font-medium text-red-500">{error}</p>}
       <div className="flex justify-end gap-3">
         <button type="button" onClick={onCancel} className="btn-secondary">
-          Cancel
+          {readOnly ? "Back" : "Cancel"}
         </button>
-        <button type="button" onClick={save} disabled={saving} className="btn-primary disabled:opacity-60">
-          {saving ? "Saving…" : "Save Audit"}
-        </button>
+        {!readOnly && (
+          <button type="button" onClick={save} disabled={saving} className="btn-primary disabled:opacity-60">
+            {saving ? "Saving…" : "Save Audit"}
+          </button>
+        )}
       </div>
     </div>
   );

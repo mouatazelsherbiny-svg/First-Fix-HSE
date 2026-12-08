@@ -24,6 +24,7 @@ function AuditDetail() {
   const router = useRouter();
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
+  const canEdit = isAdmin || !!user?.canEditAudit;
   const [audit, setAudit] = useState<HseAudit | null>(null);
   const [version, setVersion] = useState(0);
   const [error, setError] = useState("");
@@ -91,6 +92,7 @@ function AuditDetail() {
               setVersion((v) => v + 1);
             }}
             onCancel={() => router.push("/hse-audit")}
+            readOnly={!canEdit}
           />
         </>
       )}

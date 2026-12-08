@@ -1,15 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ArrowLeft, ChartColumn, Eye, Sparkles } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import DailyKpiGrid from "@/components/reports/DailyKpiGrid";
 import ObservationForm from "@/components/observations/ObservationForm";
-import PhotoCards from "@/components/PhotoCards";
 import { useLanguage } from "@/context/LanguageContext";
 import PageTitle from "@/components/PageTitle";
 import ReportsLanding from "@/components/reports/ReportsLanding";
-import MonthlyLanding from "@/components/reports/MonthlyLanding";
+import MonthlyLanding, { DailyLanding } from "@/components/reports/MonthlyLanding";
 
 type ReportTab = "daily" | "monthly";
 const REPORT_TABS: ReportTab[] = ["daily", "monthly"];
@@ -43,12 +42,9 @@ function ReportsContent() {
   };
   // Observation / Good Practice open as a pop-up (like PMV → Asset Register); KPI stays on the page.
   const [adding, setAdding] = useState<"" | "observation" | "good">("");
+  // Daily: the cards page, or the KPI entry grid (opened from its card).
+  const [dailyView, setDailyView] = useState<"" | "kpi">("");
 
-  const DAILY_VIEWS = [
-    { key: "observation" as const, label: t.list.newBtn.replace(/^\+\s*/, ""), icon: Eye, color: "#f36f24" },
-    { key: "kpi" as const, label: "KPI", icon: ChartColumn, color: "#4f8fd6" },
-    { key: "good" as const, label: t.list.goodPracticeBtn.replace(/^\+\s*/, ""), icon: Sparkles, color: "#22c55e" },
-  ];
 
 
   const TABS: { key: ReportTab; label: string }[] = [
@@ -94,18 +90,16 @@ function ReportsContent() {
         <MonthlyLanding />
       ) : (
         <div>
-          <PhotoCards
-            className="mb-5"
-            items={DAILY_VIEWS.map((v) => ({
-              key: v.key,
-              label: v.label,
-              icon: v.icon,
-              color: v.color,
-              active: v.key === "kpi" ? !adding : adding === v.key,
-              onClick: () => setAdding(v.key === "kpi" ? "" : v.key),
-            }))}
-          />
-          <DailyKpiGrid />
+          {dailyView === "kpi" ? (
+            <>
+              <button type="button" onClick={() => setDailyView("")} className="mb-4 inline-flex items-center gap-1.5 text-sm font-semibold text-white/70 hover:text-[#ff8a3d]">
+                <ArrowLeft className="h-4 w-4" /> Daily Reports
+              </button>
+              <DailyKpiGrid />
+            </>
+          ) : (
+            <DailyLanding onObservation={() => setAdding("observation")} onKpi={() => setDailyView("kpi")} onGood={() => setAdding("good")} />
+          )}
           {adding && <ObservationForm key={adding} modal presetType={adding === "good" ? "Good Practice" : ""} onDone={() => setAdding("")} />}
         </div>
       )}
