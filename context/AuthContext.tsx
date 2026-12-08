@@ -25,6 +25,8 @@ interface AuthUser {
   canEditPerformance?: boolean;
   /** May edit HSE Audits (admin, or given the right in User Management). */
   canEditAudit?: boolean;
+  /** May edit the home page news / good practices (admin, or given the right in User Management). */
+  canEditContent?: boolean;
 }
 
 export interface SignUpInput {
@@ -55,6 +57,9 @@ interface ProfileRow {
   avatar_url: string | null;
   role: string | null;
   is_approved: boolean | null;
+  can_edit_performance: boolean | null;
+  can_edit_audit: boolean | null;
+  can_edit_content: boolean | null;
 }
 
 /** Loads the profiles row created by the on_auth_user_created DB trigger.
@@ -90,7 +95,7 @@ async function loadProfile(
     if (attempt) await new Promise((r) => setTimeout(r, 400 * attempt));
     const res = await supabase
       .from("profiles")
-      .select("full_name, employee_code, project, avatar_url, role, is_approved")
+      .select("full_name, employee_code, project, avatar_url, role, is_approved, can_edit_performance, can_edit_audit, can_edit_content")
       .eq("id", userId)
       .maybeSingle<ProfileRow>();
     data = res.data;
@@ -104,10 +109,6 @@ async function loadProfile(
     };
   }
 
-  // Editor right for HSE Performance — read on its own so a missing column
-  // (before the database update) never breaks signing in.
-  const flag = await supabase.from("profiles").select("can_edit_performance").eq("id", userId).maybeSingle<{ can_edit_performance: boolean }>();
-  const auditFlag = await supabase.from("profiles").select("can_edit_audit").eq("id", userId).maybeSingle<{ can_edit_audit: boolean }>();
   const role = data.role || "employee";
 
   return {
@@ -119,8 +120,9 @@ async function loadProfile(
       email,
       role,
       avatarUrl: data.avatar_url || undefined,
-      canEditPerformance: role === "admin" || !!flag.data?.can_edit_performance,
-      canEditAudit: role === "admin" || !!auditFlag.data?.can_edit_audit,
+      canEditPerformance: role === "admin" || !!data.can_edit_performance,
+      canEditAudit: role === "admin" || !!data.can_edit_audit,
+      canEditContent: role === "admin" || !!data.can_edit_content,
     },
     isApproved: data.is_approved !== false,
   };
@@ -186,6 +188,39 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       listener.subscription.unsubscribe();
     };
   }, []);
+
+  // Rights an admin gives (or takes away) in User Management reach people who
+  // are already signed in: re-read when they come back to the tab, and every
+  // two minutes while it is open — no need to sign out and in again.
+  const userId = user?.id;
+  const userEmail = user?.email;
+  useEffect(() => {
+    if (!userId) return;
+    let active = true;
+    let last = Date.now();
+    const refresh = async () => {
+      if (document.visibilityState !== "visible" || Date.now() - last < 10_000) return;
+      last = Date.now();
+      const { user: fresh, isApproved } = await loadProfile(userId, userEmail ?? "");
+      if (!active || isApproved === null) return;
+      if (isApproved === false) {
+        await signOutHere();
+        if (active) setUser(null);
+        return;
+      }
+      // Same object when nothing changed, so pages don't re-render.
+      setUser((prev) => (prev?.id !== fresh.id || JSON.stringify(prev) === JSON.stringify(fresh) ? prev : fresh));
+    };
+    const timer = setInterval(refresh, 120_000);
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      active = false;
+      clearInterval(timer);
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [userId, userEmail]);
 
   const value = useMemo<AuthContextValue>(
     () => ({

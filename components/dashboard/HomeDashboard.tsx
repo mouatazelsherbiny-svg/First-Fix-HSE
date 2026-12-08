@@ -63,7 +63,9 @@ import {
 } from "@/lib/useHomeDashboard";
 import { getProjectLocation } from "@/lib/projectLocations";
 import PageTitle from "@/components/PageTitle";
-import { GOOD_PRACTICE_POSTS, NEWS_POSTS } from "@/lib/dashboardContent";
+import { GOOD_PRACTICE_POSTS, NEWS_POSTS, type GoodPracticePost, type NewsPost } from "@/lib/dashboardContent";
+import { useDashboardPosts } from "@/lib/dashboardPosts";
+import { useAuth } from "@/context/AuthContext";
 import SlideModal, { type SlideItem } from "@/components/dashboard/SlideModal";
 
 const ACCENT = "rgb(var(--brand-orange-rgb))";
@@ -370,8 +372,8 @@ function LatestIncidents({ items }: { items: HomeDashboardData["latestIncidents"
 // Right column
 // ---------------------------------------------------------------------------
 
-function ProjectsSpotlight() {
-  const slides = NEWS_POSTS;
+function ProjectsSpotlight({ slides }: { slides: NewsPost[] }) {
+  const canEdit = !!useAuth().user?.canEditContent;
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const [open, setOpen] = useState<number | null>(null);
@@ -389,7 +391,7 @@ function ProjectsSpotlight() {
   if (slides.length === 0) {
     return (
       <div className="flex h-64 items-center justify-center rounded-2xl border border-dashed border-brand-border bg-brand-surface text-sm font-medium text-brand-gray">
-        Project highlights appear once Weekly KPI data is recorded
+        No HSE news yet
       </div>
     );
   }
@@ -408,6 +410,11 @@ function ProjectsSpotlight() {
           <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.16em] text-white">
             <span className="h-4 w-1 rounded bg-brand-orange" />
             HSE News
+            {canEdit && (
+              <Link href="/content-editor" className="rounded-full bg-white/10 px-2.5 py-1 text-[10px] font-semibold normal-case tracking-normal hover:bg-brand-orange">
+                Edit
+              </Link>
+            )}
           </p>
           {slides.length > 1 && (
             <div className="flex items-center gap-2">
@@ -480,28 +487,29 @@ function ProjectsSpotlight() {
   );
 }
 
-function GoodPractices() {
+function GoodPractices({ posts }: { posts: GoodPracticePost[] }) {
+  const canEdit = !!useAuth().user?.canEditContent;
   const [open, setOpen] = useState<number | null>(null);
   const gpSlides = useMemo<SlideItem[]>(
     () =>
-      GOOD_PRACTICE_POSTS.map((g) => ({
+      posts.map((g) => ({
         id: g.id,
         title: [g.title],
         description: g.details,
         meta: [
-          { icon: HardHat, label: "Project", value: g.project },
+          ...(g.project ? [{ icon: HardHat, label: "Project", value: g.project }] : []),
           ...(g.date ? [{ icon: CalendarDays, label: "Date", value: formatDate(g.date) }] : []),
         ],
         photo: g.image,
         position: g.position,
       })),
-    []
+    [posts]
   );
   return (
-    <Panel title="Good Practices" icon={<span className="h-5 w-1 rounded bg-brand-orange" />}>
+    <Panel title="Good Practices" href={canEdit ? "/content-editor" : undefined} linkLabel="Edit" icon={<span className="h-5 w-1 rounded bg-brand-orange" />}>
       {open !== null && <SlideModal kicker="Good Practice" items={gpSlides} start={open} onClose={() => setOpen(null)} />}
       <div className="grid gap-4 sm:grid-cols-3">
-        {GOOD_PRACTICE_POSTS.map((g, idx) => (
+        {posts.map((g, idx) => (
           <button
             type="button"
             key={g.id}
@@ -927,10 +935,43 @@ function ByProjectBarChart({
 // Page layout
 // ---------------------------------------------------------------------------
 
+/** News + good practices from the database; the built-in ones only if it can't be reached. */
+function useHomePosts(): { loading: boolean; news: NewsPost[]; good: GoodPracticePost[] } {
+  const { posts, failed } = useDashboardPosts();
+  return useMemo(() => {
+    if (failed) return { loading: false, news: NEWS_POSTS, good: GOOD_PRACTICE_POSTS };
+    const of = (kind: string) => (posts ?? []).filter((p) => p.kind === kind);
+    return {
+      loading: !posts,
+      news: of("news").map((p) => ({
+        id: p.id,
+        image: p.image,
+        title: p.title,
+        position: p.position ?? undefined,
+        lines: [
+          ...p.details.split("\n").filter(Boolean),
+          ...(p.project ? [`Project: ${p.project}`] : []),
+          ...(p.post_date ? [formatDate(p.post_date)] : []),
+        ],
+      })),
+      good: of("good_practice").map((p) => ({
+        id: p.id,
+        image: p.image,
+        title: p.title,
+        details: p.details,
+        project: p.project,
+        date: p.post_date,
+        position: p.position ?? undefined,
+      })),
+    };
+  }, [posts, failed]);
+}
+
 export default function HomeDashboard({ data, project }: { data: HomeDashboardData; project: string }) {
+  const homePosts = useHomePosts();
   // The banner renders straight away (its figures fill in as data arrives);
   // only the sections below wait behind the spinner.
-  if (data.isLoading) {
+  if (data.isLoading || homePosts.loading) {
     return (
       <div className="space-y-6">
         <PageTitle section="Dashboard" title="HSE Department Overview" className="!mb-0" />
@@ -953,13 +994,13 @@ export default function HomeDashboard({ data, project }: { data: HomeDashboardDa
       <div className="grid gap-6 lg:grid-cols-12">
         {/* HSE News wider, the weather narrower beside it. */}
         <div className="flex min-w-0 lg:col-span-9">
-          <ProjectsSpotlight />
+          <ProjectsSpotlight slides={homePosts.news} />
         </div>
         <div className="flex min-w-0 lg:col-span-3 [&>section]:flex-1">
           <SiteWeather project={project} />
         </div>
         <div className="min-w-0 lg:col-span-8">
-          <GoodPractices />
+          <GoodPractices posts={homePosts.good} />
         </div>
         <div className="flex min-w-0 lg:col-span-4 [&>section]:flex-1">
           <LatestIncidents items={data.latestIncidents} />

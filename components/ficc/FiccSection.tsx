@@ -426,6 +426,7 @@ function FiccDetails({
       setStatusBusy(false);
     }
   };
+  const canEditContent = !!useAuth().user?.canEditContent;
   const photos = i.incidentPhotos ?? [];
   const photoInput = useRef<HTMLInputElement>(null);
   const [photoBusy, setPhotoBusy] = useState(false);
@@ -618,12 +619,28 @@ function FiccDetails({
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={src} alt={`Photo ${idx + 1}`} className="h-full w-full object-cover" />
                     </button>
+                    {idx === 0 ? (
+                      <span className="absolute bottom-1 start-1 rounded bg-[#f36f24] px-1.5 py-0.5 text-[10px] font-bold text-white">Main</span>
+                    ) : (
+                      canEditContent && (
+                        <button
+                          type="button"
+                          onClick={() => savePhotos([src, ...photos.filter((_, k) => k !== idx)])}
+                          disabled={photoBusy}
+                          title="Show this photo on the home page"
+                          className="absolute bottom-1 start-1 rounded px-1.5 py-0.5 text-[10px] font-bold text-white hover:!bg-[#f36f24]"
+                          style={{ background: "rgba(0,0,0,0.65)" }}
+                        >
+                          Set as main
+                        </button>
+                      )
+                    )}
                     <button
                       type="button"
                       onClick={() => savePhotos(photos.filter((_, k) => k !== idx))}
                       disabled={photoBusy}
                       aria-label="Remove photo"
-                      className="absolute end-1 top-1 flex h-6 w-6 items-center justify-center rounded-full text-white opacity-0 transition group-hover:opacity-100"
+                      className="absolute end-1 top-1 flex h-6 w-6 items-center justify-center rounded-full text-white transition"
                       style={{ background: "rgba(0,0,0,0.6)" }}
                     >
                       <X className="h-3.5 w-3.5" />

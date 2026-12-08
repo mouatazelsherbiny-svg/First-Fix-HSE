@@ -14,6 +14,7 @@ import {
   Gauge,
   FileText,
   House,
+  Images,
   IdCard,
   Network,
   ShieldCheck,
@@ -208,15 +209,17 @@ export default function Sidebar({
     { kind: "link", href: "/hse-team", label: t.nav.hseTeam, icon: Network },
   ];
 
-  // Admin-only pages — hidden entirely for regular employees.
-  const adminLinks: NavLinkItem[] =
-    user?.role === "admin"
+  // Content Editor (admins + people given the right), then admin-only pages — hidden entirely for regular employees.
+  const adminLinks: NavLinkItem[] = [
+    ...(user?.canEditContent ? [{ href: "/content-editor", label: "Content Editor", icon: Images }] : []),
+    ...(user?.role === "admin"
       ? [
           { href: "/iir", label: "IIR", icon: FileSearch },
           { href: "/edit-requests", label: t.nav.editRequests, icon: ClipboardCheck },
           { href: "/user-management", label: t.nav.userManagement, icon: UserCog },
         ]
-      : [];
+      : []),
+  ];
 
   const closedTranslate = dir === "rtl" ? "translate-x-full" : "-translate-x-full";
 
