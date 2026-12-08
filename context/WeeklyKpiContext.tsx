@@ -38,6 +38,8 @@ interface WeeklyKpiContextValue {
     days: { projectName: string; date: string; values: DailyKpiRecord["values"]; shift: string | null }[]
   ) => Promise<void>;
   /** Attach the PD/PM meeting minutes file to one project-day. */
+  /** Admins and people with an editor right (enforced by the database). */
+  deleteDailyRecord: (id: string) => Promise<void>;
   attachMeetingMinutes: (projectName: string, date: string, dataUrl: string, fileName: string) => Promise<void>;
 }
 
@@ -209,6 +211,12 @@ export function WeeklyKpiProvider({ children }: { children: ReactNode }) {
           .select();
         if (error || !data) throw new Error(error?.message ?? "Failed to save daily KPI");
         upsertDaily(data.map(mapDaily));
+      },
+      deleteDailyRecord: async (id) => {
+        const { data, error } = await supabase.from("daily_kpi_records").delete().eq("id", id).select("id");
+        if (error) throw new Error(error.message);
+        if (!data?.length) throw new Error("Not deleted — you don't have permission to delete this record.");
+        setDaily((prev) => prev.filter((d) => d.id !== id));
       },
       attachMeetingMinutes: async (projectName, date, dataUrl, fileName) => {
         const created_by = await getCurrentUserId();

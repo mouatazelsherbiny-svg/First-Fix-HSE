@@ -4,7 +4,7 @@
  * "Add FICC" form modal — collects the fields the user asked for (Incident
  * Type, Project, Location, Date, Time, Description, Project Director,
  * Project Manager, Construction Manager, Site Person In Charge,
- * Investigation commenced) and creates the incidents row via
+ * Investigation commenced, site photos) and creates the incidents row via
  * IncidentsContext.submitFicc(), which also starts the 48h IIR window and
  * fires the deadline-notice email. Same portal-modal shell as
  * components/pmv/PmvLogFormModal.tsx (see that file's comment for why a
@@ -13,8 +13,9 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { X } from "lucide-react";
+import { ImagePlus, X } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
+import { compressImage } from "@/lib/compressImage";
 import { PROJECTS } from "@/lib/mockData";
 import EmployeeTextAutocomplete from "@/components/EmployeeTextAutocomplete";
 import type { FiccInput } from "@/types/incident";
@@ -45,7 +46,8 @@ interface FiccFormModalProps {
 }
 
 export default function FiccFormModal({ onClose, onSubmit, embedded = false }: FiccFormModalProps) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
+  const ar = locale === "ar";
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
 
@@ -61,12 +63,28 @@ export default function FiccFormModal({ onClose, onSubmit, embedded = false }: F
     constructionManager: "",
     spic: "",
     investigationCommenced: false,
+    photos: [],
   });
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState("");
 
   const update = <K extends keyof FiccInput>(key: K, value: FiccInput[K]) =>
     setValues((prev) => ({ ...prev, [key]: value }));
+
+  const [readingPhotos, setReadingPhotos] = useState(false);
+  const addPhotos = async (files: File[]) => {
+    if (files.length === 0) return;
+    setError("");
+    setReadingPhotos(true);
+    try {
+      const added = await Promise.all(files.map((f) => compressImage(f)));
+      setValues((prev) => ({ ...prev, photos: [...prev.photos, ...added] }));
+    } catch {
+      setError(ar ? "الصورة دي مش مدعومة، جرّب صورة JPG أو PNG." : "That photo can't be read. Try a JPG or PNG.");
+    } finally {
+      setReadingPhotos(false);
+    }
+  };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -219,6 +237,42 @@ export default function FiccFormModal({ onClose, onSubmit, embedded = false }: F
             </div>
           </div>
 
+          <div>
+            <p className="label-field">{ar ? "الصور" : "Photos"}</p>
+            <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+              {values.photos.map((src, i) => (
+                <div key={i} className="relative aspect-[4/3] overflow-hidden rounded-lg border border-brand-border">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={src} alt={`Photo ${i + 1}`} className="h-full w-full object-cover" />
+                  <button
+                    type="button"
+                    onClick={() => setValues((prev) => ({ ...prev, photos: prev.photos.filter((_, k) => k !== i) }))}
+                    aria-label={ar ? "إزالة الصورة" : "Remove photo"}
+                    className="absolute end-1 top-1 flex h-6 w-6 items-center justify-center rounded-full text-white"
+                    style={{ background: "rgba(0,0,0,0.65)" }}
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ))}
+              <label className="flex aspect-[4/3] cursor-pointer flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed border-brand-border text-center text-xs font-semibold text-brand-orange transition hover:border-brand-orange">
+                <ImagePlus className="h-6 w-6" />
+                {readingPhotos ? "…" : ar ? "إضافة صورة" : "Add photo"}
+                <input
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  className="sr-only"
+                  disabled={readingPhotos}
+                  onChange={(e) => {
+                    addPhotos(Array.from(e.target.files ?? []));
+                    e.target.value = "";
+                  }}
+                />
+              </label>
+            </div>
+          </div>
+
           <label className="flex items-center gap-2.5 text-sm font-medium text-brand-grayDark">
             <input
               type="checkbox"
@@ -233,7 +287,7 @@ export default function FiccFormModal({ onClose, onSubmit, embedded = false }: F
             <button type="button" onClick={onClose} className="btn-secondary">
               {t.common.cancel}
             </button>
-            <button type="submit" disabled={isSaving} className="btn-primary">
+            <button type="submit" disabled={isSaving || readingPhotos} className="btn-primary">
               {isSaving ? t.ficc.submitting : t.ficc.submitFicc}
             </button>
           </div>

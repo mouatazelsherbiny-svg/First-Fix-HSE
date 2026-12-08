@@ -158,6 +158,7 @@ export function IncidentsProvider({ children }: { children: ReactNode }) {
             construction_manager: input.constructionManager || null,
             spic: input.spic || null,
             investigation_commenced: input.investigationCommenced,
+            incident_photos: input.photos,
             iir_status: "Open",
             iir_due_at: iirDueAt,
             ficc_submitted_by: created_by,

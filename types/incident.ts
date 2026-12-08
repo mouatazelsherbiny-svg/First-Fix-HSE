@@ -60,4 +60,6 @@ export interface FiccInput {
   constructionManager: string;
   spic: string;
   investigationCommenced: boolean;
+  /** Site photos (data URLs, already shrunk); the first one shows on the home page. */
+  photos: string[];
 }

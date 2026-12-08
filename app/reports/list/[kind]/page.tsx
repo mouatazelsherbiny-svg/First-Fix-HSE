@@ -6,12 +6,13 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { notFound, useParams, useRouter } from "next/navigation";
-import { FileDown, FileText, Loader2, Pencil } from "lucide-react";
+import { FileDown, FileText, Loader2, Pencil, Trash2 } from "lucide-react";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import PageTitle from "@/components/PageTitle";
 import ObservationModal from "@/components/observations/ObservationModal";
 import { ColumnFilter, useColumnFilters, type FilterColumn } from "@/components/table/ColumnFilter";
 import { useMonthScoped } from "@/components/table/PageMonth";
+import { useAuth } from "@/context/AuthContext";
 import { useLanguage } from "@/context/LanguageContext";
 import { useObservations } from "@/context/ObservationsContext";
 import { useProjectFilter } from "@/context/ProjectFilterContext";
@@ -116,7 +117,18 @@ const KPI_COLUMNS: Column<DailyKpiRecord>[] = [
 function KpiList() {
   const router = useRouter();
   const { setProject } = useProjectFilter();
-  const { dailyRecords, isLoading } = useWeeklyKpi();
+  const { dailyRecords, isLoading, deleteDailyRecord } = useWeeklyKpi();
+  // Admins, and anyone given an editor right in User Management.
+  const { user } = useAuth();
+  const canDelete = user?.role === "admin" || !!(user?.canEditPerformance || user?.canEditAudit || user?.canEditContent);
+  const remove = async (r: DailyKpiRecord) => {
+    if (!window.confirm(`Delete the KPI report for ${r.projectName} (${r.date})? Its figures and attached file are removed for good.`)) return;
+    try {
+      await deleteDailyRecord(r.id);
+    } catch (e) {
+      window.alert(e instanceof Error ? e.message : "Delete failed");
+    }
+  };
   const newest = useMemo(() => [...dailyRecords].sort((a, b) => b.date.localeCompare(a.date)), [dailyRecords]);
   const rows = useMonthScoped(newest, (r) => r.date);
   // Editing happens in the daily KPI grid, on that project and month.
@@ -124,7 +136,7 @@ function KpiList() {
     setProject(r.projectName);
     router.push(`/reports?tab=daily&view=kpi&kpiMonth=${r.date.slice(0, 7)}`);
   };
-  return <RecordTable section="KPI" title="Daily KPI Reports" kind="kpi" rows={rows} columns={KPI_COLUMNS} isLoading={isLoading} onEdit={edit} />;
+  return <RecordTable section="KPI" title="Daily KPI Reports" kind="kpi" rows={rows} columns={KPI_COLUMNS} isLoading={isLoading} onEdit={edit} onDelete={canDelete ? remove : undefined} />;
 }
 
 const PAGE = 50;
@@ -139,6 +151,7 @@ function RecordTable<T extends { id: string }>({
   isLoading,
   onOpen,
   onEdit,
+  onDelete,
 }: {
   section: string;
   title: string;
@@ -148,6 +161,8 @@ function RecordTable<T extends { id: string }>({
   isLoading: boolean;
   onOpen?: (row: T) => void;
   onEdit: (row: T) => void;
+  /** Shows a Delete button. */
+  onDelete?: (row: T) => void;
 }) {
   const { t } = useLanguage();
   const [query, setQuery] = useState("");
@@ -248,6 +263,11 @@ function RecordTable<T extends { id: string }>({
                       >
                         <FileText className="h-4 w-4" /> PDF
                       </a>
+                      {onDelete && (
+                        <button type="button" onClick={() => onDelete(r)} title="Delete" className={`${ACTION} border-red-600 bg-red-600 hover:bg-red-700`}>
+                          <Trash2 className="h-4 w-4" /> Delete
+                        </button>
+                      )}
                     </div>
                   </td>
                 </tr>
