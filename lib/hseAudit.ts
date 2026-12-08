@@ -215,7 +215,7 @@ export type AuditSignatures = Record<SignRole, { name: string; signature: string
 export const emptySignatures = (): AuditSignatures => ({
   auditor: { name: "", signature: "" },
   regional: { name: "", signature: "" },
-  director: { name: "Rabih ElChaar", signature: "" },
+  director: { name: "Rabih El Chaar", signature: "" },
 });
 
 export interface AuditFinding {

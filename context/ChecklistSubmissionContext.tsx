@@ -31,7 +31,7 @@ export const EMPTY_SIGNOFF: ChecklistSignoff = {
   preparedName: "",
   preparedSignature: "",
   preparedDate: "",
-  approvedName: "Rabih ElChaar",
+  approvedName: "Rabih El Chaar",
   approvedSignature: "",
   approvedDate: "",
 };

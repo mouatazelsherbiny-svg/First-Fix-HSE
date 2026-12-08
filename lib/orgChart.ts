@@ -32,7 +32,7 @@ function teamPhoto(id: string): string {
 
 export const HSE_DIRECTOR: OrgPerson = {
   id: "director",
-  name: "Rabih Eh Chaar",
+  name: "Rabih El Chaar",
   title: "HSSE Director",
   phone: "056 666 2556",
   photoUrl: teamPhoto("director"),
