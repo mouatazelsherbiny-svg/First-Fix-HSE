@@ -34,9 +34,9 @@ const ORANGE = "#ff6a13";
 type CountKey = "obs" | "kpi" | "good" | "sh" | "env" | "tc" | "fire" | "iir";
 
 const CARDS: { key: CountKey; label: string; icon: LucideIcon; href: string }[] = [
-  { key: "obs", label: "Daily Observations", icon: ClipboardCheck, href: "/observations?from=reports" },
-  { key: "kpi", label: "KPI", icon: ChartColumn, href: "/weekly-kpi?from=reports&tab=details" },
-  { key: "good", label: "Good Practice", icon: ThumbsUp, href: "/observations?from=reports&type=Good%20Practice" },
+  { key: "obs", label: "Daily Observations", icon: ClipboardCheck, href: "/reports/list/observations?from=reports" },
+  { key: "kpi", label: "KPI", icon: ChartColumn, href: "/reports/list/kpi?from=reports" },
+  { key: "good", label: "Good Practice", icon: ThumbsUp, href: "/reports/list/good-practice?from=reports" },
   { key: "sh", label: "Health & Safety Checklist", icon: HardHat, href: "/my-checklists?from=reports&type=safetyHealth" },
   { key: "env", label: "Environmental Checklist", icon: Leaf, href: "/my-checklists?from=reports&type=environmental" },
   { key: "tc", label: "Testing & Commissioning / Energization", icon: Settings, href: "/my-checklists?from=reports&type=tcEnergization" },

@@ -37,6 +37,11 @@ export default function DailyKpiGrid() {
 
   const now = new Date();
   const [month, setMonth] = useState(`${now.getFullYear()}-${pad(now.getMonth() + 1)}`);
+  // Opened from a KPI record: on that record's month.
+  useEffect(() => {
+    const want = new URLSearchParams(window.location.search).get("kpiMonth") ?? "";
+    if (/^\d{4}-\d{2}$/.test(want)) setMonth(want);
+  }, []);
   const [drafts, setDrafts] = useState<Record<string, DayDraft>>({});
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ tone: "ok" | "error"; text: string } | null>(null);

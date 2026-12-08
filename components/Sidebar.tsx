@@ -192,7 +192,7 @@ export default function Sidebar({
     { kind: "link", href: "/observations", label: t.nav.myObservations, icon: Binoculars },
     { kind: "link", href: "/incidents", label: t.nav.incidents, icon: TriangleAlert },
     { kind: "link", href: "/injury", label: t.nav.injury, icon: SquarePlus },
-    { kind: "link", href: "/reports", label: t.nav.reports, icon: FileText },
+    { kind: "link", href: "/reports", activePrefix: "/reports/", label: t.nav.reports, icon: FileText },
     { kind: "link", href: "/weekly-kpi", label: t.nav.weeklyKpi, icon: ChartColumn },
     { kind: "link", href: "/pmv", label: t.nav.pmv, icon: Truck },
     { kind: "link", href: "/permit-to-work", label: t.nav.permitToWork, icon: ShieldCheck },

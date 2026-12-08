@@ -30,6 +30,8 @@ function ReportsContent() {
     const read = () => {
       const want = new URLSearchParams(window.location.search).get("tab") as ReportTab | null;
       setTabState(want && REPORT_TABS.includes(want) ? want : "");
+      // "Edit" on a KPI record: straight to the daily KPI grid.
+      if (new URLSearchParams(window.location.search).get("view") === "kpi") setDailyView("kpi");
     };
     read();
     window.addEventListener("popstate", read);
