@@ -26,10 +26,6 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useLanguage } from "@/context/LanguageContext";
-import { useObservations } from "@/context/ObservationsContext";
-import { useWeeklyKpi } from "@/context/WeeklyKpiContext";
-import { usePermits } from "@/context/PermitContext";
-import { useHsePassport } from "@/context/HsePassportContext";
 
 /**
  * Labelled dark sidebar, built to the approved "First Fix HSE Department"
@@ -183,10 +179,6 @@ export default function Sidebar({
   const { t, dir } = useLanguage();
   const pathname = usePathname();
 
-  const { observations } = useObservations();
-  const { records: kpiRecords } = useWeeklyKpi();
-  const { permits } = usePermits();
-  const { disciplinaryRecords, ppeRecords, trainingSummary } = useHsePassport();
 
   // Close the mobile drawer after any navigation.
   useEffect(() => {
@@ -196,20 +188,19 @@ export default function Sidebar({
 
   const navEntries: NavEntry[] = [
     { kind: "link", href: "/dashboard", label: t.nav.dashboard, icon: House },
-    { kind: "link", href: "/observations", label: t.nav.myObservations, icon: Binoculars, count: observations.length },
+    { kind: "link", href: "/observations", label: t.nav.myObservations, icon: Binoculars },
     { kind: "link", href: "/incidents", label: t.nav.incidents, icon: TriangleAlert },
     { kind: "link", href: "/injury", label: t.nav.injury, icon: SquarePlus },
     { kind: "link", href: "/reports", label: t.nav.reports, icon: FileText },
-    { kind: "link", href: "/weekly-kpi", label: t.nav.weeklyKpi, icon: ChartColumn, count: kpiRecords.length },
+    { kind: "link", href: "/weekly-kpi", label: t.nav.weeklyKpi, icon: ChartColumn },
     { kind: "link", href: "/pmv", label: t.nav.pmv, icon: Truck },
-    { kind: "link", href: "/permit-to-work", label: t.nav.permitToWork, icon: ShieldCheck, count: permits.length },
+    { kind: "link", href: "/permit-to-work", label: t.nav.permitToWork, icon: ShieldCheck },
     {
       kind: "link",
       href: "/hse-passport",
       activePrefix: "/hse-passport",
       label: t.nav.hsePassport,
       icon: IdCard,
-      count: disciplinaryRecords.length + ppeRecords.length + (trainingSummary?.total ?? 0),
     },
     { kind: "link", href: "/hse-audit", label: t.nav.hseAudit, icon: ClipboardList },
     { kind: "link", href: "/hse-performance", activePrefix: "/hse-performance", label: "HSE Performance", icon: Gauge },

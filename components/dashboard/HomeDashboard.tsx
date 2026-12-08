@@ -64,6 +64,7 @@ import {
 import { getProjectLocation } from "@/lib/projectLocations";
 import PageTitle from "@/components/PageTitle";
 import { GOOD_PRACTICE_POSTS, NEWS_POSTS } from "@/lib/dashboardContent";
+import SlideModal, { type SlideItem } from "@/components/dashboard/SlideModal";
 
 const ACCENT = "rgb(var(--brand-orange-rgb))";
 const LTIFR_COLOR = "#4f8fd6";
@@ -295,17 +296,51 @@ function Hero({ data }: { data: HomeDashboardData["hero"] }) {
 // Left column
 // ---------------------------------------------------------------------------
 
+/** "LSR 01 - Work at Height" → ["LSR #01", "Work at Height"]. */
+function incidentTitle(category: string, classification: string | null): string[] {
+  const m = classification?.match(/^LSR\s*0*(\d+)\s*[-–:]\s*(.+)$/i);
+  if (m) return [`LSR #${m[1].padStart(2, "0")}`, m[2].trim()];
+  if (classification && classification !== category) return [category, classification];
+  return [category || "Incident"];
+}
+
+function incidentSlides(items: HomeDashboardData["latestIncidents"]): SlideItem[] {
+  return items.map((i) => ({
+    id: i.id,
+    title: incidentTitle(i.category, i.classification),
+    description: i.description || undefined,
+    meta: [
+      { icon: HardHat, label: "Project", value: i.project || "—" },
+      { icon: MapPin, label: "Location", value: i.location || "—" },
+      { icon: CalendarDays, label: "Date", value: formatDate(i.date, true) },
+    ],
+    status: i.investigationCommenced ? "Investigation Commenced" : i.iirStatus ? `IIR Status: ${i.iirStatus}` : undefined,
+    photo: i.photo,
+    fallbackImage: incidentImage(i.category),
+  }));
+}
+
 function LatestIncidents({ items }: { items: HomeDashboardData["latestIncidents"] }) {
+  const [open, setOpen] = useState<number | null>(null);
+  const slides = useMemo(() => incidentSlides(items), [items]);
   return (
     <Panel title="Latest Incidents" href="/incidents#ficc">
+      {open !== null && <SlideModal kicker="FICC" items={slides} start={open} onClose={() => setOpen(null)} />}
       {items.length === 0 ? (
         <EmptyState text="No incidents recorded" />
       ) : (
         <ul className="divide-y divide-brand-border">
-          {items.map((i) => {
+          {items.map((i, idx) => {
             const img = incidentImage(i.category);
             return (
-              <li key={i.id} className="flex items-center gap-3 py-2.5">
+              <li
+                key={i.id}
+                role="button"
+                tabIndex={0}
+                onClick={() => setOpen(idx)}
+                onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && setOpen(idx)}
+                className="-mx-2 flex cursor-pointer items-center gap-3 rounded-lg px-2 py-2.5 transition hover:bg-white/[0.05]"
+              >
                 <div className={`flex shrink-0 items-center justify-center overflow-hidden rounded-lg bg-brand-grayLight ${i.photo ? "h-14 w-20" : "h-12 w-14"}`}>
                   {i.photo ? (
                     // eslint-disable-next-line @next/next/no-img-element
@@ -339,12 +374,17 @@ function ProjectsSpotlight() {
   const slides = NEWS_POSTS;
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
+  const [open, setOpen] = useState<number | null>(null);
+  const newsSlides = useMemo<SlideItem[]>(
+    () => slides.map((p) => ({ id: p.id, title: [p.title], lines: p.lines, photo: p.image, position: p.position })),
+    [slides]
+  );
 
   useEffect(() => {
-    if (paused || slides.length <= 1) return;
+    if (paused || open !== null || slides.length <= 1) return;
     const id = setInterval(() => setIndex((i) => (i + 1) % slides.length), SLIDE_INTERVAL_MS);
     return () => clearInterval(id);
-  }, [paused, slides.length]);
+  }, [paused, open, slides.length]);
 
   if (slides.length === 0) {
     return (
@@ -361,6 +401,7 @@ function ProjectsSpotlight() {
 
   return (
     <section className="relative flex min-h-[20rem] flex-1 flex-col overflow-hidden rounded-2xl border border-white/[0.08] shadow-[0_10px_30px_-12px_rgba(0,0,0,0.8)] sm:min-h-[24rem] md:flex-row" style={{ background: "#0d0f14" }}>
+      {open !== null && <SlideModal kicker="HSE News" items={newsSlides} start={open} onClose={() => setOpen(null)} />}
       {/* Text: its own column on the side, so the photo stays fully visible. */}
       <div className="relative z-10 order-2 flex flex-col border-t border-white/10 p-5 md:order-1 md:w-[36%] md:shrink-0 md:border-e md:border-t-0 md:p-7" style={{ background: "linear-gradient(180deg, #14171f 0%, #0d0f14 100%)" }}>
         <div className="flex items-center justify-between gap-3">
@@ -387,7 +428,8 @@ function ProjectsSpotlight() {
 
         <div key={slide.id} className="flex flex-1 flex-col justify-center py-5">
           <h2
-            className={`font-extrabold leading-tight text-white ${
+            onClick={() => setOpen(index)}
+            className={`cursor-pointer font-extrabold leading-tight text-white hover:text-white/85 ${
               slide.title.length > 90 ? "text-lg sm:text-xl xl:text-2xl" : "text-xl sm:text-2xl xl:text-[30px] xl:leading-[1.15]"
             }`}
           >
@@ -429,7 +471,7 @@ function ProjectsSpotlight() {
       </div>
 
       {/* Photo: the whole picture, no text or shade over it. */}
-      <div className="relative order-1 min-h-[14rem] flex-1 overflow-hidden md:order-2">
+      <div className="relative order-1 min-h-[14rem] flex-1 cursor-zoom-in overflow-hidden md:order-2" onClick={() => setOpen(index)} title="Open">
         {/* the photo fills the whole frame; each slide's `position` keeps its people in view */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img key={slide.id} src={slide.image} alt={slide.title} className="absolute inset-0 h-full w-full object-cover" style={{ objectPosition: slide.position ?? "center" }} />
@@ -439,16 +481,32 @@ function ProjectsSpotlight() {
 }
 
 function GoodPractices() {
+  const [open, setOpen] = useState<number | null>(null);
+  const gpSlides = useMemo<SlideItem[]>(
+    () =>
+      GOOD_PRACTICE_POSTS.map((g) => ({
+        id: g.id,
+        title: [g.title],
+        description: g.details,
+        meta: [
+          { icon: HardHat, label: "Project", value: g.project },
+          ...(g.date ? [{ icon: CalendarDays, label: "Date", value: formatDate(g.date) }] : []),
+        ],
+        photo: g.image,
+        position: g.position,
+      })),
+    []
+  );
   return (
     <Panel title="Good Practices" icon={<span className="h-5 w-1 rounded bg-brand-orange" />}>
+      {open !== null && <SlideModal kicker="Good Practice" items={gpSlides} start={open} onClose={() => setOpen(null)} />}
       <div className="grid gap-4 sm:grid-cols-3">
-        {GOOD_PRACTICE_POSTS.map((g) => (
-          <a
+        {GOOD_PRACTICE_POSTS.map((g, idx) => (
+          <button
+            type="button"
             key={g.id}
-            href={g.image}
-            target="_blank"
-            rel="noreferrer"
-            className="group flex flex-col overflow-hidden rounded-xl border border-white/10 bg-white/[0.03] transition hover:-translate-y-0.5 hover:border-[#f36f24]/60"
+            onClick={() => setOpen(idx)}
+            className="group flex flex-col text-start overflow-hidden rounded-xl border border-white/10 bg-white/[0.03] transition hover:-translate-y-0.5 hover:border-[#f36f24]/60"
           >
             <div className="h-48 overflow-hidden bg-brand-grayLight">
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -468,7 +526,7 @@ function GoodPractices() {
                 )}
               </p>
             </div>
-          </a>
+          </button>
         ))}
       </div>
     </Panel>
@@ -893,12 +951,17 @@ export default function HomeDashboard({ data, project }: { data: HomeDashboardDa
           Right: Site Weather + Latest Incidents, then Tips of the day level
           with the charts. */}
       <div className="grid gap-6 lg:grid-cols-12">
-        <div className="flex min-w-0 flex-col gap-6 lg:col-span-8">
+        {/* HSE News wider, the weather narrower beside it. */}
+        <div className="flex min-w-0 lg:col-span-9">
           <ProjectsSpotlight />
+        </div>
+        <div className="flex min-w-0 lg:col-span-3 [&>section]:flex-1">
+          <SiteWeather project={project} />
+        </div>
+        <div className="min-w-0 lg:col-span-8">
           <GoodPractices />
         </div>
-        <div className="flex min-w-0 flex-col gap-6 lg:col-span-4">
-          <SiteWeather project={project} />
+        <div className="flex min-w-0 lg:col-span-4 [&>section]:flex-1">
           <LatestIncidents items={data.latestIncidents} />
         </div>
 

@@ -12,6 +12,7 @@ import { usePermits } from "@/context/PermitContext";
 import { useHsePassport } from "@/context/HsePassportContext";
 import { useChecklistSubmissions } from "@/context/ChecklistSubmissionContext";
 import { useIncidents } from "@/context/IncidentsContext";
+import { useWeeklyKpi } from "@/context/WeeklyKpiContext";
 import { buildNotifications } from "@/lib/notifications";
 import { BrandMark, SHELL_BG, TOPBAR_HEIGHT } from "@/components/Sidebar";
 
@@ -33,6 +34,7 @@ export default function Topbar({ onMenu }: { onMenu: () => void }) {
   const { employees, ppeRecords, trainingSummary } = useHsePassport();
   const expiredTrainingCount = trainingSummary?.expired ?? 0;
   const { submissions: checklistSubmissions } = useChecklistSubmissions();
+  const { records: kpiRecords, dailyRecords } = useWeeklyKpi();
   const { incidents } = useIncidents();
 
   // `now` starts null so the server-rendered markup and the first client
@@ -78,8 +80,10 @@ export default function Topbar({ onMenu }: { onMenu: () => void }) {
       expiredTrainingCount,
       checklistSubmissions,
       incidents,
+      dailyKpi: dailyRecords,
+      weeklyKpi: kpiRecords,
     });
-  }, [t, user, permits, employees, ppeRecords, expiredTrainingCount, checklistSubmissions, incidents]);
+  }, [t, user, permits, employees, ppeRecords, expiredTrainingCount, checklistSubmissions, incidents, dailyRecords, kpiRecords]);
 
   const handleLogout = () => {
     logout();

@@ -31,6 +31,7 @@ import { usePermits } from "@/context/PermitContext";
 import { useHsePassport } from "@/context/HsePassportContext";
 import { useChecklistSubmissions } from "@/context/ChecklistSubmissionContext";
 import { useIncidents } from "@/context/IncidentsContext";
+import { useWeeklyKpi } from "@/context/WeeklyKpiContext";
 import { buildNotifications } from "@/lib/notifications";
 import { MOBILE_HOME } from "@/lib/mobileApp";
 import { useInstall } from "@/lib/useInstall";
@@ -155,12 +156,13 @@ export function useMobileNotifications() {
   const expiredTrainingCount = trainingSummary?.expired ?? 0;
   const { submissions: checklistSubmissions } = useChecklistSubmissions();
   const { incidents } = useIncidents();
+  const { records: weeklyKpi, dailyRecords: dailyKpi } = useWeeklyKpi();
   return useMemo(
     () =>
       user
-        ? buildNotifications({ t, project: user.project, permits, employees, ppeRecords, expiredTrainingCount, checklistSubmissions, incidents })
+        ? buildNotifications({ t, project: user.project, permits, employees, ppeRecords, expiredTrainingCount, checklistSubmissions, incidents, dailyKpi, weeklyKpi })
         : [],
-    [t, user, permits, employees, ppeRecords, expiredTrainingCount, checklistSubmissions, incidents]
+    [t, user, permits, employees, ppeRecords, expiredTrainingCount, checklistSubmissions, incidents, dailyKpi, weeklyKpi]
   );
 }
 

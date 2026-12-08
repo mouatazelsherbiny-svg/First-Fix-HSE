@@ -49,6 +49,14 @@ export interface LatestIncident {
   category: string;
   /** First site photo, if any were attached in FICC. */
   photo: string | null;
+  // For the popup card on the home page.
+  classification: string | null;
+  project: string;
+  location: string;
+  description: string;
+  photos: string[];
+  investigationCommenced: boolean;
+  iirStatus: string | null;
 }
 
 export interface CountRow {
@@ -187,6 +195,13 @@ export function computeHomeDashboard(
       place: [i.projectName, i.incidentLocation].filter(Boolean).join(" – "),
       category: i.incidentCategory,
       photo: i.incidentPhotos?.[0] ?? null,
+      classification: i.classification,
+      project: i.projectName,
+      location: i.incidentLocation,
+      description: i.incidentDescription,
+      photos: i.incidentPhotos ?? [],
+      investigationCommenced: i.investigationCommenced,
+      iirStatus: i.iirStatus,
     }));
 
   // ---- Observation rankings -----------------------------------------------

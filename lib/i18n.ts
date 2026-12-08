@@ -836,6 +836,9 @@ export interface TranslationShape {
     trainingExpired: string;
     checklistsNotSubmitted: string;
     iirOverdue: string;
+    dailyKpiMissing: string;
+    weeklyKpiMissing: string;
+    checklistMissing: string;
   };
 }
 
@@ -1677,6 +1680,9 @@ export const translations: Record<Locale, TranslationShape> = {
       trainingExpired: "{count} training record(s) have expired",
       checklistsNotSubmitted: "{count} monthly checklist(s) not submitted yet this month",
       iirOverdue: "{count} IIR report(s) overdue — 48-hour deadline has passed",
+      dailyKpiMissing: "Daily · Daily KPI for today ({date}) not submitted yet",
+      weeklyKpiMissing: "Weekly · Weekly KPI for the week ending {date} not submitted yet",
+      checklistMissing: "Monthly · {name} not submitted yet for {month}",
     },
   },
   ar: {
@@ -2516,6 +2522,9 @@ export const translations: Record<Locale, TranslationShape> = {
       trainingExpired: "{count} من سجلات التدريب منتهية الصلاحية",
       checklistsNotSubmitted: "{count} من قوائم الفحص الشهرية لم تُرسل بعد هذا الشهر",
       iirOverdue: "{count} تقرير IIR متأخر — انتهى الموعد النهائي (48 ساعة)",
+      dailyKpiMissing: "يومي · مؤشرات الأداء اليومية لليوم ({date}) لم تُرفع بعد",
+      weeklyKpiMissing: "أسبوعي · مؤشرات الأداء الأسبوعية للأسبوع المنتهي {date} لم تُرفع بعد",
+      checklistMissing: "شهري · {name} لم تُرفع بعد لشهر {month}",
     },
   },
 };

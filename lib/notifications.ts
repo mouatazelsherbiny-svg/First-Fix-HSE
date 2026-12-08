@@ -3,6 +3,8 @@ import { PPERecord } from "@/types/hsePassport";
 import { EmployeeRecord } from "@/lib/mockData";
 import { ChecklistSubmission } from "@/types/checklistSubmission";
 import { Incident } from "@/types/incident";
+import { WeeklyKpiRecord } from "@/types/weeklyKpi";
+import { DailyKpiRecord } from "@/types/dailyKpi";
 import { getPermitProgress } from "@/lib/permitProgress";
 import { TranslationShape } from "@/lib/i18n";
 
@@ -15,6 +17,17 @@ export interface AppNotification {
 /** Must match every `key` in lib/checklists/*.ts (and CHECKLIST_PAGES in
  *  app/dashboard/page.tsx) — the 4 Monthly Checklist templates. */
 const CHECKLIST_KEYS = ["environmental", "fireAssessment", "safetyHealth", "tcEnergization"];
+const CHECKLIST_NAMES: Record<string, string> = {
+  safetyHealth: "Health & Safety Checklist",
+  environmental: "Environmental Checklist",
+  tcEnergization: "T&C and Energization Checklist",
+  fireAssessment: "Fire Assessment Checklist",
+};
+
+/** Local YYYY-MM-DD. */
+function ymd(d: Date) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
 
 const TWO_HOURS_MS = 2 * 60 * 60 * 1000;
 const FOURTEEN_DAYS_MS = 14 * 24 * 60 * 60 * 1000;
@@ -33,6 +46,8 @@ export function buildNotifications({
   expiredTrainingCount,
   checklistSubmissions,
   incidents,
+  dailyKpi = [],
+  weeklyKpi = [],
 }: {
   t: TranslationShape;
   project: string;
@@ -42,6 +57,10 @@ export function buildNotifications({
   expiredTrainingCount: number;
   checklistSubmissions: ChecklistSubmission[];
   incidents: Incident[];
+  /** Daily KPI entries (to flag today's if it hasn't been entered). */
+  dailyKpi?: DailyKpiRecord[];
+  /** Weekly KPI rows (uploaded, or totalled from daily entries). */
+  weeklyKpi?: WeeklyKpiRecord[];
 }): AppNotification[] {
   const notifications: AppNotification[] = [];
   const now = Date.now();
@@ -97,8 +116,39 @@ export function buildNotifications({
     });
   }
 
-  // Monthly Checklists not yet submitted for the current calendar month.
+  // Reports still to be uploaded for the user's project, by how often they
+  // are due. Each line disappears as soon as that report is uploaded.
   const nowDate = new Date();
+
+  // Site projects only — Head Office has no site reports to upload.
+  const isSite = !!project && project !== "Head Office";
+
+  // Daily — today's Daily KPI (Friday is the weekly day off).
+  const today = ymd(nowDate);
+  if (isSite && nowDate.getDay() !== 5 && !dailyKpi.some((d) => d.projectName === project && d.date === today)) {
+    notifications.push({
+      id: "daily-kpi-missing",
+      text: t.topbar.dailyKpiMissing.replace("{date}", today),
+      tone: "amber",
+    });
+  }
+
+  // Weekly — the Weekly KPI of last week (Sunday–Saturday, so it ended last Saturday).
+  const lastSat = new Date(nowDate);
+  lastSat.setDate(nowDate.getDate() - ((nowDate.getDay() + 1) % 7 || 7));
+  const lastSun = new Date(lastSat);
+  lastSun.setDate(lastSat.getDate() - 6);
+  const [wFrom, wTo] = [ymd(lastSun), ymd(lastSat)];
+  const hasLastWeek = weeklyKpi.some((r) => r.projectName === project && !!r.date && r.date.slice(0, 10) >= wFrom && r.date.slice(0, 10) <= wTo);
+  if (isSite && !hasLastWeek) {
+    notifications.push({
+      id: "weekly-kpi-missing",
+      text: t.topbar.weeklyKpiMissing.replace("{date}", wTo),
+      tone: "amber",
+    });
+  }
+
+  // Monthly — each of the 4 Monthly Checklists not yet submitted this month.
   const submittedKeysThisMonth = new Set(
     checklistSubmissions
       .filter((s) => {
@@ -110,17 +160,14 @@ export function buildNotifications({
       })
       .map((s) => s.templateKey)
   );
-  const missingChecklists = CHECKLIST_KEYS.filter((k) => !submittedKeysThisMonth.has(k));
-  if (missingChecklists.length > 0) {
+  const monthName = nowDate.toLocaleDateString("en-US", { month: "long", year: "numeric" });
+  (isSite ? CHECKLIST_KEYS : []).filter((k) => !submittedKeysThisMonth.has(k)).forEach((k) => {
     notifications.push({
-      id: "checklists-missing",
-      text: t.topbar.checklistsNotSubmitted.replace(
-        "{count}",
-        String(missingChecklists.length)
-      ),
-      tone: "amber",
+      id: `checklist-missing-${k}`,
+      text: t.topbar.checklistMissing.replace("{name}", CHECKLIST_NAMES[k] ?? k).replace("{month}", monthName),
+      tone: "blue",
     });
-  }
+  });
 
   // FICC submissions whose 48h IIR window has passed with no IIR filed yet
   // (iir_status still "Open" and iir_due_at in the past). See

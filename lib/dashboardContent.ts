@@ -107,24 +107,6 @@ export const NEWS_POSTS: NewsPost[] = [
     lines: ["Project: SEVEN"],
   },
   {
-    id: "walkthrough",
-    image: "/brand/news/walkthrough.jpg",
-    title: "Weekly HSE Site Walkthrough with Construction team Management.",
-    lines: [
-      "Findings and Commitment:",
-      "- Housekeeping and Material Management.",
-      "- Barricading and Warning Signage.",
-      "- PTW Compliance.",
-    ],
-  },
-  {
-    id: "training-oceanarium",
-    image: "/brand/news/training-oceanarium.jpg",
-    position: "center 22%",
-    title: "Onsite training conducted.",
-    lines: ["Project: JCD Oceanarium", "Topic: Near Miss reporting", "Date: 04/10/2026."],
-  },
-  {
     id: "eyewash-rosewood",
     image: "/brand/news/eyewash-rosewood.jpg",
     position: "center 20%",
