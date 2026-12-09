@@ -25,6 +25,8 @@ export interface Bubble {
   event: LiveEvent;
 }
 
+export type OpenFn = (project: string, rect: DOMRect) => void;
+
 interface Placed {
   p: LiveProject;
   c: number;
@@ -87,7 +89,7 @@ function layout(projects: LiveProject[]) {
   return { placed, plates };
 }
 
-function Building({ p, c, r, maxReports, night, spot, part }: Placed & { maxReports: number; night: boolean; spot: boolean; part: "body" | "label" }) {
+function Building({ p, c, r, maxReports, night, spot, part, onOpen }: Placed & { maxReports: number; night: boolean; spot: boolean; part: "body" | "label"; onOpen?: OpenFn }) {
   const top = iso(c, r);
   const cx = top.x;
   const cy = top.y + TH / 2;
@@ -136,7 +138,15 @@ function Building({ p, c, r, maxReports, night, spot, part }: Placed & { maxRepo
 
   // Name plates are drawn in a second pass, above every building.
   if (part === "label") return (
-      <g transform={`translate(${B.x} ${B.y + 30})`}>
+      <g
+        transform={`translate(${B.x} ${B.y + 30})`}
+        data-project={p.name}
+        style={{ cursor: onOpen ? "zoom-in" : undefined }}
+        onClick={(e) => {
+          e.stopPropagation();
+          onOpen?.(p.name, e.currentTarget.getBoundingClientRect());
+        }}
+      >
         <rect x={-100} y={-18} width={200} height={48} rx={10} fill="#0b1220" opacity={0.72} stroke={spot ? "#f36f24" : "#ffffff22"} strokeWidth={spot ? 2.5 : 1} />
         <text textAnchor="middle" y={3} fontSize={22} fontWeight={800} fill="#fff">
           {p.name.length > 16 ? p.name.slice(0, 15) + "…" : p.name}
@@ -147,8 +157,34 @@ function Building({ p, c, r, maxReports, night, spot, part }: Placed & { maxRepo
       </g>
   );
 
+  const open = (e: React.SyntheticEvent<SVGGElement>) => {
+    e.stopPropagation();
+    onOpen?.(p.name, e.currentTarget.getBoundingClientRect());
+  };
+  const S = 0.4; // concrete pad around the building
+  const pad = [
+    { x: cx - TW * S, y: cy },
+    { x: cx, y: cy + TH * S },
+    { x: cx + TW * S, y: cy },
+    { x: cx, y: cy - TH * S },
+  ];
+
   return (
-    <g>
+    <g
+      onClick={open}
+      // The mouse wheel zoom (LiveScreen) finds the building under the cursor by this.
+      data-project={p.name}
+      style={{ cursor: onOpen ? "zoom-in" : undefined }}
+    >
+      {/* sidewalk with a curb, and a zebra crossing in front */}
+      <polygon points={pts(pad.map((q) => ({ x: q.x, y: q.y + 5 })))} fill="#4b5563" />
+      <polygon points={pts(pad)} fill="#8b929c" stroke="#a8afb8" strokeWidth={2} />
+      <polygon points={pts(pad.map((q) => ({ x: cx + (q.x - cx) * 0.8, y: cy + (q.y - cy) * 0.8 })))} fill="none" stroke="#9aa1aa" strokeWidth={1} strokeDasharray="6 8" />
+      {[0, 1, 2, 3, 4].map((i) => {
+        const t = 0.25 + i * 0.12;
+        const a = { x: pad[1].x + (pad[2].x - pad[1].x) * t, y: pad[1].y + (pad[2].y - pad[1].y) * t };
+        return <line key={i} x1={a.x} y1={a.y + 8} x2={a.x - 14} y2={a.y + 15} stroke="#e5e7eb" strokeWidth={5} opacity={0.75} />;
+      })}
       {/* status glow on the ground */}
       {(alert || spot) && (
         <ellipse cx={cx} cy={cy} rx={TW * 0.48} ry={TH * 0.48} fill="none" stroke={alert ? "#ef4444" : "#f36f24"} strokeWidth={4} className={alert ? "lc-pulse-fast" : "lc-pulse"} />
@@ -235,7 +271,7 @@ function BubbleView({ b, at }: { b: Bubble; at: { x: number; y: number } }) {
   );
 }
 
-function CityScene({ projects, bubbles, spotlight, night }: { projects: LiveProject[]; bubbles: Bubble[]; spotlight: string | null; night: boolean }) {
+function CityScene({ projects, bubbles, spotlight, night, onOpen }: { projects: LiveProject[]; bubbles: Bubble[]; spotlight: string | null; night: boolean; onOpen?: OpenFn }) {
   const { placed, plates } = useMemo(() => layout(projects), [projects]);
   const maxReports = Math.max(0, ...projects.map((p) => p.reportsThisMonth));
 
@@ -282,6 +318,19 @@ function CityScene({ projects, bubbles, spotlight, night }: { projects: LiveProj
         @keyframes lc-wave { from { stroke-dashoffset: 0 } to { stroke-dashoffset: -60 } }
       `}</style>
 
+      <defs>
+        {/* asphalt: dark grey with fine grit */}
+        <pattern id="lc-asphalt" width="40" height="40" patternUnits="userSpaceOnUse">
+          <rect width="40" height="40" fill="#33363c" />
+          <circle cx="5" cy="7" r="1" fill="#41454c" />
+          <circle cx="22" cy="3" r="0.8" fill="#2a2d32" />
+          <circle cx="31" cy="18" r="1.1" fill="#3e4249" />
+          <circle cx="12" cy="26" r="0.9" fill="#2a2d32" />
+          <circle cx="27" cy="34" r="1" fill="#41454c" />
+          <circle cx="37" cy="9" r="0.7" fill="#3a3e45" />
+          <circle cx="8" cy="37" r="0.8" fill="#3a3e45" />
+        </pattern>
+      </defs>
       {/* district plates, roads and walking crews */}
       {plates.map((pl) => {
         const a = iso(pl.c0, pl.r0);
@@ -304,9 +353,18 @@ function CityScene({ projects, bubbles, spotlight, night }: { projects: LiveProj
               </g>
             )}
             <polygon points={pts(ring.map((q) => ({ x: q.x, y: q.y + 16 })))} fill="#0b0f17" />
-            <polygon points={pts(ring)} fill={pl.ground} stroke={pl.edge} strokeWidth={2} />
-            <path d={path} fill="none" stroke="#475569" strokeWidth={9} opacity={0.7} />
-            <path d={path} fill="none" stroke="#e2e8f0" strokeWidth={1.2} strokeDasharray="10 12" opacity={0.5} />
+            <polygon points={pts(ring)} fill="url(#lc-asphalt)" stroke="#9ca3af" strokeWidth={3} />
+            {/* street lanes between the blocks */}
+            {Array.from({ length: pl.cols - 1 }, (_, i) => {
+              const a1 = iso(pl.c0 + i + 1, pl.r0), b1 = iso(pl.c0 + i + 1, pl.r0 + pl.rows);
+              return <line key={"lc" + i} x1={a1.x} y1={a1.y} x2={b1.x} y2={b1.y} stroke="#facc15" strokeWidth={2.5} strokeDasharray="18 16" opacity={0.75} />;
+            })}
+            {Array.from({ length: pl.rows - 1 }, (_, i) => {
+              const a1 = iso(pl.c0, pl.r0 + i + 1), b1 = iso(pl.c0 + pl.cols, pl.r0 + i + 1);
+              return <line key={"lr" + i} x1={a1.x} y1={a1.y} x2={b1.x} y2={b1.y} stroke="#facc15" strokeWidth={2.5} strokeDasharray="18 16" opacity={0.75} />;
+            })}
+            <path d={path} fill="none" stroke="#1f2328" strokeWidth={16} />
+            <path d={path} fill="none" stroke="#f8fafc" strokeWidth={2} strokeDasharray="16 14" opacity={0.7} />
             {/* crews walking the district road and the streets between the buildings */}
             {Array.from({ length: crew }, (_, i) => (
               <Walker key={i} seed={i * 13 + pl.c0 * 5 + 1} kind={i % 3 === 2 ? "carry" : "walk"} scale={1.15} speed={18 + (i % 4) * 3} closed route={i % 2 ? ring : [...ring].reverse()} />
@@ -325,7 +383,7 @@ function CityScene({ projects, bubbles, spotlight, night }: { projects: LiveProj
       })}
 
       {(["body", "label"] as const).map((part) =>
-        order.map((q) => <Building key={part + q.p.name} {...q} part={part} maxReports={maxReports} night={night} spot={spotlight === q.p.name} />)
+        order.map((q) => <Building key={part + q.p.name} {...q} part={part} maxReports={maxReports} night={night} spot={spotlight === q.p.name} onOpen={onOpen} />)
       )}
 
       {bubbles.map((b) => {

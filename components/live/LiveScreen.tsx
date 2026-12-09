@@ -8,9 +8,10 @@
  * building. No personal names are shown: the screen faces the corridor.
  */
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Montserrat } from "next/font/google";
 import CityScene, { type Bubble } from "@/components/live/CityScene";
+import OfficeScene from "@/components/live/OfficeScene";
 import { useLiveCity, type LiveEvent, type LiveProject } from "@/lib/useLiveCity";
 
 const montserrat = Montserrat({ subsets: ["latin"], weight: ["400", "600", "700", "800", "900"], display: "swap" });
@@ -45,6 +46,89 @@ export default function LiveScreen() {
   const [pinned, setPinned] = useState<string | null>(null);
   const [fs, setFs] = useState(false);
   const replay = useRef(0);
+
+  // ---- Mouse-wheel zoom on the city; zooming into a building goes inside its office.
+  const MAX_K = 4;
+  const ENTER_K = 2;
+  const mainRef = useRef<HTMLDivElement>(null);
+  const [zoom, setZoom] = useState({ k: 1, x: 0, y: 0, smooth: false });
+  const [office, setOffice] = useState<string | null>(null);
+  const zoomRef = useRef(zoom);
+  zoomRef.current = zoom;
+  const officeRef = useRef(office);
+  officeRef.current = office;
+  const busy = useRef(0);
+  const lastTouch = useRef(Date.now());
+
+  const enter = useCallback((project: string, rect: DOMRect) => {
+    const box = mainRef.current?.getBoundingClientRect();
+    if (!box || officeRef.current || Date.now() < busy.current) return;
+    busy.current = Date.now() + 1200;
+    const z = zoomRef.current;
+    // The building's centre in unzoomed city coordinates, then zoom so it lands in the middle.
+    const px = (rect.left + rect.width / 2 - box.left - z.x) / z.k;
+    const py = (rect.top + rect.height / 2 - box.top - z.y) / z.k;
+    setZoom({ k: MAX_K * 1.6, x: box.width / 2 - px * MAX_K * 1.6, y: box.height / 2 - py * MAX_K * 1.6, smooth: true });
+    setPinned(project);
+    setTimeout(() => setOffice(project), 750);
+  }, []);
+  const leave = useCallback(() => {
+    busy.current = Date.now() + 900;
+    setOffice(null);
+    setZoom({ k: 1, x: 0, y: 0, smooth: true });
+  }, []);
+
+  useEffect(() => {
+    const el = mainRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault(); // also stops the browser's own Ctrl+wheel page zoom
+      lastTouch.current = Date.now();
+      if (Date.now() < busy.current) return;
+      const zin = e.deltaY < 0;
+      if (officeRef.current) {
+        if (!zin) leave();
+        return;
+      }
+      const z = zoomRef.current;
+      const box = el.getBoundingClientRect();
+      if (zin && z.k >= ENTER_K) {
+        const hit = (document.elementFromPoint(e.clientX, e.clientY) as Element | null)?.closest("[data-project]");
+        const name = hit?.getAttribute("data-project");
+        if (hit && name) return enter(name, hit.getBoundingClientRect());
+      }
+      const k = Math.min(MAX_K, Math.max(1, z.k * (zin ? 1.18 : 1 / 1.18)));
+      const mx = e.clientX - box.left;
+      const my = e.clientY - box.top;
+      // Keep the point under the cursor still while zooming.
+      const x = k === 1 ? 0 : mx - ((mx - z.x) * k) / z.k;
+      const y = k === 1 ? 0 : my - ((my - z.y) * k) / z.k;
+      setZoom({ k, x, y, smooth: false });
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [city.loading]);
+
+  // Esc leaves the office; a minute without the mouse, the TV goes back to the whole city.
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => e.key === "Escape" && officeRef.current && leave();
+    const touch = () => (lastTouch.current = Date.now());
+    const t = setInterval(() => {
+      const z = zoomRef.current;
+      if ((officeRef.current || z.k !== 1) && Date.now() - lastTouch.current > 60_000) leave();
+    }, 5000);
+    window.addEventListener("keydown", key);
+    window.addEventListener("mousemove", touch);
+    window.addEventListener("mousedown", touch);
+    return () => {
+      clearInterval(t);
+      window.removeEventListener("keydown", key);
+      window.removeEventListener("mousemove", touch);
+      window.removeEventListener("mousedown", touch);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Clock; reload every 6 hours so a TV left on for weeks stays fresh.
   useEffect(() => {
@@ -111,8 +195,8 @@ export default function LiveScreen() {
   }, []);
   const spotlight: LiveProject | null = useMemo(() => {
     if (!projects.length) return null;
-    return projects.find((p) => p.name === pinned) ?? projects[spot % projects.length];
-  }, [projects, pinned, spot]);
+    return projects.find((p) => p.name === (office ?? pinned)) ?? projects[spot % projects.length];
+  }, [projects, pinned, spot, office]);
 
   // When nothing new arrives for a while, replay one of today's events so the city never sits still.
   useEffect(() => {
@@ -193,11 +277,44 @@ export default function LiveScreen() {
       </header>
 
       {/* city */}
-      <main className="absolute bottom-[7vh] left-0 top-[9vh] w-[72%]" style={{ animation: "lv-drift 90s ease-in-out infinite" }}>
+      <main ref={mainRef} className="absolute bottom-[7vh] left-0 top-[9vh] w-[72%] overflow-hidden">
         {city.loading ? (
           <div className="flex h-full items-center justify-center text-[2vh] text-white/60">Building the city…</div>
         ) : (
-          <CityScene projects={projects} bubbles={bubbles} spotlight={spotlight?.name ?? null} night={night} />
+          <div className="h-full w-full" style={{ animation: zoom.k === 1 ? "lv-drift 90s ease-in-out infinite" : undefined }}>
+            <div
+              className="h-full w-full"
+              style={{
+                transformOrigin: "0 0",
+                transform: `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.k})`,
+                transition: zoom.smooth ? "transform .8s cubic-bezier(.5,0,.2,1), opacity .8s" : "transform .12s ease-out",
+                opacity: office ? 0 : 1,
+              }}
+            >
+              <CityScene projects={projects} bubbles={bubbles} spotlight={spotlight?.name ?? null} night={night} onOpen={enter} />
+            </div>
+          </div>
+        )}
+        {office && spotlight && (
+          <div className="absolute inset-0" style={{ animation: "lv-in .6s ease-out" }}>
+            <OfficeScene project={spotlight} events={city.events.filter((e) => e.project === office)} night={night} now={now} />
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                leave();
+              }}
+              className="absolute left-[1.5vw] top-[1.5vh] rounded-full bg-black/70 px-[1.2vw] py-[0.8vh] text-[1.6vh] font-bold text-white hover:bg-black/90"
+            >
+              ← Back to city
+            </button>
+            <p className="pointer-events-none absolute right-[1.5vw] top-[1.5vh] rounded-full bg-[#f36f24] px-[1.2vw] py-[0.8vh] text-[1.6vh] font-black tracking-widest">
+              SITE OFFICE · {office}
+            </p>
+          </div>
+        )}
+        {!office && zoom.k === 1 && !city.loading && (
+          <p className="pointer-events-none absolute bottom-[1vh] left-[1.5vw] text-[1.3vh] text-white/40">Scroll to zoom · click a building to go inside</p>
         )}
       </main>
 

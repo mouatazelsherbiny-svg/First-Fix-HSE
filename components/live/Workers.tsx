@@ -29,17 +29,19 @@ export const WORKER_CSS = `
 
 const SKIN = ["#c68642", "#8d5524", "#e0ac69", "#a0663c", "#f1c27d"];
 const VEST = ["#f97316", "#facc15", "#a3e635", "#f97316", "#fb923c"];
+const SHIRT = ["#f8fafc", "#93c5fd", "#1e3a8a", "#fca5a5", "#c4b5fd"];
 const HAT = ["#facc15", "#ffffff", "#f97316", "#38bdf8", "#facc15"];
 
-export type WorkerKind = "walk" | "carry" | "hammer" | "inspector" | "stand";
+export type WorkerKind = "walk" | "carry" | "hammer" | "inspector" | "stand" | "office";
 
 /** One worker. `seed` picks colours and offsets the animation so the crew doesn't move in step. */
 export function Worker({ seed, kind = "walk" }: { seed: number; kind?: WorkerKind }) {
   const skin = SKIN[seed % SKIN.length];
   const inspector = kind === "inspector";
-  const vest = inspector ? "#22c55e" : VEST[(seed >> 1) % VEST.length];
-  const hat = inspector ? "#ffffff" : HAT[(seed >> 2) % HAT.length];
-  const moving = kind === "walk" || kind === "carry" || kind === "inspector";
+  const office = kind === "office";
+  const vest = inspector ? "#22c55e" : office ? SHIRT[(seed >> 1) % SHIRT.length] : VEST[(seed >> 1) % VEST.length];
+  const hat = inspector ? "#ffffff" : office ? "#1f1a17" : HAT[(seed >> 2) % HAT.length];
+  const moving = kind === "walk" || kind === "carry" || kind === "inspector" || office;
   const delay = { animationDelay: `-${(seed % 9) * 0.11}s` };
   const o = (x: number, y: number) => ({ transformOrigin: `${x}px ${y}px`, ...delay });
 
@@ -57,13 +59,14 @@ export function Worker({ seed, kind = "walk" }: { seed: number; kind?: WorkerKin
         {/* body + hi-vis vest */}
         <rect x={-4.8} y={-22.5} width={9.6} height={12.5} rx={2.4} fill="#334155" />
         <rect x={-4.8} y={-22.5} width={9.6} height={12.5} rx={2.4} fill={vest} />
-        <rect x={-4.8} y={-16.4} width={9.6} height={1.7} fill="#e5e7eb" />
-        <rect x={-4.8} y={-13.2} width={9.6} height={1.7} fill="#e5e7eb" />
+        {!office && <rect x={-4.8} y={-16.4} width={9.6} height={1.7} fill="#e5e7eb" />}
+        {!office && <rect x={-4.8} y={-13.2} width={9.6} height={1.7} fill="#e5e7eb" />}
+        {office && <path d="M -1.5 -22.5 L 0 -19 L 1.5 -22.5 Z" fill="#f36f24" />}
         {/* head + hard hat */}
         <g className="lw-head" style={o(0, -23)}>
           <circle cx={0.6} cy={-26.5} r={3.8} fill={skin} />
           <path d="M -4.2 -27 A 4.6 4.6 0 0 1 5 -27 Z" fill={hat} />
-          <rect x={-4.6} y={-27.6} width={11} height={1.5} rx={0.7} fill={hat} />
+          {!office && <rect x={-4.6} y={-27.6} width={11} height={1.5} rx={0.7} fill={hat} />}
         </g>
         {/* front arm / tools */}
         {kind === "hammer" && (
@@ -95,6 +98,13 @@ export function Worker({ seed, kind = "walk" }: { seed: number; kind?: WorkerKin
             <rect x={1} y={-23} width={2.6} height={6} rx={1.2} fill={skin} transform="rotate(-140 2 -22)" />
           </g>
         )}
+        {office && (
+          <g>
+            <rect x={1} y={-20} width={2.6} height={7} rx={1.2} fill={skin} transform="rotate(-70 2 -20)" />
+            <rect x={6} y={-19} width={3.6} height={4.4} rx={0.6} fill="#ffffff" />
+            <path d="M 7 -20 q 1 -2 0 -4 M 8.6 -20 q 1 -2 0 -4" stroke="#e2e8f0" strokeWidth={0.5} fill="none" opacity={0.8} />
+          </g>
+        )}
         {(kind === "walk" || kind === "stand") && <rect x={-1.3} y={-21} width={2.6} height={9.5} rx={1.2} fill={skin} className={kind === "walk" ? "lw-arm" : undefined} style={{ ...o(0, -20), animationDirection: "normal" }} />}
       </g>
     </g>
@@ -115,7 +125,7 @@ export function Walker({ route, closed, seed, kind = "walk", speed = 22, scale =
   const total = lens.reduce((s, l) => s + l, 0);
   if (total < 1) return null;
   const dur = total / speed;
-  const begin = `-${fmt(((seed * 7919) % 1000) / 1000 * dur)}s`;
+  const begin = `-${fmt((Math.abs(seed * 7919) % 1000) / 1000 * dur)}s`;
   // Facing: right while x grows, flipped while it shrinks.
   const keyTimes: string[] = [];
   const values: string[] = [];
