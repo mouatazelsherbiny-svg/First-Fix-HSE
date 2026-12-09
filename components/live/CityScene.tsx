@@ -9,6 +9,7 @@
 
 import { memo, useMemo } from "react";
 import type { LiveEvent, LiveProject, Region } from "@/lib/useLiveCity";
+import { Walker, Worker, WORKER_CSS } from "@/components/live/Workers";
 
 const TW = 270; // tile width
 const TH = 135; // tile height
@@ -136,7 +137,7 @@ function Building({ p, c, r, maxReports, night, spot, part }: Placed & { maxRepo
   // Name plates are drawn in a second pass, above every building.
   if (part === "label") return (
       <g transform={`translate(${B.x} ${B.y + 30})`}>
-        <rect x={-100} y={-18} width={200} height={48} rx={10} fill="#0b1220" opacity={0.8} stroke={spot ? "#f36f24" : "#ffffff22"} strokeWidth={spot ? 2.5 : 1} />
+        <rect x={-100} y={-18} width={200} height={48} rx={10} fill="#0b1220" opacity={0.72} stroke={spot ? "#f36f24" : "#ffffff22"} strokeWidth={spot ? 2.5 : 1} />
         <text textAnchor="middle" y={3} fontSize={22} fontWeight={800} fill="#fff">
           {p.name.length > 16 ? p.name.slice(0, 15) + "…" : p.name}
         </text>
@@ -168,6 +169,30 @@ function Building({ p, c, r, maxReports, night, spot, part }: Placed & { maxRepo
       {[L, B, R].map((q, i) => (
         <line key={i} x1={q.x} y1={q.y - h} x2={q.x} y2={q.y - h - 14} stroke="#f59e0b" strokeWidth={1.5} opacity={0.8} />
       ))}
+      {/* crew on site: someone hammering and an HSE inspector on sites that reported today */}
+      {(() => {
+        const mid = (a: { x: number; y: number }, b: { x: number; y: number }) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+        const left = mid(L, B);
+        const right = mid(B, R);
+        const ux = (R.x - B.x) / Math.hypot(R.x - B.x, R.y - B.y);
+        const uy = (R.y - B.y) / Math.hypot(R.x - B.x, R.y - B.y);
+        if (p.reportsToday > 0)
+          return (
+            <>
+              <g transform={`translate(${left.x - 14} ${left.y + 10}) scale(1.15)`}>
+                <Worker seed={seed} kind="hammer" />
+              </g>
+              <Walker seed={seed + 3} kind="inspector" scale={1.15} speed={9} route={[{ x: right.x + 10 - ux * 20, y: right.y + 12 - uy * 20 }, { x: right.x + 10 + ux * 20, y: right.y + 12 + uy * 20 }]} />
+            </>
+          );
+        if (p.reportsThisMonth > 0)
+          return (
+            <g transform={`translate(${left.x - 14} ${left.y + 10}) scale(1.15)`}>
+              <Worker seed={seed} kind="stand" />
+            </g>
+          );
+        return null;
+      })()}
       {/* cones around open observations */}
       {Array.from({ length: Math.min(3, p.openObservations) }, (_, i) => {
         const q = { x: B.x - 26 + i * 22, y: B.y + 14 + (i % 2) * 4 };
@@ -253,6 +278,7 @@ function CityScene({ projects, bubbles, spotlight, night }: { projects: LiveProj
         .lc-pulse-fast { animation-duration: 1.1s }
         @keyframes lc-bubblek { 0% { transform: translateY(30px) scale(.6); opacity: 0 } 8% { transform: translateY(0) scale(1.08); opacity: 1 } 14% { transform: scale(1) } 85% { opacity: 1; transform: translateY(-26px) } 100% { opacity: 0; transform: translateY(-40px) } }
         .lc-bubble { animation: lc-bubblek 9s ease-out forwards }
+        ${WORKER_CSS}
         @keyframes lc-wave { from { stroke-dashoffset: 0 } to { stroke-dashoffset: -60 } }
       `}</style>
 
@@ -266,7 +292,7 @@ function CityScene({ projects, bubbles, spotlight, night }: { projects: LiveProj
         const ring = [pad(a, 0, -14), pad(b, 28, 0), pad(c, 0, 14), pad(d, -28, 0)];
         const path = `M ${pts(ring).replace(/ /g, " L ")} Z`;
         const isSea = pl.label.startsWith("AMAALA");
-        const crew = Math.min(8, 3 + placed.filter((q) => q.c >= pl.c0 && q.c < pl.c0 + pl.cols && q.r >= pl.r0 && q.r < pl.r0 + pl.rows).reduce((s, q) => s + q.p.reportsToday, 0));
+        const crew = Math.min(10, 4 + placed.filter((q) => q.c >= pl.c0 && q.c < pl.c0 + pl.cols && q.r >= pl.r0 && q.r < pl.r0 + pl.rows).reduce((s, q) => s + q.p.reportsToday, 0));
         return (
           <g key={pl.label}>
             {isSea && (
@@ -281,15 +307,15 @@ function CityScene({ projects, bubbles, spotlight, night }: { projects: LiveProj
             <polygon points={pts(ring)} fill={pl.ground} stroke={pl.edge} strokeWidth={2} />
             <path d={path} fill="none" stroke="#475569" strokeWidth={9} opacity={0.7} />
             <path d={path} fill="none" stroke="#e2e8f0" strokeWidth={1.2} strokeDasharray="10 12" opacity={0.5} />
+            {/* crews walking the district road and the streets between the buildings */}
             {Array.from({ length: crew }, (_, i) => (
-              <g key={i}>
-                <circle r={4.5} fill="#f36f24">
-                  <animateMotion dur={`${36 + (i % 3) * 9}s`} begin={`-${i * 6.5}s`} repeatCount="indefinite" path={path} {...(i % 2 ? { keyPoints: "1;0", keyTimes: "0;1" } : {})} />
-                </circle>
-                <circle r={2.6} fill="#fde047">
-                  <animateMotion dur={`${36 + (i % 3) * 9}s`} begin={`-${i * 6.5}s`} repeatCount="indefinite" path={path.replace(/(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/g, (_, x, y) => `${x},${Number(y) - 6}`)} {...(i % 2 ? { keyPoints: "1;0", keyTimes: "0;1" } : {})} />
-                </circle>
-              </g>
+              <Walker key={i} seed={i * 13 + pl.c0 * 5 + 1} kind={i % 3 === 2 ? "carry" : "walk"} scale={1.15} speed={18 + (i % 4) * 3} closed route={i % 2 ? ring : [...ring].reverse()} />
+            ))}
+            {Array.from({ length: pl.cols - 1 }, (_, i) => (
+              <Walker key={"c" + i} seed={i * 31 + pl.r0 * 3 + 7} scale={1.1} speed={15} route={[iso(pl.c0 + i + 1, pl.r0), iso(pl.c0 + i + 1, pl.r0 + pl.rows)]} />
+            ))}
+            {Array.from({ length: pl.rows - 1 }, (_, i) => (
+              <Walker key={"r" + i} seed={i * 17 + pl.c0 * 3 + 11} kind={i % 2 ? "carry" : "walk"} scale={1.1} speed={14} route={[iso(pl.c0, pl.r0 + i + 1), iso(pl.c0 + pl.cols, pl.r0 + i + 1)]} />
             ))}
             <text x={c.x} y={c.y + 70} textAnchor="middle" fontSize={34} fontWeight={900} letterSpacing={6} fill="#f36f24" opacity={0.9}>
               {pl.label}
