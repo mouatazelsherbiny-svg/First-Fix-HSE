@@ -139,7 +139,12 @@ export default function LiveScreen() {
   const top = breaking[0];
 
   return (
-    <div className={`${montserrat.className} fixed inset-0 overflow-hidden text-white`} style={{ background: sky }}>
+    <div
+      className={`${montserrat.className} fixed inset-0 overflow-hidden text-white ${fs ? "cursor-none" : ""}`}
+      style={{ background: sky }}
+      // Any click on the screen takes it full screen.
+      onClick={() => !fs && document.documentElement.requestFullscreen?.().catch(() => undefined)}
+    >
       <style>{`
         @keyframes lv-drift { 0%,100% { transform: translate(0,0) } 50% { transform: translate(-14px, 8px) } }
         @keyframes lv-ticker { from { transform: translateX(0) } to { transform: translateX(-50%) } }
@@ -166,9 +171,14 @@ export default function LiveScreen() {
         </div>
         <div className="flex items-center gap-[1.2vw] text-end">
           {!fs && (
-            <button type="button" onClick={() => document.documentElement.requestFullscreen?.().catch(() => undefined)} className="rounded-lg border border-white/20 px-3 py-1.5 text-[1.4vh] text-white/70 hover:bg-white/10">
-              Full screen
-            </button>
+            <>
+              <a href="/dashboard" onClick={(e) => e.stopPropagation()} className="rounded-lg border border-white/20 px-3 py-1.5 text-[1.4vh] text-white/70 hover:bg-white/10">
+                ← Back
+              </a>
+              <button type="button" className="rounded-lg bg-[#f36f24] px-4 py-1.5 text-[1.5vh] font-bold text-white hover:brightness-110">
+                ⛶ Full screen
+              </button>
+            </>
           )}
           <div>
             <p className="text-[4.2vh] font-black leading-none tabular-nums">

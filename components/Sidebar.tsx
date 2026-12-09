@@ -16,6 +16,7 @@ import {
   House,
   Images,
   IdCard,
+  MonitorPlay,
   Network,
   ShieldCheck,
   SquarePlus,
@@ -62,6 +63,8 @@ interface NavLinkItem {
   count?: number;
   /** Also highlighted on any page under this path. */
   activePrefix?: string;
+  /** Opens the page full screen (the live TV screen). */
+  fullscreen?: boolean;
 }
 
 interface NavGroupItem {
@@ -93,10 +96,12 @@ function CountBadge({ count, active }: { count?: number; active?: boolean }) {
   );
 }
 
-function NavLink({ href, label, icon: Icon, count, active }: NavLinkItem & { active: boolean }) {
+function NavLink({ href, label, icon: Icon, count, active, fullscreen }: NavLinkItem & { active: boolean }) {
   return (
     <Link
       href={href}
+      // Full screen must start from the click itself; it stays on while the app moves to the page.
+      onClick={fullscreen ? () => void document.documentElement.requestFullscreen?.().catch(() => undefined) : undefined}
       aria-current={active ? "page" : undefined}
       className={`${ROW} ${active ? ROW_ACTIVE : ROW_IDLE}`}
     >
@@ -207,6 +212,7 @@ export default function Sidebar({
     { kind: "link", href: "/hse-performance", activePrefix: "/hse-performance", label: "HSE Performance", icon: Gauge },
     { kind: "link", href: "/summary-performance-report", label: t.nav.summaryPerformanceReport, icon: ChartLine },
     { kind: "link", href: "/hse-team", label: t.nav.hseTeam, icon: Network },
+    { kind: "link", href: "/live", label: "Live Screen", icon: MonitorPlay, fullscreen: true },
   ];
 
   // Content Editor (admins + people given the right), then admin-only pages — hidden entirely for regular employees.
