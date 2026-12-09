@@ -148,7 +148,21 @@ function Building({ p, c, r, maxReports, night, spot, part, onOpen }: Placed & {
   const swing = 9 + (seed % 7);
 
   // Name plates are drawn in a second pass, above every building.
+  const counts = p.totals ? [p.totals.observations.toLocaleString("en-US"), p.totals.incidents.toLocaleString("en-US")] : null;
+  const countW = counts ? (counts[0].length + counts[1].length) * 11 + 96 : 0;
   if (part === "label") return (
+    <g>
+      {/* observations and incidents, on the pavement in front of the building */}
+      {counts && (
+        <g transform={`translate(${B.x} ${B.y + 30})`} pointerEvents="none">
+          <rect x={-countW / 2} y={-15} width={countW} height={30} rx={15} fill="#0b1220" opacity={0.9} stroke="#ffffff33" />
+          <circle cx={-countW / 2 + 16} cy={0} r={6} fill="#38bdf8" />
+          <text x={-countW / 2 + 27} y={6} fontSize={16} fontWeight={800} fill="#fff">
+            {counts[0]} <tspan fill="#94a3b8" fontWeight={600}>Obs</tspan>
+            <tspan dx={12} fill="#ef4444">●</tspan> {counts[1]} <tspan fill="#94a3b8" fontWeight={600}>Inc</tspan>
+          </text>
+        </g>
+      )}
       <g
         transform={`translate(${T.x} ${labelY(p, maxReports, c, r)})`}
         data-project={p.name}
@@ -169,6 +183,7 @@ function Building({ p, c, r, maxReports, night, spot, part, onOpen }: Placed & {
           {short(p.name)}
         </text>
       </g>
+    </g>
   );
 
   const open = (e: React.SyntheticEvent<SVGGElement>) => {

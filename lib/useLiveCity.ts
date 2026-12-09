@@ -6,7 +6,7 @@
  * so the screen can animate them as they happen.
  */
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import { getProjectLocation } from "@/lib/projectLocations";
 import { projectName } from "@/lib/projectNames";
@@ -41,6 +41,20 @@ export interface LiveProject {
   /** "alert" = injury in the last 24 h, "warn" = LSR / near miss in 24 h or open observations. */
   status: "ok" | "warn" | "alert";
   lastActivity: string | null;
+  /** All-time totals (live_project_totals); null until they load. */
+  totals: ProjectTotals | null;
+  /** People on the employee roster (live_manpower). */
+  manpower: { staff: number; hse: number };
+}
+
+export interface ProjectTotals {
+  observations: number;
+  goodPractices: number;
+  incidents: number;
+  injuries: number;
+  lsr: number;
+  permits: number;
+  safeHours: number;
 }
 
 export interface LiveCity {
@@ -52,6 +66,8 @@ export interface LiveCity {
   fresh: LiveEvent[];
   today: { reports: number; observations: number; good: number; lsr: number; incidents: number; permits: number };
   daysSinceLti: number | null;
+  /** Every project's roster together. Supplier manpower isn't recorded anywhere yet. */
+  manpower: { staff: number; hse: number };
   updatedAt: Date | null;
 }
 
@@ -92,7 +108,7 @@ export function regionOf(project: string): Region {
 type Row = Record<string, string | number | null>;
 const s = (v: unknown) => (typeof v === "string" ? v : v == null ? "" : String(v));
 
-async function read(): Promise<Omit<LiveCity, "loading" | "error" | "fresh" | "updatedAt">> {
+async function read(): Promise<Omit<LiveCity, "loading" | "error" | "fresh" | "updatedAt" | "manpower">> {
   const now = new Date();
   const month = ksaMonthStart(now).toISOString();
   const today = ksaDayStart(now).getTime();
@@ -207,6 +223,8 @@ async function read(): Promise<Omit<LiveCity, "loading" | "error" | "fresh" | "u
       daysSafe: daysSince(lastRecordable.get(name) ?? null, now),
       status,
       lastActivity: mine[0]?.at ?? null,
+      totals: null,
+      manpower: { staff: 0, hse: 0 },
     };
   });
   projects.sort((a, b) => a.name.localeCompare(b.name));
@@ -227,7 +245,67 @@ async function read(): Promise<Omit<LiveCity, "loading" | "error" | "fresh" | "u
   };
 }
 
+const TOTALS_MS = 60_000;
+const key = (n: string) => n.trim().toLowerCase();
+
+/** Project totals and roster manpower, keyed by lower-case project name. */
+async function readTotals() {
+  const [t, m] = await Promise.all([supabase.rpc("live_project_totals"), supabase.rpc("live_manpower")]);
+  const totals = new Map<string, ProjectTotals>();
+  for (const r of (t.data ?? []) as Record<string, string | number>[]) {
+    const k = key(projectName(String(r.project_name ?? "")));
+    if (!k) continue;
+    const o = totals.get(k) ?? { observations: 0, goodPractices: 0, incidents: 0, injuries: 0, lsr: 0, permits: 0, safeHours: 0 };
+    o.observations += Number(r.observations) || 0;
+    o.goodPractices += Number(r.good_practices) || 0;
+    o.incidents += Number(r.incidents) || 0;
+    o.injuries += Number(r.injuries) || 0;
+    o.lsr += Number(r.lsr) || 0;
+    o.permits += Number(r.permits) || 0;
+    o.safeHours += Number(r.safe_hours) || 0;
+    totals.set(k, o);
+  }
+  const manpower = new Map<string, { staff: number; hse: number }>();
+  for (const r of (m.data ?? []) as Record<string, string | number>[]) {
+    const k = key(projectName(String(r.project ?? "")));
+    if (!k) continue;
+    const o = manpower.get(k) ?? { staff: 0, hse: 0 };
+    o.staff += Number(r.staff) || 0;
+    o.hse += Number(r.hse) || 0;
+    manpower.set(k, o);
+  }
+  return { totals, manpower };
+}
+
 export function useLiveCity(): LiveCity {
+  const [extra, setExtra] = useState<Awaited<ReturnType<typeof readTotals>> | null>(null);
+  useEffect(() => {
+    let alive = true;
+    const load = () => readTotals().then((x) => alive && setExtra(x), () => undefined);
+    load();
+    const t = setInterval(load, TOTALS_MS);
+    return () => {
+      alive = false;
+      clearInterval(t);
+    };
+  }, []);
+  const base = useLiveCityBase();
+  return useMemo(() => {
+    const projects = base.projects.map((p) => ({
+      ...p,
+      totals: extra?.totals.get(key(p.name)) ?? null,
+      manpower: extra?.manpower.get(key(p.name)) ?? { staff: 0, hse: 0 },
+    }));
+    const manpower = { staff: 0, hse: 0 };
+    extra?.manpower.forEach((m) => {
+      manpower.staff += m.staff;
+      manpower.hse += m.hse;
+    });
+    return { ...base, projects, manpower };
+  }, [base, extra]);
+}
+
+function useLiveCityBase(): LiveCity {
   const [state, setState] = useState<LiveCity>({
     loading: true,
     error: "",
@@ -236,6 +314,7 @@ export function useLiveCity(): LiveCity {
     fresh: [],
     today: { reports: 0, observations: 0, good: 0, lsr: 0, incidents: 0, permits: 0 },
     daysSinceLti: null,
+    manpower: { staff: 0, hse: 0 },
     updatedAt: null,
   });
   const seen = useRef<Set<string> | null>(null);
@@ -267,7 +346,7 @@ export function useLiveCity(): LiveCity {
         }
         openBefore.current = new Map(data.projects.map((p) => [p.name, p.openObservations]));
         seen.current = new Set(data.events.map((e) => e.id));
-        setState({ ...data, loading: false, error: "", fresh, updatedAt: new Date() });
+        setState({ ...data, manpower: { staff: 0, hse: 0 }, loading: false, error: "", fresh, updatedAt: new Date() });
       } catch (e) {
         if (alive) setState((st) => ({ ...st, loading: false, error: e instanceof Error ? e.message : "Could not load", fresh: [] }));
       }

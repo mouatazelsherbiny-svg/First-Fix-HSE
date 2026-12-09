@@ -11,7 +11,6 @@
 
 import { useEffect, useState } from "react";
 import type { LiveEvent, LiveProject } from "@/lib/useLiveCity";
-import { useSiteTotals } from "@/lib/useSiteTotals";
 import { SiteWalker, SiteWorker, SITE_PEOPLE_CSS } from "@/components/live/SitePeople";
 
 const ICON: Record<LiveEvent["kind"], string> = { checklist: "✔", observation: "👁", good: "★", permit: "📄", lsr: "⚠", incident: "✚", closed: "✔" };
@@ -36,48 +35,58 @@ function fmtNum(n: number) {
 }
 
 function SiteBoard({ project }: { project: LiveProject }) {
-  const t = useSiteTotals(project.name);
-  const tiles: [string, string, string][] = [
-    ["Observations", t ? fmtNum(t.observations) : "…", "#0ea5e9"],
-    ["Good Practice", t ? fmtNum(t.goodPractices) : "…", "#16a34a"],
-    ["Incidents", t ? fmtNum(t.incidents) : "…", "#dc2626"],
-    ["Safe Man-Hours", t ? fmtNum(t.safeHours) : "…", "#f36f24"],
-    ["Safety Manpower", t ? fmtNum(t.safetyManpower) : "…", "#7c3aed"],
+  const t = project.totals;
+  const v = (n: number | undefined) => (n === undefined ? "…" : fmtNum(n));
+  const man: [string, string, string][] = [
+    ["Staff", project.manpower.staff ? fmtNum(project.manpower.staff) : "—", "#e2e8f0"],
+    ["Supplier", "—", "#64748b"],
+    ["HSE Team", project.manpower.hse ? fmtNum(project.manpower.hse) : "—", "#22c55e"],
   ];
+  const sum: [string, string, string][] = [
+    ["Observations", v(t?.observations), "#0ea5e9"],
+    ["Good Practice", v(t?.goodPractices), "#16a34a"],
+    ["Incidents", v(t?.incidents), "#dc2626"],
+    ["Injuries", v(t?.injuries), "#ef4444"],
+    ["LSR in FICC", v(t?.lsr), "#fb923c"],
+    ["Permits", v(t?.permits), "#a78bfa"],
+    ["Safe Man-Hours", v(t?.safeHours), "#f36f24"],
+    ["Reports / month", fmtNum(project.reportsThisMonth), "#38bdf8"],
+  ];
+  const tile = (label: string, value: string, color: string, x: number, y: number, w: number, h: number, big: number) => (
+    <g key={label} transform={`translate(${x} ${y})`}>
+      <rect width={w} height={h} rx={9} fill="#111c33" />
+      <rect width={w} height={5} rx={2.5} fill={color} />
+      <text x={w / 2} y={h * 0.56} textAnchor="middle" fontSize={big} fontWeight={900} fill="#fff">
+        {value}
+      </text>
+      <text x={w / 2} y={h - 13} textAnchor="middle" fontSize={15} fontWeight={700} fill="#cbd5e1">
+        {label}
+      </text>
+    </g>
+  );
   return (
     <g>
       {/* posts */}
-      <rect x={90} y={420} width={16} height={250} fill="#6b7280" />
-      <rect x={510} y={420} width={16} height={250} fill="#6b7280" />
-      <rect x={40} y={70} width={536} height={366} rx={10} fill="#0f172a" stroke="#e5e7eb" strokeWidth={6} />
-      <rect x={43} y={73} width={530} height={64} rx={6} fill="#f36f24" />
-      <text x={64} y={112} fontSize={30} fontWeight={900} fill="#fff">
+      <rect x={90} y={560} width={16} height={110} fill="#6b7280" />
+      <rect x={524} y={560} width={16} height={110} fill="#6b7280" />
+      <rect x={28} y={30} width={574} height={540} rx={10} fill="#0f172a" stroke="#e5e7eb" strokeWidth={6} />
+      <rect x={31} y={33} width={568} height={60} rx={6} fill="#f36f24" />
+      <text x={50} y={72} fontSize={30} fontWeight={900} fill="#fff">
         {project.name.length > 20 ? project.name.slice(0, 19) + "…" : project.name}
       </text>
-      <text x={556} y={112} textAnchor="end" fontSize={16} fontWeight={800} fill="#fff" opacity={0.9}>
+      <text x={584} y={72} textAnchor="end" fontSize={15} fontWeight={800} fill="#fff" opacity={0.9}>
         SITE SAFETY BOARD
       </text>
-      {tiles.map(([label, value, color], i) => {
-        const col = i % 3;
-        const row = Math.floor(i / 3);
-        const w = row === 0 ? 160 : 245;
-        const x = row === 0 ? 60 + col * 172 : 60 + col * 258;
-        const y = 152 + row * 130;
-        return (
-          <g key={label} transform={`translate(${x} ${y})`}>
-            <rect width={w} height={116} rx={10} fill="#111c33" />
-            <rect width={w} height={6} rx={3} fill={color} />
-            <text x={w / 2} y={66} textAnchor="middle" fontSize={row === 0 ? 46 : 50} fontWeight={900} fill="#fff">
-              {value}
-            </text>
-            <text x={w / 2} y={98} textAnchor="middle" fontSize={17} fontWeight={700} fill="#cbd5e1">
-              {label}
-            </text>
-          </g>
-        );
-      })}
-      <text x={308} y={424} textAnchor="middle" fontSize={16} fill="#94a3b8">
-        {project.daysSafe !== null ? `${project.daysSafe} days since last recordable` : "No recordable injury on record"} · all-time totals
+      <text x={48} y={122} fontSize={15} fontWeight={900} letterSpacing={3} fill="#f36f24">
+        MANPOWER
+      </text>
+      {man.map(([l, val, c], i) => tile(l, val, c, 46 + i * 182, 132, 172, 96, 42))}
+      <text x={48} y={262} fontSize={15} fontWeight={900} letterSpacing={3} fill="#f36f24">
+        PROJECT SUMMARY
+      </text>
+      {sum.map(([l, val, c], i) => tile(l, val, c, 46 + (i % 4) * 136, 272 + Math.floor(i / 4) * 118, 128, 108, 32))}
+      <text x={315} y={530} textAnchor="middle" fontSize={15} fill="#94a3b8">
+        {project.daysSafe !== null ? `${project.daysSafe} days since last recordable` : "No recordable injury on record"} · totals to date
       </text>
     </g>
   );

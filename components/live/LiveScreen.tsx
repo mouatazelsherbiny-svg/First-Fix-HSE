@@ -219,7 +219,7 @@ export default function LiveScreen() {
       ? "radial-gradient(ellipse at 30% 0%, #4a3550 0%, #1c1f33 55%, #0b0e18 100%)"
       : "radial-gradient(ellipse at 30% 0%, #1f4a6b 0%, #13233a 55%, #0a1020 100%)";
 
-  const ticker = city.events.slice(0, 25);
+  const ticker = useMemo(() => buildTicker(city.events, projects), [city.events, projects]);
   const top = breaking[0];
 
   return (
@@ -320,14 +320,24 @@ export default function LiveScreen() {
 
       {/* side panel */}
       <aside className="absolute bottom-[7vh] right-[1.5vw] top-[9vh] flex w-[25%] flex-col gap-[1.6vh]">
-        <div className="rounded-[1.6vh] border border-emerald-400/30 bg-emerald-500/10 p-[2vh] text-center">
-          <p className="text-[1.6vh] font-bold uppercase tracking-[0.25em] text-emerald-300">Days without LTI</p>
-          <p className="text-[10vh] font-black leading-none text-emerald-300 tabular-nums">{city.daysSinceLti ?? "—"}</p>
-          <p className="text-[1.4vh] text-white/60">across all First Fix projects</p>
-        </div>
-
         <div className="rounded-[1.6vh] border border-white/10 bg-black/30 p-[1.8vh]">
           <p className="mb-[1.2vh] text-[1.5vh] font-bold uppercase tracking-[0.25em] text-white/60">Today on site</p>
+          <p className="mb-[0.8vh] text-[1.3vh] font-bold uppercase tracking-[0.2em] text-[#f36f24]">Manpower</p>
+          <div className="mb-[1.6vh] grid grid-cols-3 gap-[1.2vh]">
+            {[
+              ["Staff", city.manpower.staff ? city.manpower.staff.toLocaleString("en-US") : "—", "#ffffff"],
+              ["Supplier", "—", "#94a3b8"],
+              ["HSE team", city.manpower.hse ? city.manpower.hse.toLocaleString("en-US") : "—", "#22c55e"],
+            ].map(([label, n, color]) => (
+              <div key={label} className="rounded-[1.2vh] bg-white/5 px-[0.6vw] py-[1.2vh] text-center">
+                <p className="text-[4vh] font-black leading-none tabular-nums" style={{ color }}>
+                  {n}
+                </p>
+                <p className="mt-[0.6vh] text-[1.3vh] leading-tight text-white/70">{label}</p>
+              </div>
+            ))}
+          </div>
+          <p className="mb-[0.8vh] text-[1.3vh] font-bold uppercase tracking-[0.2em] text-[#f36f24]">Reports today</p>
           <div className="grid grid-cols-3 gap-[1.2vh]">
             {[
               ["Checklists", city.today.reports, "#38bdf8"],
@@ -352,10 +362,10 @@ export default function LiveScreen() {
             <p className="truncate text-[1.4vh] font-bold uppercase tracking-[0.2em] text-[#f36f24]">Spotlight · {spotlight.region}</p>
             <p className="mt-[0.6vh] text-[4vh] font-black leading-tight">{spotlight.name}</p>
             <div className="mt-[1.4vh] grid grid-cols-2 gap-[1.2vh] text-[1.5vh]">
-              <Stat label="Reports this month" value={spotlight.reportsThisMonth} />
-              <Stat label="Reports today" value={spotlight.reportsToday} />
-              <Stat label="Days since recordable" value={spotlight.daysSafe ?? "—"} />
-              <Stat label="Open observations" value={spotlight.openObservations} warn={spotlight.openObservations > 0} />
+              <Stat label="Permits" value={spotlight.totals ? spotlight.totals.permits.toLocaleString("en-US") : "…"} />
+              <Stat label="Injuries" value={spotlight.totals ? spotlight.totals.injuries.toLocaleString("en-US") : "…"} warn={!!spotlight.totals?.injuries} />
+              <Stat label="LSR in FICC" value={spotlight.totals ? spotlight.totals.lsr.toLocaleString("en-US") : "…"} warn={!!spotlight.totals?.lsr} />
+              <Stat label="Observations" value={spotlight.totals ? spotlight.totals.observations.toLocaleString("en-US") : "…"} />
             </div>
             <p className="mt-[1.4vh] text-[1.4vh] text-white/60">
               Last activity: {spotlight.lastActivity ? timeAgo(spotlight.lastActivity, now) : "—"}
@@ -385,7 +395,7 @@ export default function LiveScreen() {
                       <b className="text-white">{e.project}</b>
                       <span className="text-white/85">{e.title}</span>
                       {e.detail && <span className="text-white/55">· {e.detail}</span>}
-                      <span className="text-white/40">{ksaTime(e.at)}</span>
+                      {e.at && <span className="text-white/40">{timeAgo(e.at, now)}</span>}
                     </span>
                   ))}
                 </div>
@@ -416,6 +426,51 @@ export default function LiveScreen() {
       )}
     </div>
   );
+}
+
+type TickerItem = { id: string; project: string; title: string; detail: string; tone: LiveEvent["tone"]; at: string };
+
+function short(n: number) {
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(2)}M`;
+  if (n >= 10_000) return `${Math.round(n / 1000)}K`;
+  return n.toLocaleString("en-US");
+}
+
+/**
+ * The bottom ticker: the newest reports of every kind (checklists kept to a
+ * few so they don't crowd the rest), mixed with a figure about each project.
+ */
+function buildTicker(events: LiveEvent[], projects: LiveProject[]): TickerItem[] {
+  let checklists = 0;
+  const news: TickerItem[] = [];
+  for (const e of events) {
+    if (e.kind === "checklist" && ++checklists > 4) continue;
+    news.push(e);
+    if (news.length >= 14) break;
+  }
+  const turn = Math.floor(Date.now() / 600_000); // the facts change every 10 minutes
+  const facts: TickerItem[] = [];
+  projects.forEach((p, i) => {
+    const t = p.totals;
+    const options: [string, string, LiveEvent["tone"]][] = [];
+    if (t?.safeHours) options.push(["Safe man-hours", short(t.safeHours), "good"]);
+    if (t?.goodPractices) options.push(["Good practices", short(t.goodPractices), "good"]);
+    if (t?.observations) options.push(["Observations", short(t.observations), "info"]);
+    if (t?.permits) options.push(["Permits issued", short(t.permits), "info"]);
+    if (p.manpower.hse) options.push(["HSE team", `${p.manpower.hse} on site`, "good"]);
+    if (p.manpower.staff) options.push(["Staff", `${short(p.manpower.staff)} on the roster`, "info"]);
+    if (p.daysSafe !== null) options.push(["Days since recordable", String(p.daysSafe), "good"]);
+    if (!options.length) return;
+    const [title, detail, tone] = options[(i + turn) % options.length];
+    facts.push({ id: `f${p.name}`, project: p.name, title, detail, tone, at: "" });
+  });
+  // Alternate: a report, a project figure, a report…
+  const out: TickerItem[] = [];
+  for (let i = 0; i < Math.max(news.length, facts.length); i++) {
+    if (news[i]) out.push(news[i]);
+    if (facts[i]) out.push(facts[i]);
+  }
+  return out.slice(0, 30);
 }
 
 function Stat({ label, value, warn }: { label: string; value: number | string; warn?: boolean }) {
