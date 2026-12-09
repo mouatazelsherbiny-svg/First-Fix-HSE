@@ -480,7 +480,7 @@ function GoodPractices({ posts }: { posts: GoodPracticePost[] }) {
   );
   return (
     <Panel title="Good Practices" href={canEdit ? "/content-editor" : undefined} linkLabel="Edit" icon={<span className="h-5 w-1 rounded bg-brand-orange" />}>
-      {open !== null && <SlideModal kicker="Good Practice" items={gpSlides} start={open} onClose={() => setOpen(null)} />}
+      {open !== null && <SlideModal photoLeft kicker="Good Practice" items={gpSlides} start={open} onClose={() => setOpen(null)} />}
       <div className="grid gap-4 sm:grid-cols-3">
         {posts.map((g, idx) => (
           <button
