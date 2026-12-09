@@ -1,7 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Plus } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
+import { useMySignature } from "@/lib/mySignature";
+import SignatureDialog from "@/components/SignatureDialog";
 
 interface SignaturePadProps {
   label: string;
@@ -19,6 +22,34 @@ export default function SignaturePad({ label, value, onChange }: SignaturePadPro
   const drawingRef = useRef(false);
   const lastPointRef = useRef<{ x: number; y: number } | null>(null);
   const [hasStrokes, setHasStrokes] = useState(false);
+  const { signature: saved } = useMySignature();
+  const [adding, setAdding] = useState(false);
+
+  // "+": the user's saved signature, with today's date under it.
+  const insertSaved = (sig: string) => {
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext("2d");
+    if (!canvas || !ctx) return;
+    const w = canvas.clientWidth;
+    const h = canvas.clientHeight;
+    const img = new Image();
+    img.onload = () => {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const boxH = h - 30;
+      const k = Math.min((w * 0.7) / img.width, boxH / img.height);
+      ctx.drawImage(img, 12, 6 + (boxH - img.height * k) / 2, img.width * k, img.height * k);
+      const today = new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+      ctx.save();
+      ctx.fillStyle = "#101B2D";
+      ctx.font = "600 13px Arial, sans-serif";
+      ctx.textAlign = "right";
+      ctx.fillText(`Date: ${today}`, w - 12, h - 10);
+      ctx.restore();
+      setHasStrokes(true);
+      onChange(canvas.toDataURL("image/png"));
+    };
+    img.src = sig;
+  };
 
   // Size the backing bitmap for the device pixel ratio so lines stay crisp,
   // and restore a previously-saved signature (e.g. when re-opening a draft).
@@ -105,6 +136,16 @@ export default function SignaturePad({ label, value, onChange }: SignaturePadPro
     <div>
       <div className="mb-1 flex items-center justify-between">
         <label className="label-field !mb-0">{label}</label>
+        <span className="ms-auto" />
+        <button
+          type="button"
+          onClick={() => (saved ? insertSaved(saved) : setAdding(true))}
+          title={saved ? "Sign with my saved signature and today's date" : "Add your signature first"}
+          aria-label="Insert my signature"
+          className="me-3 flex h-6 w-6 items-center justify-center rounded-full bg-brand-orange text-white shadow hover:brightness-110"
+        >
+          <Plus className="h-4 w-4" strokeWidth={3} />
+        </button>
         {(hasStrokes || value) && (
           <button
             type="button"
@@ -123,6 +164,7 @@ export default function SignaturePad({ label, value, onChange }: SignaturePadPro
         onPointerLeave={stopDrawing}
         className="h-32 w-full touch-none rounded-xl border border-brand-border bg-white"
       />
+      {adding && <SignatureDialog onClose={() => setAdding(false)} onSaved={insertSaved} />}
     </div>
   );
 }

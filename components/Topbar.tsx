@@ -2,7 +2,9 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { Bell, LogOut, Menu } from "lucide-react";
+import { Bell, LogOut, Menu, PenLine } from "lucide-react";
+import SignatureDialog from "@/components/SignatureDialog";
+import { useMySignature } from "@/lib/mySignature";
 import { useRouter } from "next/navigation";
 import { useLanguage } from "@/context/LanguageContext";
 import LanguageToggle from "@/components/LanguageToggle";
@@ -62,6 +64,20 @@ export default function Topbar({ onMenu }: { onMenu: () => void }) {
     document.addEventListener("mousedown", onClickAway);
     return () => document.removeEventListener("mousedown", onClickAway);
   }, [showNotifications]);
+
+  // Name menu: "Add signature" (see components/SignatureDialog).
+  const [showUserMenu, setShowUserMenu] = useState(false);
+  const [showSignature, setShowSignature] = useState(false);
+  const nameRef = useRef<HTMLDivElement>(null);
+  const { signature } = useMySignature();
+  useEffect(() => {
+    if (!showUserMenu) return;
+    const away = (e: MouseEvent) => {
+      if (nameRef.current && !nameRef.current.contains(e.target as Node)) setShowUserMenu(false);
+    };
+    document.addEventListener("mousedown", away);
+    return () => document.removeEventListener("mousedown", away);
+  }, [showUserMenu]);
 
   const greeting = useMemo(() => {
     if (!now) return "";
@@ -197,11 +213,29 @@ export default function Topbar({ onMenu }: { onMenu: () => void }) {
         </div>
 
         {user && (
-          <div className="hidden items-center gap-2 sm:flex">
-            <Avatar name={user.name} src={user.avatarUrl} size={34} className="ring-2 ring-white/15" />
-            <p className="max-w-[9rem] truncate text-sm font-semibold text-white">{user.name}</p>
+          <div className="relative hidden sm:block" ref={nameRef}>
+            <button type="button" onClick={() => setShowUserMenu((v) => !v)} className="flex items-center gap-2 rounded-xl px-1 py-1 transition hover:bg-white/[0.06]">
+              <Avatar name={user.name} src={user.avatarUrl} size={34} className="ring-2 ring-white/15" />
+              <p className="max-w-[9rem] truncate text-sm font-semibold text-white">{user.name}</p>
+            </button>
+            {showUserMenu && (
+              <div className="absolute end-0 z-20 mt-2 w-56 rounded-xl border border-brand-border bg-brand-surface p-1.5 shadow-cardHover">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowUserMenu(false);
+                    setShowSignature(true);
+                  }}
+                  className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-start text-sm font-semibold text-brand-black hover:bg-white/[0.06]"
+                >
+                  <PenLine className="h-4 w-4 text-brand-orange" />
+                  {signature ? "My signature" : "Add signature"}
+                </button>
+              </div>
+            )}
           </div>
         )}
+        {showSignature && <SignatureDialog onClose={() => setShowSignature(false)} />}
 
         <button
           type="button"

@@ -431,6 +431,15 @@ html.app-dark .text-red-700 { color: #f87171; }
 html.app-dark .text-green-600,
 html.app-dark .text-green-700 { color: #4ade80; }
 html.app-dark .text-blue-700 { color: #60a5fa; }
+/* Light (white) panels on the dark pages: their text is dark, never white on white. */
+html.app-dark .bg-white.text-white,
+html.app-dark .bg-brand-black.text-white,
+html.app-dark :is(.bg-white, .bg-brand-black) :is(.text-white, [class*="text-white/"]) {
+  color: #111827;
+}
+html.app-dark :is(.bg-white, .bg-brand-black) [class*="border-white/"] {
+  border-color: rgba(0, 0, 0, 0.1);
+}
 html.app-dark .text-gray-900,
 html.app-dark .text-slate-800 { color: #f5f5f7; }
 html.app-dark .border-slate-300 { border-color: rgba(255, 255, 255, 0.18); }
