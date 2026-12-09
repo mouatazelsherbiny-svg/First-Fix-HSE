@@ -9,7 +9,6 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import FitText from "@/components/dashboard/FitText";
 import { ChevronLeft, ChevronRight, CircleAlert, X, type LucideIcon } from "lucide-react";
 
 export interface SlideMeta {
@@ -99,9 +98,10 @@ export default function SlideModal({
             </div>
           </div>
 
+          {/* HSE News: one readable size for every item, whatever the length of its title. */}
           {photoLeft ? (
-          <FitText key={s.id}>
-            <h2 className="text-[1em] font-extrabold leading-[1.1] text-white">
+          <div key={s.id} className="flex flex-1 flex-col justify-center gap-4 py-5">
+            <h2 className="text-2xl font-extrabold leading-tight text-white xl:text-[28px]">
               {s.title.map((t, k) => (
                 <span key={k} className="block">
                   {t}
@@ -109,11 +109,11 @@ export default function SlideModal({
               ))}
             </h2>
             <span className="h-1.5 w-16 shrink-0 rounded bg-brand-orange" />
-            {s.description && <p className="text-[max(0.55em,16px)] font-medium leading-snug text-white/85">{s.description}</p>}
+            {s.description && <p className="text-base xl:text-lg font-medium leading-snug text-white/85">{s.description}</p>}
             {s.lines && s.lines.length > 0 && (
               <div className="space-y-1.5">
                 {s.lines.map((l, k) => (
-                  <p key={k} className="text-[max(0.55em,16px)] font-medium leading-snug text-white/85">
+                  <p key={k} className="text-base xl:text-lg font-medium leading-snug text-white/85">
                     {l}
                   </p>
                 ))}
@@ -122,7 +122,7 @@ export default function SlideModal({
             {s.meta && s.meta.length > 0 && (
               <ul className="space-y-2.5">
                 {s.meta.map((m) => (
-                  <li key={m.label} className="flex items-center gap-3 text-[clamp(16px,0.5em,22px)] text-white/90">
+                  <li key={m.label} className="flex items-center gap-3 text-base text-white/90">
                     <m.icon className="h-6 w-6 shrink-0 text-brand-orange" strokeWidth={1.8} />
                     <span>
                       <b className="font-bold text-white">{m.label}:</b> {m.value}
@@ -132,12 +132,12 @@ export default function SlideModal({
               </ul>
             )}
             {s.status && (
-              <p className="flex items-center gap-3 border-t border-white/10 pt-4 text-[clamp(16px,0.5em,22px)] font-bold italic text-white">
+              <p className="flex items-center gap-3 border-t border-white/10 pt-4 text-base font-bold italic text-white">
                 <CircleAlert className="h-6 w-6 shrink-0 text-brand-orange" strokeWidth={1.8} />
                 {s.status}
               </p>
             )}
-          </FitText>
+          </div>
           ) : (
           <div key={s.id} className="flex flex-1 flex-col justify-center py-6">
             <h2 className={`font-extrabold leading-[1.1] text-white ${long ? "text-2xl xl:text-3xl" : "text-3xl xl:text-[40px]"}`}>
