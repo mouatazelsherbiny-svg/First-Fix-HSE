@@ -1,0 +1,316 @@
+"use client";
+
+/**
+ * The isometric "Project City" drawn in SVG: one building per project,
+ * grouped into districts by region. Building height follows the reports
+ * filed this month, a crane works on sites that reported today, the beacon
+ * shows the site's status and live events pop up above the building.
+ */
+
+import { memo, useMemo } from "react";
+import type { LiveEvent, LiveProject, Region } from "@/lib/useLiveCity";
+
+const TW = 270; // tile width
+const TH = 135; // tile height
+const FH = 15; // floor height
+const DISTRICTS: { region: Region; cols: number; label: string; ground: string; edge: string }[] = [
+  { region: "Riyadh", cols: 4, label: "RIYADH", ground: "#2a2f3a", edge: "#3a4150" },
+  { region: "Western Region", cols: 3, label: "WESTERN REGION", ground: "#29313a", edge: "#38434f" },
+  { region: "Amaala", cols: 3, label: "AMAALA · RED SEA", ground: "#2b3236", edge: "#3b4549" },
+];
+
+export interface Bubble {
+  key: string;
+  event: LiveEvent;
+}
+
+interface Placed {
+  p: LiveProject;
+  c: number;
+  r: number;
+}
+
+const TONE: Record<LiveEvent["tone"], string> = { good: "#22c55e", info: "#38bdf8", warn: "#f59e0b", alert: "#ef4444" };
+const ICON: Record<LiveEvent["kind"], string> = {
+  checklist: "✔",
+  observation: "👁",
+  good: "★",
+  permit: "📄",
+  lsr: "⚠",
+  incident: "✚",
+  closed: "✔",
+};
+
+const iso = (c: number, r: number) => ({ x: ((c - r) * TW) / 2, y: ((c + r) * TH) / 2 });
+const pts = (a: { x: number; y: number }[]) => a.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+function hash(s: string) {
+  let h = 0;
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
+  return Math.abs(h);
+}
+
+/**
+ * Riyadh (the biggest district) on the left; Western Region above Amaala on
+ * the right, so the city fills a wide screen. Positions are in half-tiles:
+ * x = c - r across the screen, y = c + r down it.
+ */
+function layout(projects: LiveProject[]) {
+  const placed: Placed[] = [];
+  const plates: { label: string; ground: string; edge: string; c0: number; r0: number; cols: number; rows: number }[] = [];
+  const groups = DISTRICTS.map((d) => {
+    const list = projects.filter((p) => p.region === d.region);
+    const cols = Math.min(d.cols, list.length);
+    return { d, list, cols, rows: Math.ceil(list.length / Math.max(1, cols)) };
+  });
+  const [riy, west, sea] = groups;
+  const rightW = Math.max(west.cols + west.rows, sea.cols + sea.rows);
+  const rightH = (west.list.length ? west.cols + west.rows : 0) + (sea.list.length ? sea.cols + sea.rows : 0) + (west.list.length && sea.list.length ? 3 : 0);
+  const leftH = riy.cols + riy.rows;
+  const place = (g: (typeof groups)[number], left: number, top: number) => {
+    if (!g.list.length) return;
+    const x = left + g.rows; // origin tile's top corner, half-tiles
+    let y = top;
+    if ((x + y) % 2) y += 1;
+    const c0 = (x + y) / 2;
+    const r0 = (y - x) / 2;
+    g.list.forEach((p, k) => placed.push({ p, c: c0 + (k % g.cols), r: r0 + Math.floor(k / g.cols) }));
+    plates.push({ label: g.d.label, ground: g.d.ground, edge: g.d.edge, c0, r0, cols: g.cols, rows: g.rows });
+  };
+  const H = Math.max(leftH, rightH);
+  place(riy, 0, Math.round((H - leftH) / 2));
+  const rx = riy.list.length ? riy.cols + riy.rows + 1 : 0;
+  let ry = Math.round((H - rightH) / 2);
+  place(west, rx + (rightW - (west.cols + west.rows)) / 2, ry);
+  if (west.list.length) ry += west.cols + west.rows + 3;
+  place(sea, rx + Math.floor((rightW - (sea.cols + sea.rows)) / 2), ry);
+  return { placed, plates };
+}
+
+function Building({ p, c, r, maxReports, night, spot, part }: Placed & { maxReports: number; night: boolean; spot: boolean; part: "body" | "label" }) {
+  const top = iso(c, r);
+  const cx = top.x;
+  const cy = top.y + TH / 2;
+  const k = 0.24; // half footprint as a share of the tile
+  const L = { x: cx - TW * k, y: cy };
+  const B = { x: cx, y: cy + TH * k };
+  const R = { x: cx + TW * k, y: cy };
+  const T = { x: cx, y: cy - TH * k };
+  const floors = 2 + Math.round((10 * p.reportsThisMonth) / Math.max(30, maxReports));
+  const h = floors * FH;
+  const up = (q: { x: number; y: number }, d = h) => ({ x: q.x, y: q.y - d });
+  const seed = hash(p.name);
+  const tint = ["#d9dde3", "#c9d1da", "#e4ded5", "#cfd6d2"][seed % 4];
+  const alert = p.status === "alert";
+  const beacon = p.status === "alert" ? "#ef4444" : p.status === "warn" ? "#f59e0b" : "#22c55e";
+
+  const windows: JSX.Element[] = [];
+  for (let f = 0; f < floors - 1; f++) {
+    for (const [a, b, face] of [
+      [L, B, "l"],
+      [B, R, "r"],
+    ] as const) {
+      for (let w = 0; w < 4; w++) {
+        const t0 = 0.1 + w * 0.21;
+        const t1 = t0 + 0.14;
+        const y0 = f * FH + 4;
+        const y1 = f * FH + FH - 3;
+        const P = (t: number, d: number) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t - d });
+        const lit = night ? (seed + f * 7 + w * 3 + (face === "l" ? 1 : 0)) % 5 !== 0 : false;
+        windows.push(
+          <polygon
+            key={`${face}${f}-${w}`}
+            points={pts([P(t0, y0), P(t1, y0), P(t1, y1), P(t0, y1)])}
+            fill={night ? (lit ? "#ffd27a" : "#1e293b") : "#7cc4f0"}
+            opacity={night ? (lit ? 0.95 : 0.7) : face === "l" ? 0.55 : 0.75}
+          />
+        );
+      }
+    }
+  }
+
+  const roof = [up(L), up(B), up(R), up(T)];
+  const crane = p.reportsToday > 0;
+  const mastBase = { x: cx + TW * 0.08, y: cy - h - TH * 0.04 };
+  const swing = 9 + (seed % 7);
+
+  // Name plates are drawn in a second pass, above every building.
+  if (part === "label") return (
+      <g transform={`translate(${B.x} ${B.y + 30})`}>
+        <rect x={-100} y={-18} width={200} height={48} rx={10} fill="#0b1220" opacity={0.8} stroke={spot ? "#f36f24" : "#ffffff22"} strokeWidth={spot ? 2.5 : 1} />
+        <text textAnchor="middle" y={3} fontSize={22} fontWeight={800} fill="#fff">
+          {p.name.length > 16 ? p.name.slice(0, 15) + "…" : p.name}
+        </text>
+        <text textAnchor="middle" y={23} fontSize={14} fill="#cbd5e1">
+          {p.reportsThisMonth} reports{p.daysSafe !== null ? ` · ${p.daysSafe}d safe` : ""}
+        </text>
+      </g>
+  );
+
+  return (
+    <g>
+      {/* status glow on the ground */}
+      {(alert || spot) && (
+        <ellipse cx={cx} cy={cy} rx={TW * 0.48} ry={TH * 0.48} fill="none" stroke={alert ? "#ef4444" : "#f36f24"} strokeWidth={4} className={alert ? "lc-pulse-fast" : "lc-pulse"} />
+      )}
+      {/* footprint shadow */}
+      <polygon points={pts([L, B, R, T].map((q) => ({ x: q.x + 10, y: q.y + 6 })))} fill="#000" opacity={0.25} />
+      {/* walls */}
+      <polygon points={pts([L, B, up(B), up(L)])} fill={tint} style={{ filter: "brightness(0.62)" }} />
+      <polygon points={pts([B, R, up(R), up(B)])} fill={tint} style={{ filter: "brightness(0.86)" }} />
+      {alert && <polygon points={pts([L, B, R, up(R), up(B), up(L)])} fill="#ef4444" opacity={0.22} className="lc-blink" />}
+      {windows}
+      {/* First Fix orange band on the top floor */}
+      <polygon points={pts([up(L, FH), up(B, FH), up(B, FH - 4), up(L, FH - 4)])} fill="#f36f24" />
+      <polygon points={pts([up(B, FH), up(R, FH), up(R, FH - 4), up(B, FH - 4)])} fill="#f36f24" style={{ filter: "brightness(1.15)" }} />
+      <polygon points={pts(roof)} fill={tint} />
+      {/* scaffold on the roof: the building is still going up */}
+      <polyline points={pts([up(L, h + 14), up(B, h + 14), up(R, h + 14)])} fill="none" stroke="#f59e0b" strokeWidth={1.5} opacity={0.8} />
+      {[L, B, R].map((q, i) => (
+        <line key={i} x1={q.x} y1={q.y - h} x2={q.x} y2={q.y - h - 14} stroke="#f59e0b" strokeWidth={1.5} opacity={0.8} />
+      ))}
+      {/* cones around open observations */}
+      {Array.from({ length: Math.min(3, p.openObservations) }, (_, i) => {
+        const q = { x: B.x - 26 + i * 22, y: B.y + 14 + (i % 2) * 4 };
+        return <polygon key={i} points={pts([{ x: q.x - 5, y: q.y }, { x: q.x + 5, y: q.y }, { x: q.x, y: q.y - 13 }])} fill="#f97316" stroke="#fff" strokeWidth={0.8} />;
+      })}
+      {/* tower crane, working on sites that reported today */}
+      {crane && (
+        <g>
+          <line x1={mastBase.x} y1={mastBase.y} x2={mastBase.x} y2={mastBase.y - 70} stroke="#fbbf24" strokeWidth={3} />
+          <g style={{ transformOrigin: `${mastBase.x}px ${mastBase.y - 70}px`, animation: `lc-swing ${swing}s ease-in-out infinite alternate` }}>
+            <line x1={mastBase.x - 22} y1={mastBase.y - 70} x2={mastBase.x + 78} y2={mastBase.y - 70} stroke="#fbbf24" strokeWidth={3} />
+            <rect x={mastBase.x - 30} y={mastBase.y - 74} width={10} height={8} fill="#64748b" />
+            <line x1={mastBase.x + 60} y1={mastBase.y - 70} x2={mastBase.x + 60} y2={mastBase.y - 36} stroke="#cbd5e1" strokeWidth={1} className="lc-hook" />
+            <rect x={mastBase.x + 54} y={mastBase.y - 36} width={12} height={7} fill="#f36f24" className="lc-hook" />
+          </g>
+        </g>
+      )}
+      {/* beacon */}
+      <circle cx={T.x} cy={T.y - h - 20} r={alert ? 9 : 7} fill={beacon} className={p.status === "ok" ? "lc-glow" : alert ? "lc-blink-fast" : "lc-blink"} style={{ filter: `drop-shadow(0 0 10px ${beacon})` }} />
+      <line x1={T.x} y1={T.y - h} x2={T.x} y2={T.y - h - 14} stroke="#94a3b8" strokeWidth={2} />
+    </g>
+  );
+}
+
+function BubbleView({ b, at }: { b: Bubble; at: { x: number; y: number } }) {
+  const e = b.event;
+  const text = `${ICON[e.kind]}  ${e.title}${e.detail ? " — " + e.detail : ""}`;
+  const shown = text.length > 42 ? text.slice(0, 41) + "…" : text;
+  const w = Math.max(200, shown.length * 14 + 40);
+  return (
+    <g transform={`translate(${at.x} ${at.y})`}>
+      <g className="lc-bubble">
+        <rect x={-w / 2} y={-34} width={w} height={52} rx={26} fill="#0b1220" stroke={TONE[e.tone]} strokeWidth={3} />
+        <text textAnchor="middle" y={1} fontSize={25} fontWeight={700} fill="#fff">
+          {shown}
+        </text>
+        <polygon points={`-10,18 10,18 0,32`} fill={TONE[e.tone]} />
+      </g>
+    </g>
+  );
+}
+
+function CityScene({ projects, bubbles, spotlight, night }: { projects: LiveProject[]; bubbles: Bubble[]; spotlight: string | null; night: boolean }) {
+  const { placed, plates } = useMemo(() => layout(projects), [projects]);
+  const maxReports = Math.max(0, ...projects.map((p) => p.reportsThisMonth));
+
+  const box = useMemo(() => {
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const pl of plates) {
+      for (const [c, r] of [
+        [pl.c0, pl.r0],
+        [pl.c0 + pl.cols, pl.r0],
+        [pl.c0, pl.r0 + pl.rows],
+        [pl.c0 + pl.cols, pl.r0 + pl.rows],
+      ]) {
+        const q = iso(c, r);
+        x0 = Math.min(x0, q.x);
+        x1 = Math.max(x1, q.x);
+        y0 = Math.min(y0, q.y);
+        y1 = Math.max(y1, q.y);
+      }
+    }
+    if (!Number.isFinite(x0)) return "0 0 100 100";
+    return `${x0 - 60} ${y0 - 300} ${x1 - x0 + 120} ${y1 - y0 + 400}`;
+  }, [plates]);
+
+  const order = [...placed].sort((a, b) => a.c + a.r - (b.c + b.r) || a.c - b.c);
+  const where = new Map(placed.map((q) => [q.p.name, q]));
+
+  return (
+    <svg viewBox={box} className="h-full w-full" preserveAspectRatio="xMidYMid meet" style={{ fontFamily: "inherit" }}>
+      <style>{`
+        @keyframes lc-swing { from { transform: scaleX(1) } to { transform: scaleX(-0.55) } }
+        @keyframes lc-hookk { 0%,100% { transform: translateY(0) } 50% { transform: translateY(14px) } }
+        .lc-hook { animation: lc-hookk 5s ease-in-out infinite }
+        @keyframes lc-blinkk { 0%,100% { opacity: 1 } 50% { opacity: .25 } }
+        .lc-blink { animation: lc-blinkk 1.6s ease-in-out infinite }
+        .lc-blink-fast { animation: lc-blinkk .6s ease-in-out infinite }
+        @keyframes lc-glowk { 0%,100% { opacity: 1 } 50% { opacity: .6 } }
+        .lc-glow { animation: lc-glowk 3s ease-in-out infinite }
+        @keyframes lc-pulsek { 0% { transform: scale(.7); opacity: .9 } 100% { transform: scale(1.25); opacity: 0 } }
+        .lc-pulse, .lc-pulse-fast { transform-box: fill-box; transform-origin: center; animation: lc-pulsek 2.4s ease-out infinite }
+        .lc-pulse-fast { animation-duration: 1.1s }
+        @keyframes lc-bubblek { 0% { transform: translateY(30px) scale(.6); opacity: 0 } 8% { transform: translateY(0) scale(1.08); opacity: 1 } 14% { transform: scale(1) } 85% { opacity: 1; transform: translateY(-26px) } 100% { opacity: 0; transform: translateY(-40px) } }
+        .lc-bubble { animation: lc-bubblek 9s ease-out forwards }
+        @keyframes lc-wave { from { stroke-dashoffset: 0 } to { stroke-dashoffset: -60 } }
+      `}</style>
+
+      {/* district plates, roads and walking crews */}
+      {plates.map((pl) => {
+        const a = iso(pl.c0, pl.r0);
+        const b = iso(pl.c0 + pl.cols, pl.r0);
+        const c = iso(pl.c0 + pl.cols, pl.r0 + pl.rows);
+        const d = iso(pl.c0, pl.r0 + pl.rows);
+        const pad = (q: { x: number; y: number }, dx: number, dy: number) => ({ x: q.x + dx, y: q.y + dy });
+        const ring = [pad(a, 0, -14), pad(b, 28, 0), pad(c, 0, 14), pad(d, -28, 0)];
+        const path = `M ${pts(ring).replace(/ /g, " L ")} Z`;
+        const isSea = pl.label.startsWith("AMAALA");
+        const crew = Math.min(8, 3 + placed.filter((q) => q.c >= pl.c0 && q.c < pl.c0 + pl.cols && q.r >= pl.r0 && q.r < pl.r0 + pl.rows).reduce((s, q) => s + q.p.reportsToday, 0));
+        return (
+          <g key={pl.label}>
+            {isSea && (
+              <g>
+                <polygon points={pts([pad(b, 40, -10), pad(b, 260, 100), pad(c, 260, 120), pad(c, 40, 30)])} fill="#0e3a5c" opacity={0.85} />
+                {[0, 1, 2, 3].map((i) => (
+                  <path key={i} d={`M ${b.x + 70 + i * 40} ${b.y + 30 + i * 40} l 120 60`} stroke="#5ec4ff" strokeWidth={2} strokeDasharray="14 16" opacity={0.5} style={{ animation: `lc-wave ${4 + i}s linear infinite` }} />
+                ))}
+              </g>
+            )}
+            <polygon points={pts(ring.map((q) => ({ x: q.x, y: q.y + 16 })))} fill="#0b0f17" />
+            <polygon points={pts(ring)} fill={pl.ground} stroke={pl.edge} strokeWidth={2} />
+            <path d={path} fill="none" stroke="#475569" strokeWidth={9} opacity={0.7} />
+            <path d={path} fill="none" stroke="#e2e8f0" strokeWidth={1.2} strokeDasharray="10 12" opacity={0.5} />
+            {Array.from({ length: crew }, (_, i) => (
+              <g key={i}>
+                <circle r={4.5} fill="#f36f24">
+                  <animateMotion dur={`${36 + (i % 3) * 9}s`} begin={`-${i * 6.5}s`} repeatCount="indefinite" path={path} {...(i % 2 ? { keyPoints: "1;0", keyTimes: "0;1" } : {})} />
+                </circle>
+                <circle r={2.6} fill="#fde047">
+                  <animateMotion dur={`${36 + (i % 3) * 9}s`} begin={`-${i * 6.5}s`} repeatCount="indefinite" path={path.replace(/(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/g, (_, x, y) => `${x},${Number(y) - 6}`)} {...(i % 2 ? { keyPoints: "1;0", keyTimes: "0;1" } : {})} />
+                </circle>
+              </g>
+            ))}
+            <text x={c.x} y={c.y + 70} textAnchor="middle" fontSize={34} fontWeight={900} letterSpacing={6} fill="#f36f24" opacity={0.9}>
+              {pl.label}
+            </text>
+          </g>
+        );
+      })}
+
+      {(["body", "label"] as const).map((part) =>
+        order.map((q) => <Building key={part + q.p.name} {...q} part={part} maxReports={maxReports} night={night} spot={spotlight === q.p.name} />)
+      )}
+
+      {bubbles.map((b) => {
+        const q = where.get(b.event.project);
+        if (!q) return null;
+        const t = iso(q.c, q.r);
+        const floors = 2 + Math.round((10 * q.p.reportsThisMonth) / Math.max(30, maxReports));
+        return <BubbleView key={b.key} b={b} at={{ x: t.x, y: t.y + TH / 2 - TH * 0.3 - floors * FH - 60 }} />;
+      })}
+    </svg>
+  );
+}
+
+export default memo(CityScene);

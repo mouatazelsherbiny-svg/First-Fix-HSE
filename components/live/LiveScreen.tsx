@@ -1,0 +1,301 @@
+"use client";
+
+/**
+ * Live "Project City" screen for the office TV (app/live). The city fills the
+ * left, today's numbers and a rotating project spotlight sit on the right,
+ * and a ticker runs along the bottom. A new injury takes over the screen for
+ * a few seconds ("breaking"); every other new report pops up above its
+ * building. No personal names are shown: the screen faces the corridor.
+ */
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Montserrat } from "next/font/google";
+import CityScene, { type Bubble } from "@/components/live/CityScene";
+import { useLiveCity, type LiveEvent, type LiveProject } from "@/lib/useLiveCity";
+
+const montserrat = Montserrat({ subsets: ["latin"], weight: ["400", "600", "700", "800", "900"], display: "swap" });
+
+const SPOT_MS = 12_000;
+const BREAKING_MS = 12_000;
+const BUBBLE_MS = 9_000;
+const TONE: Record<LiveEvent["tone"], string> = { good: "#22c55e", info: "#38bdf8", warn: "#f59e0b", alert: "#ef4444" };
+
+function ksaNow(now: Date) {
+  return new Date(now.getTime() + 3 * 3_600_000);
+}
+function timeAgo(iso: string, now: Date) {
+  const m = Math.round((now.getTime() - new Date(iso).getTime()) / 60_000);
+  if (m < 1) return "just now";
+  if (m < 60) return `${m} min ago`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `${h} h ago`;
+  return `${Math.round(h / 24)} d ago`;
+}
+function ksaTime(iso: string) {
+  const d = ksaNow(new Date(iso));
+  return `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`;
+}
+
+export default function LiveScreen() {
+  const city = useLiveCity();
+  const [now, setNow] = useState(() => new Date());
+  const [bubbles, setBubbles] = useState<Bubble[]>([]);
+  const [breaking, setBreaking] = useState<LiveEvent[]>([]);
+  const [spot, setSpot] = useState(0);
+  const [pinned, setPinned] = useState<string | null>(null);
+  const [fs, setFs] = useState(false);
+  const replay = useRef(0);
+
+  // Clock; reload every 6 hours so a TV left on for weeks stays fresh.
+  useEffect(() => {
+    const t = setInterval(() => setNow(new Date()), 1000);
+    const r = setTimeout(() => window.location.reload(), 6 * 3_600_000);
+    return () => {
+      clearInterval(t);
+      clearTimeout(r);
+    };
+  }, []);
+
+  // Keep the screen awake where the browser allows it.
+  useEffect(() => {
+    let lock: { release: () => Promise<void> } | null = null;
+    const ask = async () => {
+      try {
+        const nav = navigator as Navigator & { wakeLock?: { request: (t: "screen") => Promise<{ release: () => Promise<void> }> } };
+        lock = (await nav.wakeLock?.request("screen")) ?? null;
+      } catch {
+        /* not supported */
+      }
+    };
+    ask();
+    const vis = () => document.visibilityState === "visible" && ask();
+    document.addEventListener("visibilitychange", vis);
+    return () => {
+      document.removeEventListener("visibilitychange", vis);
+      lock?.release().catch(() => undefined);
+    };
+  }, []);
+
+  useEffect(() => {
+    const on = () => setFs(Boolean(document.fullscreenElement));
+    document.addEventListener("fullscreenchange", on);
+    return () => document.removeEventListener("fullscreenchange", on);
+  }, []);
+
+  // New events: injuries interrupt the screen, everything else pops up on its building.
+  useEffect(() => {
+    if (!city.fresh.length) return;
+    const pops = city.fresh.map((e) => ({ key: e.id + Date.now(), event: e }));
+    setBubbles((b) => [...b, ...pops].slice(-12));
+    const alerts = city.fresh.filter((e) => e.tone === "alert");
+    if (alerts.length) setBreaking((b) => [...b, ...alerts]);
+    setPinned(city.fresh[0].project);
+    const t = setTimeout(() => setBubbles((b) => b.filter((x) => !pops.includes(x))), BUBBLE_MS + 500);
+    return () => clearTimeout(t);
+  }, [city.fresh]);
+
+  useEffect(() => {
+    if (!breaking.length) return;
+    const t = setTimeout(() => setBreaking((b) => b.slice(1)), BREAKING_MS);
+    return () => clearTimeout(t);
+  }, [breaking]);
+
+  // Spotlight: walk through the projects; a new event jumps to its project.
+  const projects = city.projects;
+  useEffect(() => {
+    const t = setInterval(() => {
+      setPinned(null);
+      setSpot((s) => s + 1);
+    }, SPOT_MS);
+    return () => clearInterval(t);
+  }, []);
+  const spotlight: LiveProject | null = useMemo(() => {
+    if (!projects.length) return null;
+    return projects.find((p) => p.name === pinned) ?? projects[spot % projects.length];
+  }, [projects, pinned, spot]);
+
+  // When nothing new arrives for a while, replay one of today's events so the city never sits still.
+  useEffect(() => {
+    if (!spotlight) return;
+    const recent = city.events.filter((e) => e.project === spotlight.name && e.tone !== "alert");
+    if (!recent.length) return;
+    const e = recent[replay.current++ % Math.min(3, recent.length)];
+    const b = { key: "r" + e.id + Date.now(), event: e };
+    setBubbles((x) => [...x, b].slice(-12));
+    const t = setTimeout(() => setBubbles((x) => x.filter((y) => y !== b)), BUBBLE_MS + 500);
+    return () => clearTimeout(t);
+  }, [spotlight, city.events]);
+
+  const k = ksaNow(now);
+  const hour = k.getUTCHours();
+  const night = hour >= 18 || hour < 6;
+  const sky = night
+    ? "radial-gradient(ellipse at 30% 0%, #1b2440 0%, #0a0e1a 55%, #05070d 100%)"
+    : hour < 8 || hour >= 16
+      ? "radial-gradient(ellipse at 30% 0%, #4a3550 0%, #1c1f33 55%, #0b0e18 100%)"
+      : "radial-gradient(ellipse at 30% 0%, #1f4a6b 0%, #13233a 55%, #0a1020 100%)";
+
+  const ticker = city.events.slice(0, 25);
+  const top = breaking[0];
+
+  return (
+    <div className={`${montserrat.className} fixed inset-0 overflow-hidden text-white`} style={{ background: sky }}>
+      <style>{`
+        @keyframes lv-drift { 0%,100% { transform: translate(0,0) } 50% { transform: translate(-14px, 8px) } }
+        @keyframes lv-ticker { from { transform: translateX(0) } to { transform: translateX(-50%) } }
+        @keyframes lv-in { from { opacity: 0; transform: scale(1.06) } to { opacity: 1; transform: scale(1) } }
+        @keyframes lv-stripes { from { background-position: 0 0 } to { background-position: 80px 0 } }
+        @keyframes lv-dot { 0%,100% { opacity: 1 } 50% { opacity: .2 } }
+      `}</style>
+      {night && (
+        <div className="pointer-events-none absolute inset-0 opacity-60" style={{ backgroundImage: "radial-gradient(1px 1px at 10% 20%, #fff, transparent), radial-gradient(1px 1px at 30% 8%, #fff, transparent), radial-gradient(1.5px 1.5px at 55% 15%, #fff, transparent), radial-gradient(1px 1px at 80% 6%, #fff, transparent), radial-gradient(1px 1px at 68% 26%, #fff, transparent), radial-gradient(1px 1px at 18% 34%, #fff, transparent)" }} />
+      )}
+
+      {/* header */}
+      <header className="absolute inset-x-0 top-0 z-10 flex items-center justify-between px-[2vw] pt-[1.6vh]">
+        <div className="flex items-center gap-[1vw]">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logo-icon.png" alt="" className="h-[5vh] w-auto" />
+          <div>
+            <p className="text-[2.2vh] font-black tracking-[0.3em] text-white">FIRST FIX · LIVE HSE CITY</p>
+            <p className="text-[1.5vh] text-white/60">Every report from every site, as it happens</p>
+          </div>
+          <span className="ms-[1vw] flex items-center gap-2 rounded-full bg-red-600/90 px-3 py-1 text-[1.5vh] font-extrabold tracking-widest">
+            <span className="h-[1vh] w-[1vh] rounded-full bg-white" style={{ animation: "lv-dot 1.2s infinite" }} /> LIVE
+          </span>
+        </div>
+        <div className="flex items-center gap-[1.2vw] text-end">
+          {!fs && (
+            <button type="button" onClick={() => document.documentElement.requestFullscreen?.().catch(() => undefined)} className="rounded-lg border border-white/20 px-3 py-1.5 text-[1.4vh] text-white/70 hover:bg-white/10">
+              Full screen
+            </button>
+          )}
+          <div>
+            <p className="text-[4.2vh] font-black leading-none tabular-nums">
+              {String(k.getUTCHours()).padStart(2, "0")}:{String(k.getUTCMinutes()).padStart(2, "0")}
+              <span className="text-[2.4vh] text-white/50">:{String(k.getUTCSeconds()).padStart(2, "0")}</span>
+            </p>
+            <p className="text-[1.5vh] text-white/60">
+              {k.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })}
+            </p>
+          </div>
+        </div>
+      </header>
+
+      {/* city */}
+      <main className="absolute bottom-[7vh] left-0 top-[9vh] w-[72%]" style={{ animation: "lv-drift 90s ease-in-out infinite" }}>
+        {city.loading ? (
+          <div className="flex h-full items-center justify-center text-[2vh] text-white/60">Building the city…</div>
+        ) : (
+          <CityScene projects={projects} bubbles={bubbles} spotlight={spotlight?.name ?? null} night={night} />
+        )}
+      </main>
+
+      {/* side panel */}
+      <aside className="absolute bottom-[7vh] right-[1.5vw] top-[9vh] flex w-[25%] flex-col gap-[1.6vh]">
+        <div className="rounded-[1.6vh] border border-emerald-400/30 bg-emerald-500/10 p-[2vh] text-center">
+          <p className="text-[1.6vh] font-bold uppercase tracking-[0.25em] text-emerald-300">Days without LTI</p>
+          <p className="text-[10vh] font-black leading-none text-emerald-300 tabular-nums">{city.daysSinceLti ?? "—"}</p>
+          <p className="text-[1.4vh] text-white/60">across all First Fix projects</p>
+        </div>
+
+        <div className="rounded-[1.6vh] border border-white/10 bg-black/30 p-[1.8vh]">
+          <p className="mb-[1.2vh] text-[1.5vh] font-bold uppercase tracking-[0.25em] text-white/60">Today on site</p>
+          <div className="grid grid-cols-3 gap-[1.2vh]">
+            {[
+              ["Checklists", city.today.reports, "#38bdf8"],
+              ["Observations", city.today.observations, "#f59e0b"],
+              ["Good practice", city.today.good, "#22c55e"],
+              ["Permits", city.today.permits, "#a78bfa"],
+              ["LSR violations", city.today.lsr, "#fb923c"],
+              ["Incidents", city.today.incidents, "#ef4444"],
+            ].map(([label, n, color]) => (
+              <div key={label as string} className="rounded-[1.2vh] bg-white/5 px-[0.6vw] py-[1.2vh] text-center">
+                <p className="text-[4.4vh] font-black leading-none tabular-nums" style={{ color: color as string }}>
+                  {n as number}
+                </p>
+                <p className="mt-[0.6vh] text-[1.3vh] leading-tight text-white/70">{label as string}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {spotlight && (
+          <div key={spotlight.name} className="min-h-0 flex-1 overflow-hidden rounded-[1.6vh] border border-[#f36f24]/50 bg-[#f36f24]/10 p-[2vh]" style={{ animation: "lv-in .6s ease-out" }}>
+            <p className="truncate text-[1.4vh] font-bold uppercase tracking-[0.2em] text-[#f36f24]">Spotlight · {spotlight.region}</p>
+            <p className="mt-[0.6vh] text-[4vh] font-black leading-tight">{spotlight.name}</p>
+            <div className="mt-[1.4vh] grid grid-cols-2 gap-[1.2vh] text-[1.5vh]">
+              <Stat label="Reports this month" value={spotlight.reportsThisMonth} />
+              <Stat label="Reports today" value={spotlight.reportsToday} />
+              <Stat label="Days since recordable" value={spotlight.daysSafe ?? "—"} />
+              <Stat label="Open observations" value={spotlight.openObservations} warn={spotlight.openObservations > 0} />
+            </div>
+            <p className="mt-[1.4vh] text-[1.4vh] text-white/60">
+              Last activity: {spotlight.lastActivity ? timeAgo(spotlight.lastActivity, now) : "—"}
+            </p>
+          </div>
+        )}
+
+        <div className="flex shrink-0 items-center justify-between gap-2 text-[1.2vh] text-white/50">
+          <span className="flex items-center gap-1.5"><i className="inline-block h-[1vh] w-[1vh] rounded-full bg-emerald-500" /> Safe</span>
+          <span className="flex items-center gap-1.5"><i className="inline-block h-[1vh] w-[1vh] rounded-full bg-amber-500" /> Needs attention</span>
+          <span className="flex items-center gap-1.5"><i className="inline-block h-[1vh] w-[1vh] rounded-full bg-red-500" /> Incident (24 h)</span>
+          <span>Height = reports this month</span>
+        </div>
+      </aside>
+
+      {/* ticker */}
+      <footer className="absolute inset-x-0 bottom-0 flex h-[6vh] items-center overflow-hidden border-t border-white/10 bg-black/60">
+        <div className="z-10 flex h-full shrink-0 items-center bg-[#f36f24] px-[1.5vw] text-[1.9vh] font-black tracking-widest">LATEST</div>
+        <div className="relative flex-1 overflow-hidden">
+          {ticker.length > 0 && (
+            <div className="flex w-max whitespace-nowrap" style={{ animation: `lv-ticker ${Math.max(60, ticker.length * 7)}s linear infinite` }}>
+              {[0, 1].map((copy) => (
+                <div key={copy} className="flex">
+                  {ticker.map((e) => (
+                    <span key={copy + e.id} className="flex items-center gap-[0.6vw] px-[1.6vw] text-[2vh]">
+                      <i className="inline-block h-[1.1vh] w-[1.1vh] rounded-full" style={{ background: TONE[e.tone] }} />
+                      <b className="text-white">{e.project}</b>
+                      <span className="text-white/85">{e.title}</span>
+                      {e.detail && <span className="text-white/55">· {e.detail}</span>}
+                      <span className="text-white/40">{ksaTime(e.at)}</span>
+                    </span>
+                  ))}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+        {city.error && <div className="shrink-0 px-4 text-[1.4vh] text-amber-300">Reconnecting…</div>}
+      </footer>
+
+      {/* breaking: a new injury takes over the screen */}
+      {top && (
+        <div key={top.id} className="absolute inset-0 z-30 flex items-center justify-center bg-black/75" style={{ animation: "lv-in .4s ease-out" }}>
+          <div className="w-[64vw] overflow-hidden rounded-[2.4vh] border-4 border-red-500 bg-[#1a0b0d] text-center shadow-[0_0_120px_rgba(239,68,68,.55)]">
+            <div className="h-[2vh]" style={{ background: "repeating-linear-gradient(45deg,#ef4444 0 20px,#111 20px 40px)", animation: "lv-stripes 1s linear infinite" }} />
+            <div className="px-[3vw] py-[5vh]">
+              <p className="text-[2.4vh] font-black tracking-[0.5em] text-red-400" style={{ animation: "lv-dot 1s infinite" }}>
+                INCIDENT REPORTED
+              </p>
+              <p className="mt-[2vh] text-[7vh] font-black leading-tight">{top.title}</p>
+              {top.detail && <p className="mt-[1vh] text-[3vh] text-white/80">{top.detail}</p>}
+              <p className="mt-[3vh] text-[4vh] font-extrabold text-[#f36f24]">{top.project}</p>
+              <p className="mt-[1vh] text-[2.2vh] text-white/60">{ksaTime(top.at)} · Stop, check, and work safe.</p>
+            </div>
+            <div className="h-[2vh]" style={{ background: "repeating-linear-gradient(45deg,#ef4444 0 20px,#111 20px 40px)", animation: "lv-stripes 1s linear infinite" }} />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Stat({ label, value, warn }: { label: string; value: number | string; warn?: boolean }) {
+  return (
+    <div className="rounded-[1vh] bg-black/30 px-[0.8vw] py-[1vh]">
+      <p className={`text-[3.4vh] font-black leading-none tabular-nums ${warn ? "text-amber-400" : "text-white"}`}>{value}</p>
+      <p className="mt-[0.4vh] text-[1.3vh] text-white/60">{label}</p>
+    </div>
+  );
+}
