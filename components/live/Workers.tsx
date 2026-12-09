@@ -52,8 +52,8 @@ export function Worker({ seed, kind = "walk" }: { seed: number; kind?: WorkerKin
         {/* legs */}
         <rect x={-3.6} y={-11} width={3.3} height={11} rx={1.2} fill="#1e3a5f" className={moving ? "lw-legA" : undefined} style={o(-2, -11)} />
         <rect x={0.4} y={-11} width={3.3} height={11} rx={1.2} fill="#24466f" className={moving ? "lw-legB" : undefined} style={o(2, -11)} />
-        <rect x={-4} y={-1.2} width={4.4} height={1.8} rx={0.8} fill="#111" className={moving ? "lw-legA" : undefined} style={o(-2, -11)} />
-        <rect x={0} y={-1.2} width={4.4} height={1.8} rx={0.8} fill="#111" className={moving ? "lw-legB" : undefined} style={o(2, -11)} />
+        <rect x={-4} y={-2.6} width={5} height={3.2} rx={0.9} fill="#4a2c17" className={moving ? "lw-legA" : undefined} style={o(-2, -11)} />
+        <rect x={0} y={-2.6} width={5} height={3.2} rx={0.9} fill="#4a2c17" className={moving ? "lw-legB" : undefined} style={o(2, -11)} />
         {/* back arm */}
         {moving && kind !== "carry" && <rect x={-1.3} y={-21} width={2.6} height={9.5} rx={1.2} fill={skin} opacity={0.85} className="lw-arm" style={o(0, -20)} />}
         {/* body + hi-vis vest */}
@@ -67,6 +67,8 @@ export function Worker({ seed, kind = "walk" }: { seed: number; kind?: WorkerKin
           <circle cx={0.6} cy={-26.5} r={3.8} fill={skin} />
           <path d="M -4.2 -27 A 4.6 4.6 0 0 1 5 -27 Z" fill={hat} />
           {!office && <rect x={-4.6} y={-27.6} width={11} height={1.5} rx={0.7} fill={hat} />}
+          {!office && <rect x={1.6} y={-27.4} width={3.6} height={1.4} rx={0.5} fill="#1f2937" opacity={0.85} />}
+          {!office && <path d="M -2.6 -26 Q -2 -23 1 -22.6" stroke="#111" strokeWidth={0.4} fill="none" />}
         </g>
         {/* front arm / tools */}
         {kind === "hammer" && (
@@ -105,7 +107,7 @@ export function Worker({ seed, kind = "walk" }: { seed: number; kind?: WorkerKin
             <path d="M 7 -20 q 1 -2 0 -4 M 8.6 -20 q 1 -2 0 -4" stroke="#e2e8f0" strokeWidth={0.5} fill="none" opacity={0.8} />
           </g>
         )}
-        {(kind === "walk" || kind === "stand") && <rect x={-1.3} y={-21} width={2.6} height={9.5} rx={1.2} fill={skin} className={kind === "walk" ? "lw-arm" : undefined} style={{ ...o(0, -20), animationDirection: "normal" }} />}
+        {(kind === "walk" || kind === "stand") && <rect x={-1.3} y={-21} width={2.6} height={9.5} rx={1.2} fill={office ? skin : "#1e3a5f"} className={kind === "walk" ? "lw-arm" : undefined} style={{ ...o(0, -20), animationDirection: "normal" }} />}
       </g>
     </g>
   );

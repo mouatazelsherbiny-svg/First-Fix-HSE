@@ -67,7 +67,7 @@ function layout(projects: LiveProject[]) {
   });
   const [riy, west, sea] = groups;
   const rightW = Math.max(west.cols + west.rows, sea.cols + sea.rows);
-  const rightH = (west.list.length ? west.cols + west.rows : 0) + (sea.list.length ? sea.cols + sea.rows : 0) + (west.list.length && sea.list.length ? 3 : 0);
+  const rightH = (west.list.length ? west.cols + west.rows : 0) + (sea.list.length ? sea.cols + sea.rows : 0) + (west.list.length && sea.list.length ? 5 : 0);
   const leftH = riy.cols + riy.rows;
   const place = (g: (typeof groups)[number], left: number, top: number) => {
     if (!g.list.length) return;
@@ -84,9 +84,20 @@ function layout(projects: LiveProject[]) {
   const rx = riy.list.length ? riy.cols + riy.rows + 1 : 0;
   let ry = Math.round((H - rightH) / 2);
   place(west, rx + (rightW - (west.cols + west.rows)) / 2, ry);
-  if (west.list.length) ry += west.cols + west.rows + 3;
+  if (west.list.length) ry += west.cols + west.rows + 5; // room for the district name between them
   place(sea, rx + Math.floor((rightW - (sea.cols + sea.rows)) / 2), ry);
   return { placed, plates };
+}
+
+const short = (n: string) => (n.length > 16 ? n.slice(0, 15) + "…" : n);
+const pinW = (n: string) => short(n).length * 11.5 + 30;
+
+/** Height (y) of a building's name pin: above its roof, alternating so neighbours don't collide. */
+function labelY(p: LiveProject, maxReports: number, c: number, r: number) {
+  const floors = 2 + Math.round((10 * p.reportsThisMonth) / Math.max(30, maxReports));
+  const top = iso(c, r);
+  const roof = top.y + TH / 2 - TH * 0.24 - floors * FH;
+  return roof - 78 - ((c + r) % 2 === 0 ? 0 : 44);
 }
 
 function Building({ p, c, r, maxReports, night, spot, part, onOpen }: Placed & { maxReports: number; night: boolean; spot: boolean; part: "body" | "label"; onOpen?: OpenFn }) {
@@ -139,7 +150,7 @@ function Building({ p, c, r, maxReports, night, spot, part, onOpen }: Placed & {
   // Name plates are drawn in a second pass, above every building.
   if (part === "label") return (
       <g
-        transform={`translate(${B.x} ${B.y + 30})`}
+        transform={`translate(${T.x} ${labelY(p, maxReports, c, r)})`}
         data-project={p.name}
         style={{ cursor: onOpen ? "zoom-in" : undefined }}
         onClick={(e) => {
@@ -147,12 +158,15 @@ function Building({ p, c, r, maxReports, night, spot, part, onOpen }: Placed & {
           onOpen?.(p.name, e.currentTarget.getBoundingClientRect());
         }}
       >
-        <rect x={-100} y={-18} width={200} height={48} rx={10} fill="#0b1220" opacity={0.72} stroke={spot ? "#f36f24" : "#ffffff22"} strokeWidth={spot ? 2.5 : 1} />
-        <text textAnchor="middle" y={3} fontSize={22} fontWeight={800} fill="#fff">
-          {p.name.length > 16 ? p.name.slice(0, 15) + "…" : p.name}
-        </text>
-        <text textAnchor="middle" y={23} fontSize={14} fill="#cbd5e1">
-          {p.reportsThisMonth} reports{p.daysSafe !== null ? ` · ${p.daysSafe}d safe` : ""}
+        {/* arrow from the name down to the building */}
+        <line x1={0} y1={16} x2={0} y2={T.y - h - 34 - labelY(p, maxReports, c, r)} stroke={spot ? "#f36f24" : "#e2e8f0"} strokeWidth={3} />
+        <polygon
+          points={`-9,${T.y - h - 44 - labelY(p, maxReports, c, r)} 9,${T.y - h - 44 - labelY(p, maxReports, c, r)} 0,${T.y - h - 28 - labelY(p, maxReports, c, r)}`}
+          fill={spot ? "#f36f24" : "#e2e8f0"}
+        />
+        <rect x={-pinW(p.name) / 2} y={-20} width={pinW(p.name)} height={36} rx={18} fill={spot ? "#f36f24" : "#0b1220"} opacity={0.92} stroke={spot ? "#fff" : "#e2e8f0"} strokeWidth={1.5} />
+        <text textAnchor="middle" y={6} fontSize={20} fontWeight={800} fill="#fff">
+          {short(p.name)}
         </text>
       </g>
   );
@@ -271,6 +285,95 @@ function BubbleView({ b, at }: { b: Bubble; at: { x: number; y: number } }) {
   );
 }
 
+type Plate = { c0: number; r0: number; cols: number; rows: number };
+const CAR = ["#ef4444", "#f8fafc", "#3b82f6", "#facc15", "#111827", "#9ca3af", "#22c55e"];
+
+/**
+ * The city between the districts: a grid of streets with sidewalks, lane
+ * markings, trees and street lamps, cars driving both ways and people
+ * walking on the pavements.
+ */
+const Streets = memo(function Streets({ plates, night }: { plates: Plate[]; night: boolean }) {
+  if (!plates.length) return null;
+  const cMin = Math.min(...plates.map((p) => p.c0)) - 8;
+  const cMax = Math.max(...plates.map((p) => p.c0 + p.cols)) + 8;
+  const rMin = Math.min(...plates.map((p) => p.r0)) - 8;
+  const rMax = Math.max(...plates.map((p) => p.r0 + p.rows)) + 8;
+  const even = (n: number) => n - (((n % 2) + 2) % 2);
+  const along: { a: { x: number; y: number }; b: { x: number; y: number }; key: string }[] = [];
+  for (let c = even(cMin); c <= cMax; c += 2) along.push({ a: iso(c, rMin), b: iso(c, rMax), key: "c" + c });
+  for (let r = even(rMin); r <= rMax; r += 2) along.push({ a: iso(cMin, r), b: iso(cMax, r), key: "r" + r });
+  const corners = [iso(cMin, rMin), iso(cMax, rMin), iso(cMax, rMax), iso(cMin, rMax)];
+  const off = (q: { x: number; y: number }, u: { x: number; y: number }, k: number) => ({ x: q.x - u.y * k, y: q.y + u.x * k });
+
+  return (
+    <g>
+      {/* city blocks: paved ground */}
+      <polygon points={pts(corners)} fill={night ? "#1b1f25" : "#2a2e35"} />
+      {along.map(({ a, b, key }) => (
+        <g key={key}>
+          <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="#5b616b" strokeWidth={74} />
+          <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="#202328" strokeWidth={56} />
+          <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="#facc15" strokeWidth={2.5} strokeDasharray="22 18" opacity={0.7} />
+        </g>
+      ))}
+      {/* trees and street lamps on the pavements */}
+      {along.map(({ a, b, key }, li) => {
+        const len = Math.hypot(b.x - a.x, b.y - a.y);
+        const u = { x: (b.x - a.x) / len, y: (b.y - a.y) / len };
+        return Array.from({ length: Math.floor(len / 300) }, (_, i) => {
+          const q = off({ x: a.x + u.x * (150 + i * 300), y: a.y + u.y * (150 + i * 300) }, u, 34 * (i % 2 ? 1 : -1));
+          return (i + li) % 3 === 0 ? (
+            <g key={key + i}>
+              <line x1={q.x} y1={q.y} x2={q.x} y2={q.y - 44} stroke="#475569" strokeWidth={3} />
+              <circle cx={q.x} cy={q.y - 46} r={5} fill={night ? "#fde68a" : "#cbd5e1"} style={night ? { filter: "drop-shadow(0 0 10px #fde68a)" } : undefined} />
+            </g>
+          ) : (
+            <g key={key + i}>
+              <ellipse cx={q.x + 4} cy={q.y + 2} rx={12} ry={5} fill="#000" opacity={0.3} />
+              <rect x={q.x - 2} y={q.y - 16} width={4} height={16} fill="#78350f" />
+              <circle cx={q.x} cy={q.y - 26} r={15} fill={(i + li) % 2 ? "#15803d" : "#16a34a"} />
+            </g>
+          );
+        });
+      })}
+      {/* traffic, both ways */}
+      {along.map(({ a, b, key }, li) => {
+        const len = Math.hypot(b.x - a.x, b.y - a.y);
+        const u = { x: (b.x - a.x) / len, y: (b.y - a.y) / len };
+        const lanes = [
+          { from: off(a, u, 12), to: off(b, u, 12) },
+          { from: off(b, u, -12), to: off(a, u, -12) },
+        ];
+        if (li % 2) return null;
+        return lanes.map((ln, k) =>
+          [0].map((n) => {
+            const dur = len / (70 + ((li + n) % 3) * 20);
+            return (
+              <g key={key + k + n}>
+                <animateMotion dur={`${dur.toFixed(1)}s`} begin={`-${((dur * (li * 0.37 + n * 0.5 + k * 0.21)) % dur).toFixed(1)}s`} repeatCount="indefinite" rotate="auto" path={`M ${ln.from.x.toFixed(1)},${ln.from.y.toFixed(1)} L ${ln.to.x.toFixed(1)},${ln.to.y.toFixed(1)}`} />
+                <rect x={-17} y={-7} width={34} height={16} rx={5} fill="#000" opacity={0.3} />
+                <rect x={-17} y={-9} width={34} height={16} rx={5} fill={CAR[(li * 3 + n + k) % CAR.length]} />
+                <rect x={2} y={-7} width={8} height={12} rx={2} fill="#93c5fd" opacity={0.9} />
+                <rect x={-12} y={-7} width={6} height={12} rx={2} fill="#93c5fd" opacity={0.6} />
+                {night && <circle cx={18} cy={-1} r={3} fill="#fef3c7" />}
+              </g>
+            );
+          })
+        );
+      })}
+      {/* people on the pavements */}
+      {along.map(({ a, b, key }, li) => {
+        const len = Math.hypot(b.x - a.x, b.y - a.y);
+        const u = { x: (b.x - a.x) / len, y: (b.y - a.y) / len };
+        return [li % 2].map((k) => (
+          <Walker key={key + "w" + k} seed={li * 7 + k * 3 + 2} kind={(li + k) % 4 === 0 ? "carry" : "walk"} scale={1.1} speed={16} route={[off(a, u, k ? 31 : -31), off(b, u, k ? 31 : -31)]} />
+        ));
+      })}
+    </g>
+  );
+});
+
 function CityScene({ projects, bubbles, spotlight, night, onOpen }: { projects: LiveProject[]; bubbles: Bubble[]; spotlight: string | null; night: boolean; onOpen?: OpenFn }) {
   const { placed, plates } = useMemo(() => layout(projects), [projects]);
   const maxReports = Math.max(0, ...projects.map((p) => p.reportsThisMonth));
@@ -299,7 +402,7 @@ function CityScene({ projects, bubbles, spotlight, night, onOpen }: { projects: 
   const where = new Map(placed.map((q) => [q.p.name, q]));
 
   return (
-    <svg viewBox={box} className="h-full w-full" preserveAspectRatio="xMidYMid meet" style={{ fontFamily: "inherit" }}>
+    <svg viewBox={box} className="h-full w-full" preserveAspectRatio="xMidYMid meet" style={{ fontFamily: "inherit", overflow: "visible" }}>
       <style>{`
         @keyframes lc-swing { from { transform: scaleX(1) } to { transform: scaleX(-0.55) } }
         @keyframes lc-hookk { 0%,100% { transform: translateY(0) } 50% { transform: translateY(14px) } }
@@ -331,6 +434,7 @@ function CityScene({ projects, bubbles, spotlight, night, onOpen }: { projects: 
           <circle cx="8" cy="37" r="0.8" fill="#3a3e45" />
         </pattern>
       </defs>
+      <Streets plates={plates} night={night} />
       {/* district plates, roads and walking crews */}
       {plates.map((pl) => {
         const a = iso(pl.c0, pl.r0);
@@ -375,9 +479,7 @@ function CityScene({ projects, bubbles, spotlight, night, onOpen }: { projects: 
             {Array.from({ length: pl.rows - 1 }, (_, i) => (
               <Walker key={"r" + i} seed={i * 17 + pl.c0 * 3 + 11} kind={i % 2 ? "carry" : "walk"} scale={1.1} speed={14} route={[iso(pl.c0, pl.r0 + i + 1), iso(pl.c0 + pl.cols, pl.r0 + i + 1)]} />
             ))}
-            <text x={c.x} y={c.y + 70} textAnchor="middle" fontSize={34} fontWeight={900} letterSpacing={6} fill="#f36f24" opacity={0.9}>
-              {pl.label}
-            </text>
+
           </g>
         );
       })}
@@ -386,12 +488,26 @@ function CityScene({ projects, bubbles, spotlight, night, onOpen }: { projects: 
         order.map((q) => <Building key={part + q.p.name} {...q} part={part} maxReports={maxReports} night={night} spot={spotlight === q.p.name} onOpen={onOpen} />)
       )}
 
+      {plates.map((pl) => {
+        const c = iso(pl.c0 + pl.cols, pl.r0 + pl.rows);
+        const w = pl.label.length * 24 + 50;
+        return (
+          <g key={"n" + pl.label} transform={`translate(${c.x} ${c.y + 64})`}>
+            <rect x={-w / 2} y={-34} width={w} height={48} rx={24} fill="#0b1220" opacity={0.85} />
+            <text textAnchor="middle" y={2} fontSize={30} fontWeight={900} letterSpacing={6} fill="#f36f24">
+              {pl.label}
+            </text>
+          </g>
+        );
+      })}
+
       {bubbles.map((b) => {
         const q = where.get(b.event.project);
         if (!q) return null;
         const t = iso(q.c, q.r);
         const floors = 2 + Math.round((10 * q.p.reportsThisMonth) / Math.max(30, maxReports));
-        return <BubbleView key={b.key} b={b} at={{ x: t.x, y: t.y + TH / 2 - TH * 0.3 - floors * FH - 60 }} />;
+        void floors;
+        return <BubbleView key={b.key} b={b} at={{ x: t.x, y: labelY(q.p, maxReports, q.c, q.r) - 40 }} />;
       })}
     </svg>
   );

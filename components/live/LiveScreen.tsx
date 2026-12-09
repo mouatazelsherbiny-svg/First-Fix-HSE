@@ -11,7 +11,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Montserrat } from "next/font/google";
 import CityScene, { type Bubble } from "@/components/live/CityScene";
-import OfficeScene from "@/components/live/OfficeScene";
+import SiteScene from "@/components/live/SiteScene";
 import { useLiveCity, type LiveEvent, type LiveProject } from "@/lib/useLiveCity";
 
 const montserrat = Montserrat({ subsets: ["latin"], weight: ["400", "600", "700", "800", "900"], display: "swap" });
@@ -296,8 +296,8 @@ export default function LiveScreen() {
           </div>
         )}
         {office && spotlight && (
-          <div className="absolute inset-0" style={{ animation: "lv-in .6s ease-out" }}>
-            <OfficeScene project={spotlight} events={city.events.filter((e) => e.project === office)} night={night} now={now} />
+          <div className="absolute inset-0" style={{ animation: "lv-in .6s ease-out", background: night ? "linear-gradient(#060b1a 0 55%, #3d3124 55%)" : "linear-gradient(#3d8fd6 0 55%, #9b7a4a 55%)" }}>
+            <SiteScene project={spotlight} events={city.events.filter((e) => e.project === office)} night={night} />
             <button
               type="button"
               onClick={(e) => {
@@ -309,12 +309,12 @@ export default function LiveScreen() {
               ← Back to city
             </button>
             <p className="pointer-events-none absolute right-[1.5vw] top-[1.5vh] rounded-full bg-[#f36f24] px-[1.2vw] py-[0.8vh] text-[1.6vh] font-black tracking-widest">
-              SITE OFFICE · {office}
+              CONSTRUCTION SITE · {office}
             </p>
           </div>
         )}
         {!office && zoom.k === 1 && !city.loading && (
-          <p className="pointer-events-none absolute bottom-[1vh] left-[1.5vw] text-[1.3vh] text-white/40">Scroll to zoom · click a building to go inside</p>
+          <p className="pointer-events-none absolute bottom-[1vh] left-[1.5vw] text-[1.3vh] text-white/40">Scroll to zoom · click a building to visit its site</p>
         )}
       </main>
 
