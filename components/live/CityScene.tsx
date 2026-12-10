@@ -16,7 +16,7 @@ const TH = 135; // tile height
 const FH = 15; // floor height
 const DISTRICTS: { region: Region; cols: number; label: string; ground: string; edge: string }[] = [
   { region: "Riyadh", cols: 4, label: "RIYADH", ground: "#2a2f3a", edge: "#3a4150" },
-  { region: "Western Region", cols: 3, label: "WESTERN REGION", ground: "#29313a", edge: "#38434f" },
+  { region: "Western Region", cols: 5, label: "WESTERN REGION", ground: "#29313a", edge: "#38434f" },
   { region: "Amaala", cols: 3, label: "AMAALA · RED SEA", ground: "#2b3236", edge: "#3b4549" },
 ];
 
@@ -52,40 +52,56 @@ function hash(s: string) {
   return Math.abs(h);
 }
 
+const SP = 232; // across: building to building in a row
+const ROW = 215; // back to front: row to row (alternate rows sit half a step over, so every building shows)
+type Pt = { x: number; y: number };
+interface Plate {
+  label: string;
+  poly: Pt[];
+  rows: number[];
+  x0: number;
+  x1: number;
+  sea: boolean;
+}
+/** Tile coordinates whose building stands centred on screen point (x, y). */
+const toCR = (x: number, y: number) => ({ c: x / TW + (y - TH / 2) / TH, r: (y - TH / 2) / TH - x / TW });
+
 /**
- * Riyadh (the biggest district) on the left; Western Region above Amaala on
- * the right, so the city fills a wide screen. Positions are in half-tiles:
- * x = c - r across the screen, y = c + r down it.
+ * Buildings stand side by side in rows facing the screen: Riyadh on the
+ * left, Western Region above Amaala on the right.
  */
 function layout(projects: LiveProject[]) {
   const placed: Placed[] = [];
-  const plates: { label: string; ground: string; edge: string; c0: number; r0: number; cols: number; rows: number }[] = [];
+  const plates: Plate[] = [];
   const groups = DISTRICTS.map((d) => {
     const list = projects.filter((p) => p.region === d.region);
-    const cols = Math.min(d.cols, list.length);
-    return { d, list, cols, rows: Math.ceil(list.length / Math.max(1, cols)) };
+    const cols = Math.max(1, Math.min(d.cols, list.length));
+    return { d, list, cols, rows: Math.ceil(list.length / cols) };
   });
-  const [riy, west, sea] = groups;
-  const rightW = Math.max(west.cols + west.rows, sea.cols + sea.rows);
-  const rightH = (west.list.length ? west.cols + west.rows : 0) + (sea.list.length ? sea.cols + sea.rows : 0) + (west.list.length && sea.list.length ? 5 : 0);
-  const leftH = riy.cols + riy.rows;
+  const width = (g: (typeof groups)[number]) => (g.cols - 1) * SP + (g.rows > 1 ? SP / 2 : 0);
   const place = (g: (typeof groups)[number], left: number, top: number) => {
     if (!g.list.length) return;
-    const x = left + g.rows; // origin tile's top corner, half-tiles
-    let y = top;
-    if ((x + y) % 2) y += 1;
-    const c0 = (x + y) / 2;
-    const r0 = (y - x) / 2;
-    g.list.forEach((p, k) => placed.push({ p, c: c0 + (k % g.cols), r: r0 + Math.floor(k / g.cols) }));
-    plates.push({ label: g.d.label, ground: g.d.ground, edge: g.d.edge, c0, r0, cols: g.cols, rows: g.rows });
+    const rows: number[] = [];
+    g.list.forEach((p, k) => {
+      const row = Math.floor(k / g.cols);
+      const x = left + (k % g.cols) * SP + (row % 2 ? SP / 2 : 0);
+      const y = top + row * ROW;
+      if (!rows.includes(y)) rows.push(y);
+      placed.push({ p, ...toCR(x, y) });
+    });
+    const x0 = left - SP / 2 - 10;
+    const x1 = left + width(g) + SP / 2 + 10;
+    const y0 = top - 105;
+    const y1 = top + (g.rows - 1) * ROW + 100;
+    const ym = (y0 + y1) / 2;
+    plates.push({ label: g.d.label, poly: [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1 + 70, y: ym }, { x: x1, y: y1 }, { x: x0, y: y1 }, { x: x0 - 70, y: ym }], rows, x0, x1, sea: g.d.region === "Amaala" });
   };
-  const H = Math.max(leftH, rightH);
-  place(riy, 0, Math.round((H - leftH) / 2));
-  const rx = riy.list.length ? riy.cols + riy.rows + 1 : 0;
-  let ry = Math.round((H - rightH) / 2);
-  place(west, rx + (rightW - (west.cols + west.rows)) / 2, ry);
-  if (west.list.length) ry += west.cols + west.rows + 5; // room for the district name between them
-  place(sea, rx + Math.floor((rightW - (sea.cols + sea.rows)) / 2), ry);
+  const [riy, west, sea] = groups;
+  place(riy, 0, 0);
+  const rx = riy.list.length ? width(riy) + SP + 260 : 0;
+  const rw = Math.max(width(west), width(sea));
+  place(west, rx + (rw - width(west)) / 2, -40);
+  place(sea, rx + (rw - width(sea)) / 2, (west.list.length ? -40 + (west.rows - 1) * ROW + 470 : 0));
   return { placed, plates };
 }
 
@@ -97,7 +113,7 @@ function labelY(p: LiveProject, maxReports: number, c: number, r: number) {
   const floors = 2 + Math.round((10 * p.reportsThisMonth) / Math.max(30, maxReports));
   const top = iso(c, r);
   const roof = top.y + TH / 2 - TH * 0.24 - floors * FH;
-  return roof - 78 - ((c + r) % 2 === 0 ? 0 : 44);
+  return roof - 70;
 }
 
 function Building({ p, c, r, maxReports, night, spot, part, onOpen }: Placed & { maxReports: number; night: boolean; spot: boolean; part: "body" | "label"; onOpen?: OpenFn }) {
@@ -150,39 +166,30 @@ function Building({ p, c, r, maxReports, night, spot, part, onOpen }: Placed & {
   // Name plates are drawn in a second pass, above every building.
   const counts = p.totals ? [p.totals.observations.toLocaleString("en-US"), p.totals.incidents.toLocaleString("en-US")] : null;
   const countW = counts ? (counts[0].length + counts[1].length) * 11 + 96 : 0;
+  // Name card on the pavement in front of the building, its arrow pointing up at it,
+  // with the project's observations and incidents.
+  const cardW = Math.max(pinW(p.name), countW) + 8;
   if (part === "label") return (
-    <g>
-      {/* observations and incidents, on the pavement in front of the building */}
+    <g
+      transform={`translate(${B.x} ${B.y + 22})`}
+      data-project={p.name}
+      style={{ cursor: onOpen ? "zoom-in" : undefined }}
+      onClick={(e) => {
+        e.stopPropagation();
+        onOpen?.(p.name, e.currentTarget.getBoundingClientRect());
+      }}
+    >
+      <polygon points="-11,-1 11,-1 0,-17" fill={spot ? "#f36f24" : "#e2e8f0"} />
+      <rect x={-cardW / 2} y={0} width={cardW} height={counts ? 58 : 34} rx={12} fill={spot ? "#3a1d0c" : "#0b1220"} opacity={0.93} stroke={spot ? "#f36f24" : "#e2e8f0"} strokeWidth={spot ? 3 : 1.5} />
+      <text textAnchor="middle" y={24} fontSize={20} fontWeight={800} fill="#fff">
+        {short(p.name)}
+      </text>
       {counts && (
-        <g transform={`translate(${B.x} ${B.y + 30})`} pointerEvents="none">
-          <rect x={-countW / 2} y={-15} width={countW} height={30} rx={15} fill="#0b1220" opacity={0.9} stroke="#ffffff33" />
-          <circle cx={-countW / 2 + 16} cy={0} r={6} fill="#38bdf8" />
-          <text x={-countW / 2 + 27} y={6} fontSize={16} fontWeight={800} fill="#fff">
-            {counts[0]} <tspan fill="#94a3b8" fontWeight={600}>Obs</tspan>
-            <tspan dx={12} fill="#ef4444">●</tspan> {counts[1]} <tspan fill="#94a3b8" fontWeight={600}>Inc</tspan>
-          </text>
-        </g>
-      )}
-      <g
-        transform={`translate(${T.x} ${labelY(p, maxReports, c, r)})`}
-        data-project={p.name}
-        style={{ cursor: onOpen ? "zoom-in" : undefined }}
-        onClick={(e) => {
-          e.stopPropagation();
-          onOpen?.(p.name, e.currentTarget.getBoundingClientRect());
-        }}
-      >
-        {/* arrow from the name down to the building */}
-        <line x1={0} y1={16} x2={0} y2={T.y - h - 34 - labelY(p, maxReports, c, r)} stroke={spot ? "#f36f24" : "#e2e8f0"} strokeWidth={3} />
-        <polygon
-          points={`-9,${T.y - h - 44 - labelY(p, maxReports, c, r)} 9,${T.y - h - 44 - labelY(p, maxReports, c, r)} 0,${T.y - h - 28 - labelY(p, maxReports, c, r)}`}
-          fill={spot ? "#f36f24" : "#e2e8f0"}
-        />
-        <rect x={-pinW(p.name) / 2} y={-20} width={pinW(p.name)} height={36} rx={18} fill={spot ? "#f36f24" : "#0b1220"} opacity={0.92} stroke={spot ? "#fff" : "#e2e8f0"} strokeWidth={1.5} />
-        <text textAnchor="middle" y={6} fontSize={20} fontWeight={800} fill="#fff">
-          {short(p.name)}
+        <text textAnchor="middle" y={47} fontSize={15} fontWeight={800} fill="#fff">
+          <tspan fill="#38bdf8">●</tspan> {counts[0]} <tspan fill="#94a3b8" fontWeight={600}>Obs</tspan>
+          <tspan dx={10} fill="#ef4444">●</tspan> {counts[1]} <tspan fill="#94a3b8" fontWeight={600}>Inc</tspan>
         </text>
-      </g>
+      )}
     </g>
   );
 
@@ -300,7 +307,6 @@ function BubbleView({ b, at }: { b: Bubble; at: { x: number; y: number } }) {
   );
 }
 
-type Plate = { c0: number; r0: number; cols: number; rows: number };
 const CAR = ["#ef4444", "#f8fafc", "#3b82f6", "#facc15", "#111827", "#9ca3af", "#22c55e"];
 
 /**
@@ -310,10 +316,11 @@ const CAR = ["#ef4444", "#f8fafc", "#3b82f6", "#facc15", "#111827", "#9ca3af", "
  */
 const Streets = memo(function Streets({ plates, night }: { plates: Plate[]; night: boolean }) {
   if (!plates.length) return null;
-  const cMin = Math.min(...plates.map((p) => p.c0)) - 8;
-  const cMax = Math.max(...plates.map((p) => p.c0 + p.cols)) + 8;
-  const rMin = Math.min(...plates.map((p) => p.r0)) - 8;
-  const rMax = Math.max(...plates.map((p) => p.r0 + p.rows)) + 8;
+  const all = plates.flatMap((p) => p.poly).map((q) => toCR(q.x, q.y));
+  const cMin = Math.floor(Math.min(...all.map((q) => q.c))) - 8;
+  const cMax = Math.ceil(Math.max(...all.map((q) => q.c))) + 8;
+  const rMin = Math.floor(Math.min(...all.map((q) => q.r))) - 8;
+  const rMax = Math.ceil(Math.max(...all.map((q) => q.r))) + 8;
   const even = (n: number) => n - (((n % 2) + 2) % 2);
   const along: { a: { x: number; y: number }; b: { x: number; y: number }; key: string }[] = [];
   for (let c = even(cMin); c <= cMax; c += 2) along.push({ a: iso(c, rMin), b: iso(c, rMax), key: "c" + c });
@@ -394,23 +401,11 @@ function CityScene({ projects, bubbles, spotlight, night, onOpen }: { projects: 
   const maxReports = Math.max(0, ...projects.map((p) => p.reportsThisMonth));
 
   const box = useMemo(() => {
-    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-    for (const pl of plates) {
-      for (const [c, r] of [
-        [pl.c0, pl.r0],
-        [pl.c0 + pl.cols, pl.r0],
-        [pl.c0, pl.r0 + pl.rows],
-        [pl.c0 + pl.cols, pl.r0 + pl.rows],
-      ]) {
-        const q = iso(c, r);
-        x0 = Math.min(x0, q.x);
-        x1 = Math.max(x1, q.x);
-        y0 = Math.min(y0, q.y);
-        y1 = Math.max(y1, q.y);
-      }
-    }
-    if (!Number.isFinite(x0)) return "0 0 100 100";
-    return `${x0 - 60} ${y0 - 300} ${x1 - x0 + 120} ${y1 - y0 + 400}`;
+    const ps = plates.flatMap((p) => p.poly);
+    if (!ps.length) return "0 0 100 100";
+    const x0 = Math.min(...ps.map((q) => q.x)), x1 = Math.max(...ps.map((q) => q.x));
+    const y0 = Math.min(...ps.map((q) => q.y)), y1 = Math.max(...ps.map((q) => q.y));
+    return `${x0 - 50} ${y0 - 260} ${x1 - x0 + 100} ${y1 - y0 + 360}`;
   }, [plates]);
 
   const order = [...placed].sort((a, b) => a.c + a.r - (b.c + b.r) || a.c - b.c);
@@ -452,49 +447,42 @@ function CityScene({ projects, bubbles, spotlight, night, onOpen }: { projects: 
       <Streets plates={plates} night={night} />
       {/* district plates, roads and walking crews */}
       {plates.map((pl) => {
-        const a = iso(pl.c0, pl.r0);
-        const b = iso(pl.c0 + pl.cols, pl.r0);
-        const c = iso(pl.c0 + pl.cols, pl.r0 + pl.rows);
-        const d = iso(pl.c0, pl.r0 + pl.rows);
-        const pad = (q: { x: number; y: number }, dx: number, dy: number) => ({ x: q.x + dx, y: q.y + dy });
-        const ring = [pad(a, 0, -14), pad(b, 28, 0), pad(c, 0, 14), pad(d, -28, 0)];
+        const ring = pl.poly;
         const path = `M ${pts(ring).replace(/ /g, " L ")} Z`;
-        const isSea = pl.label.startsWith("AMAALA");
-        const crew = Math.min(10, 4 + placed.filter((q) => q.c >= pl.c0 && q.c < pl.c0 + pl.cols && q.r >= pl.r0 && q.r < pl.r0 + pl.rows).reduce((s, q) => s + q.p.reportsToday, 0));
+        const mine = placed.filter((q) => {
+          const t = iso(q.c, q.r);
+          return t.x >= pl.x0 && t.x <= pl.x1 && pl.rows.some((y) => Math.abs(t.y + TH / 2 - y) < 2);
+        });
+        const crew = Math.min(10, 4 + mine.reduce((s, q) => s + q.p.reportsToday, 0));
+        const streets = pl.rows.slice(0, -1).map((y) => y + ROW / 2 + 6);
         return (
           <g key={pl.label}>
-            {isSea && (
+            {pl.sea && (
               <g>
-                <polygon points={pts([pad(b, 40, -10), pad(b, 260, 100), pad(c, 260, 120), pad(c, 40, 30)])} fill="#0e3a5c" opacity={0.85} />
+                <polygon points={pts([{ x: ring[1].x + 60, y: ring[1].y - 40 }, { x: ring[1].x + 420, y: ring[1].y - 40 }, { x: ring[3].x + 420, y: ring[3].y + 60 }, { x: ring[3].x + 60, y: ring[3].y + 60 }])} fill="#0e3a5c" opacity={0.85} />
                 {[0, 1, 2, 3].map((i) => (
-                  <path key={i} d={`M ${b.x + 70 + i * 40} ${b.y + 30 + i * 40} l 120 60`} stroke="#5ec4ff" strokeWidth={2} strokeDasharray="14 16" opacity={0.5} style={{ animation: `lc-wave ${4 + i}s linear infinite` }} />
+                  <path key={i} d={`M ${ring[2].x + 40 + i * 30} ${ring[1].y + 10 + i * 60} l 160 0`} stroke="#5ec4ff" strokeWidth={2} strokeDasharray="14 16" opacity={0.5} style={{ animation: `lc-wave ${4 + i}s linear infinite` }} />
                 ))}
               </g>
             )}
             <polygon points={pts(ring.map((q) => ({ x: q.x, y: q.y + 16 })))} fill="#0b0f17" />
             <polygon points={pts(ring)} fill="url(#lc-asphalt)" stroke="#9ca3af" strokeWidth={3} />
-            {/* street lanes between the blocks */}
-            {Array.from({ length: pl.cols - 1 }, (_, i) => {
-              const a1 = iso(pl.c0 + i + 1, pl.r0), b1 = iso(pl.c0 + i + 1, pl.r0 + pl.rows);
-              return <line key={"lc" + i} x1={a1.x} y1={a1.y} x2={b1.x} y2={b1.y} stroke="#facc15" strokeWidth={2.5} strokeDasharray="18 16" opacity={0.75} />;
-            })}
-            {Array.from({ length: pl.rows - 1 }, (_, i) => {
-              const a1 = iso(pl.c0, pl.r0 + i + 1), b1 = iso(pl.c0 + pl.cols, pl.r0 + i + 1);
-              return <line key={"lr" + i} x1={a1.x} y1={a1.y} x2={b1.x} y2={b1.y} stroke="#facc15" strokeWidth={2.5} strokeDasharray="18 16" opacity={0.75} />;
-            })}
+            {/* the street between the rows */}
+            {streets.map((y) => (
+              <g key={y}>
+                <line x1={pl.x0 - 30} y1={y} x2={pl.x1 + 30} y2={y} stroke="#1f2328" strokeWidth={30} />
+                <line x1={pl.x0 - 30} y1={y} x2={pl.x1 + 30} y2={y} stroke="#facc15" strokeWidth={2.5} strokeDasharray="18 16" opacity={0.75} />
+              </g>
+            ))}
             <path d={path} fill="none" stroke="#1f2328" strokeWidth={16} />
             <path d={path} fill="none" stroke="#f8fafc" strokeWidth={2} strokeDasharray="16 14" opacity={0.7} />
-            {/* crews walking the district road and the streets between the buildings */}
+            {/* crews walking the district road and the streets between the rows */}
             {Array.from({ length: crew }, (_, i) => (
-              <Walker key={i} seed={i * 13 + pl.c0 * 5 + 1} kind={i % 3 === 2 ? "carry" : "walk"} scale={1.15} speed={18 + (i % 4) * 3} closed route={i % 2 ? ring : [...ring].reverse()} />
+              <Walker key={i} seed={i * 13 + Math.round(pl.x0) + 1} kind={i % 3 === 2 ? "carry" : "walk"} scale={1.15} speed={18 + (i % 4) * 3} closed route={i % 2 ? ring : [...ring].reverse()} />
             ))}
-            {Array.from({ length: pl.cols - 1 }, (_, i) => (
-              <Walker key={"c" + i} seed={i * 31 + pl.r0 * 3 + 7} scale={1.1} speed={15} route={[iso(pl.c0 + i + 1, pl.r0), iso(pl.c0 + i + 1, pl.r0 + pl.rows)]} />
+            {streets.map((y, i) => (
+              <Walker key={"s" + i} seed={i * 17 + Math.round(pl.x0) + 11} kind={i % 2 ? "carry" : "walk"} scale={1.15} speed={16} route={[{ x: pl.x0, y: y - 6 }, { x: pl.x1, y: y - 6 }]} />
             ))}
-            {Array.from({ length: pl.rows - 1 }, (_, i) => (
-              <Walker key={"r" + i} seed={i * 17 + pl.c0 * 3 + 11} kind={i % 2 ? "carry" : "walk"} scale={1.1} speed={14} route={[iso(pl.c0, pl.r0 + i + 1), iso(pl.c0 + pl.cols, pl.r0 + i + 1)]} />
-            ))}
-
           </g>
         );
       })}
@@ -504,10 +492,9 @@ function CityScene({ projects, bubbles, spotlight, night, onOpen }: { projects: 
       )}
 
       {plates.map((pl) => {
-        const c = iso(pl.c0 + pl.cols, pl.r0 + pl.rows);
         const w = pl.label.length * 24 + 50;
         return (
-          <g key={"n" + pl.label} transform={`translate(${c.x} ${c.y + 64})`}>
+          <g key={"n" + pl.label} transform={`translate(${(pl.x0 + pl.x1) / 2} ${pl.poly[3].y + 58})`}>
             <rect x={-w / 2} y={-34} width={w} height={48} rx={24} fill="#0b1220" opacity={0.85} />
             <text textAnchor="middle" y={2} fontSize={30} fontWeight={900} letterSpacing={6} fill="#f36f24">
               {pl.label}
