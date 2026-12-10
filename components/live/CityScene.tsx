@@ -52,8 +52,8 @@ function hash(s: string) {
   return Math.abs(h);
 }
 
-const SP = 232; // across: building to building in a row
-const ROW = 215; // back to front: row to row (alternate rows sit half a step over, so every building shows)
+const SP = 205; // across: building to building in a row
+const ROW = 192; // back to front: row to row (alternate rows sit half a step over, so every building shows)
 type Pt = { x: number; y: number };
 interface Plate {
   label: string;
@@ -89,24 +89,24 @@ function layout(projects: LiveProject[]) {
       if (!rows.includes(y)) rows.push(y);
       placed.push({ p, ...toCR(x, y) });
     });
-    const x0 = left - SP / 2 - 10;
-    const x1 = left + width(g) + SP / 2 + 10;
-    const y0 = top - 105;
-    const y1 = top + (g.rows - 1) * ROW + 100;
+    const x0 = left - SP / 2 + 5;
+    const x1 = left + width(g) + SP / 2 - 5;
+    const y0 = top - 90;
+    const y1 = top + (g.rows - 1) * ROW + 92;
     const ym = (y0 + y1) / 2;
-    plates.push({ label: g.d.label, poly: [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1 + 70, y: ym }, { x: x1, y: y1 }, { x: x0, y: y1 }, { x: x0 - 70, y: ym }], rows, x0, x1, sea: g.d.region === "Amaala" });
+    plates.push({ label: g.d.label, poly: [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1 + 45, y: ym }, { x: x1, y: y1 }, { x: x0, y: y1 }, { x: x0 - 45, y: ym }], rows, x0, x1, sea: g.d.region === "Amaala" });
   };
   const [riy, west, sea] = groups;
   place(riy, 0, 0);
-  const rx = riy.list.length ? width(riy) + SP + 260 : 0;
+  const rx = riy.list.length ? width(riy) + SP + 120 : 0;
   const rw = Math.max(width(west), width(sea));
   place(west, rx + (rw - width(west)) / 2, -40);
-  place(sea, rx + (rw - width(sea)) / 2, (west.list.length ? -40 + (west.rows - 1) * ROW + 470 : 0));
+  place(sea, rx + (rw - width(sea)) / 2, (west.list.length ? -40 + (west.rows - 1) * ROW + 380 : 0));
   return { placed, plates };
 }
 
-const short = (n: string) => (n.length > 16 ? n.slice(0, 15) + "…" : n);
-const pinW = (n: string) => short(n).length * 11.5 + 30;
+const short = (n: string) => (n.length > 20 ? n.slice(0, 19) + "…" : n);
+const pinW = (n: string) => short(n).length * 9.6 + 22;
 
 /** Height (y) of a building's name pin: above its roof, alternating so neighbours don't collide. */
 function labelY(p: LiveProject, maxReports: number, c: number, r: number) {
@@ -165,7 +165,7 @@ function Building({ p, c, r, maxReports, night, spot, part, onOpen }: Placed & {
 
   // Name plates are drawn in a second pass, above every building.
   const counts = p.totals ? [p.totals.observations.toLocaleString("en-US"), p.totals.incidents.toLocaleString("en-US")] : null;
-  const countW = counts ? (counts[0].length + counts[1].length) * 11 + 96 : 0;
+  const countW = counts ? (counts[0].length + counts[1].length) * 9 + 84 : 0;
   // Name card on the pavement in front of the building, its arrow pointing up at it,
   // with the project's observations and incidents.
   const cardW = Math.max(pinW(p.name), countW) + 8;
@@ -181,11 +181,11 @@ function Building({ p, c, r, maxReports, night, spot, part, onOpen }: Placed & {
     >
       <polygon points="-11,-1 11,-1 0,-17" fill={spot ? "#f36f24" : "#e2e8f0"} />
       <rect x={-cardW / 2} y={0} width={cardW} height={counts ? 58 : 34} rx={12} fill={spot ? "#3a1d0c" : "#0b1220"} opacity={0.93} stroke={spot ? "#f36f24" : "#e2e8f0"} strokeWidth={spot ? 3 : 1.5} />
-      <text textAnchor="middle" y={24} fontSize={20} fontWeight={800} fill="#fff">
+      <text textAnchor="middle" y={23} fontSize={17} fontWeight={800} fill="#fff">
         {short(p.name)}
       </text>
       {counts && (
-        <text textAnchor="middle" y={47} fontSize={15} fontWeight={800} fill="#fff">
+        <text textAnchor="middle" y={46} fontSize={13} fontWeight={800} fill="#fff">
           <tspan fill="#38bdf8">●</tspan> {counts[0]} <tspan fill="#94a3b8" fontWeight={600}>Obs</tspan>
           <tspan dx={10} fill="#ef4444">●</tspan> {counts[1]} <tspan fill="#94a3b8" fontWeight={600}>Inc</tspan>
         </text>
@@ -197,7 +197,7 @@ function Building({ p, c, r, maxReports, night, spot, part, onOpen }: Placed & {
     e.stopPropagation();
     onOpen?.(p.name, e.currentTarget.getBoundingClientRect());
   };
-  const S = 0.4; // concrete pad around the building
+  const S = 0.36; // concrete pad around the building
   const pad = [
     { x: cx - TW * S, y: cy },
     { x: cx, y: cy + TH * S },
@@ -470,8 +470,8 @@ function CityScene({ projects, bubbles, spotlight, night, onOpen }: { projects: 
             {/* the street between the rows */}
             {streets.map((y) => (
               <g key={y}>
-                <line x1={pl.x0 - 30} y1={y} x2={pl.x1 + 30} y2={y} stroke="#1f2328" strokeWidth={30} />
-                <line x1={pl.x0 - 30} y1={y} x2={pl.x1 + 30} y2={y} stroke="#facc15" strokeWidth={2.5} strokeDasharray="18 16" opacity={0.75} />
+                <line x1={pl.x0 - 20} y1={y} x2={pl.x1 + 20} y2={y} stroke="#1f2328" strokeWidth={14} />
+                <line x1={pl.x0 - 20} y1={y} x2={pl.x1 + 20} y2={y} stroke="#facc15" strokeWidth={1.5} strokeDasharray="14 14" opacity={0.6} />
               </g>
             ))}
             <path d={path} fill="none" stroke="#1f2328" strokeWidth={16} />
