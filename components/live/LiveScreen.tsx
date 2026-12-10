@@ -9,12 +9,11 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Montserrat } from "next/font/google";
+import { montserrat } from "@/lib/fonts";
 import CityScene, { type Bubble } from "@/components/live/CityScene";
 import SiteScene from "@/components/live/SiteScene";
 import { useLiveCity, type LiveEvent, type LiveProject } from "@/lib/useLiveCity";
 
-const montserrat = Montserrat({ subsets: ["latin"], weight: ["400", "600", "700", "800", "900"], display: "swap" });
 
 const SPOT_MS = 12_000;
 const BREAKING_MS = 12_000;

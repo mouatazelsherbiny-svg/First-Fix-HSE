@@ -3,12 +3,11 @@
 import PageMonthFilter from "@/components/table/PageMonth";
 import { useEffect } from "react";
 import Link from "next/link";
-import { Montserrat } from "next/font/google";
+import { montserrat } from "@/lib/fonts";
 import { LayoutGrid } from "lucide-react";
 import ProjectFilter from "@/components/ProjectFilter";
 
 // Same geometric sans as the PMV, Incidents and Observations pages.
-const montserrat = Montserrat({ subsets: ["latin"], weight: ["400", "500", "600", "700", "800"], display: "swap" });
 
 /** Shared app components (cards, inputs, tables, dialogs) read these tokens; flip them dark here. */
 export const PASSPORT_DARK_TOKENS = {

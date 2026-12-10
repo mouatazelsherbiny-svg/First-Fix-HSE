@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Montserrat } from "next/font/google";
+import { montserrat } from "@/lib/fonts";
 import { ChevronDown, FolderOpen, LockKeyhole, LockKeyholeOpen, Search, Tag, ThumbsUp, UserRound, type LucideIcon } from "lucide-react";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import ProjectFilter from "@/components/ProjectFilter";
@@ -20,7 +20,6 @@ import { useObservations } from "@/context/ObservationsContext";
 import type { Observation } from "@/types/observation";
 
 // Same geometric sans as the Injury, PMV and Incidents pages.
-const montserrat = Montserrat({ subsets: ["latin"], weight: ["400", "500", "600", "700", "800"], display: "swap" });
 
 export default function ObservationsPage() {
   return (

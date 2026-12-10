@@ -10,12 +10,11 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Montserrat } from "next/font/google";
+import { montserrat } from "@/lib/fonts";
 import { ArrowRight, CalendarDays, ClipboardList, Download, Share, SquarePlus } from "lucide-react";
 import { markMobileApp, MOBILE_HOME } from "@/lib/mobileApp";
 import { isStandalone, useInstall } from "@/lib/useInstall";
 
-const montserrat = Montserrat({ subsets: ["latin"], weight: ["400", "500", "600", "700", "800"], display: "swap" });
 
 export default function MobileHome() {
   const router = useRouter();

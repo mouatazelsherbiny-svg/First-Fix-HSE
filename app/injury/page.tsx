@@ -2,7 +2,7 @@
 
 import PageMonthFilter, { useMonthScoped } from "@/components/table/PageMonth";
 import { useEffect, useMemo, useState } from "react";
-import { Montserrat } from "next/font/google";
+import { montserrat } from "@/lib/fonts";
 import {
   BicepsFlexed,
   BriefcaseMedical,
@@ -28,7 +28,6 @@ import { BODY_GROUP_IDS, bodyGroupOf, type BodyGroupId } from "@/lib/bodyParts";
 import type { Incident } from "@/types/incident";
 
 // The reference design's geometric sans; Arabic falls back to the app font.
-const montserrat = Montserrat({ subsets: ["latin"], weight: ["400", "500", "600", "700", "800"], display: "swap" });
 
 export default function InjuryPage() {
   return (

@@ -2,7 +2,7 @@
 
 import PageMonthFilter from "@/components/table/PageMonth";
 import { useEffect, useState } from "react";
-import { Montserrat } from "next/font/google";
+import { montserrat } from "@/lib/fonts";
 import {
   CalendarClock,
   ChevronRight,
@@ -30,7 +30,6 @@ import EquipmentTracker from "@/components/pmv/EquipmentTracker";
 import type { InspectionStatus, PmvTypeBreakdown, UpcomingInspection } from "@/types/pmv";
 
 // Same geometric sans as the Injury page.
-const montserrat = Montserrat({ subsets: ["latin"], weight: ["400", "500", "600", "700", "800"], display: "swap" });
 
 export default function PmvPage() {
   return (

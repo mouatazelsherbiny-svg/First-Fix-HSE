@@ -2,7 +2,7 @@
 
 import { PageMonthProvider } from "@/components/table/PageMonth";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Montserrat } from "next/font/google";
+import { montserrat } from "@/lib/fonts";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { useThemeSettings } from "@/context/ThemeSettingsContext";
@@ -14,7 +14,6 @@ import { HeaderFilterContext } from "./PageTitle";
 import MobileShell from "./MobileShell";
 import { inMobileApp, isAllowedInMobile, MOBILE_HOME } from "@/lib/mobileApp";
 
-const montserrat = Montserrat({ subsets: ["latin"], weight: ["400", "500", "600", "700", "800"], display: "swap" });
 
 export default function ProtectedRoute({
   children,

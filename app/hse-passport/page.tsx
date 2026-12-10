@@ -9,11 +9,10 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Montserrat } from "next/font/google";
+import { montserrat } from "@/lib/fonts";
 import { ArrowRight } from "lucide-react";
 import ProtectedRoute from "@/components/ProtectedRoute";
 
-const montserrat = Montserrat({ subsets: ["latin"], weight: ["400", "500", "600", "700", "800"], display: "swap" });
 
 interface Section {
   key: string;

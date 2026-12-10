@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Montserrat } from "next/font/google";
+import { montserrat } from "@/lib/fonts";
 import { HardHat } from "lucide-react";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import ProjectFilter from "@/components/ProjectFilter";
@@ -12,7 +12,6 @@ import { useIncidents } from "@/context/IncidentsContext";
 import type { Incident } from "@/types/incident";
 
 // Same geometric sans as the Injury and PMV pages.
-const montserrat = Montserrat({ subsets: ["latin"], weight: ["400", "500", "600", "700", "800"], display: "swap" });
 
 export default function IncidentsPage() {
   return (

@@ -1,24 +1,7 @@
 import type { Metadata, Viewport } from "next";
-import { Anton, Dancing_Script } from "next/font/google";
+import { anton, dancingScript } from "@/lib/fonts";
 import "./globals.css";
 
-// Condensed display face, used ONLY for the dashboard's big headline (see
-// the .ref-display utility in globals.css). Exposed as a CSS variable so
-// Tailwind's `font-display` utility can reach it; body copy keeps
-// --font-sans and is unaffected.
-const anton = Anton({
-  subsets: ["latin"],
-  weight: "400",
-  variable: "--font-display",
-  display: "swap",
-});
-// Script face for the sidebar's "Build a Safer Tomorrow" sign-off only.
-const dancingScript = Dancing_Script({
-  subsets: ["latin"],
-  weight: "600",
-  variable: "--font-script",
-  display: "swap",
-});
 import { LanguageProvider } from "@/context/LanguageContext";
 import { ThemeSettingsProvider } from "@/context/ThemeSettingsContext";
 import { AuthProvider } from "@/context/AuthContext";

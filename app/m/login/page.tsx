@@ -10,14 +10,13 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Montserrat } from "next/font/google";
+import { montserrat } from "@/lib/fonts";
 import { Eye, EyeOff, Lock, Mail, User } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useLanguage } from "@/context/LanguageContext";
 import { supabase } from "@/lib/supabaseClient";
 import { markMobileApp, MOBILE_HOME } from "@/lib/mobileApp";
 
-const montserrat = Montserrat({ subsets: ["latin"], weight: ["400", "500", "600", "700", "800"], display: "swap" });
 
 const BG = "/brand/m-login-bg.webp";
 
