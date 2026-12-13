@@ -12,6 +12,7 @@
 import { useEffect, useState } from "react";
 import type { LiveEvent, LiveProject } from "@/lib/useLiveCity";
 import { SiteWalker, SiteWorker, SITE_PEOPLE_CSS } from "@/components/live/SitePeople";
+import { FitPill } from "@/components/live/FitPill";
 
 const ICON: Record<LiveEvent["kind"], string> = { checklist: "✔", observation: "👁", good: "★", permit: "📄", lsr: "⚠", incident: "✚", closed: "✔" };
 const TONE: Record<LiveEvent["tone"], string> = { good: "#22c55e", info: "#38bdf8", warn: "#f59e0b", alert: "#ef4444" };
@@ -43,18 +44,18 @@ function SiteBoard({ project }: { project: LiveProject }) {
     ["HSE Team", project.manpower.hse ? fmtNum(project.manpower.hse) : "—", "#22c55e"],
   ];
   const sum: [string, string, string][] = [
+    ["Safe Man-Hours", v(t?.safeHours), "#f36f24"],
     ["Observations", v(t?.observations), "#0ea5e9"],
     ["Good Practice", v(t?.goodPractices), "#16a34a"],
     ["Incidents", v(t?.incidents), "#dc2626"],
     ["Injuries", v(t?.injuries), "#ef4444"],
-    ["LSR in FICC", v(t?.lsr), "#fb923c"],
+    ["LSR", v(t?.lsr), "#fb923c"],
     ["Permits", v(t?.permits), "#a78bfa"],
-    ["Safe Man-Hours", v(t?.safeHours), "#f36f24"],
     ["Reports / month", fmtNum(project.reportsThisMonth), "#38bdf8"],
   ];
   const tile = (label: string, value: string, color: string, x: number, y: number, w: number, h: number, big: number) => (
     <g key={label} transform={`translate(${x} ${y})`}>
-      <rect width={w} height={h} rx={9} fill="#111c33" />
+      <rect width={w} height={h} rx={9} fill="#111c33" opacity={0.78} />
       <rect width={w} height={5} rx={2.5} fill={color} />
       <text x={w / 2} y={h * 0.56} textAnchor="middle" fontSize={big} fontWeight={900} fill="#fff">
         {value}
@@ -69,7 +70,8 @@ function SiteBoard({ project }: { project: LiveProject }) {
       {/* posts */}
       <rect x={90} y={560} width={16} height={110} fill="#6b7280" />
       <rect x={524} y={560} width={16} height={110} fill="#6b7280" />
-      <rect x={28} y={30} width={574} height={540} rx={10} fill="#0f172a" stroke="#e5e7eb" strokeWidth={6} />
+      {/* the board lets the site behind it show through a little */}
+      <rect x={28} y={30} width={574} height={540} rx={10} fill="#0f172a" fillOpacity={0.62} stroke="#e5e7eb" strokeWidth={6} />
       <rect x={31} y={33} width={568} height={60} rx={6} fill="#f36f24" />
       <text x={50} y={72} fontSize={30} fontWeight={900} fill="#fff">
         {project.name.length > 20 ? project.name.slice(0, 19) + "…" : project.name}
@@ -320,10 +322,9 @@ export default function SiteScene({ project, events, night }: { project: LivePro
       {pop && spot && (
         <g key={pop.key} transform={`translate(${spot.x} ${spot.y})`}>
           <g className="ss-pop">
-            <rect x={-(popText.length * 8 + 44) / 2} y={-48} width={popText.length * 8 + 44} height={54} rx={27} fill="#0b1220" stroke={pop.e ? TONE[pop.e.tone] : "#94a3b8"} strokeWidth={3} />
-            <text textAnchor="middle" y={-14} fontSize={19} fontWeight={700} fill="#fff">
+            <FitPill height={54} fontSize={19} padX={22} y={-21} opacity={1} stroke={pop.e ? TONE[pop.e.tone] : "#94a3b8"} strokeWidth={3}>
               {popText}
-            </text>
+            </FitPill>
             <polygon points="-10,6 10,6 0,20" fill={pop.e ? TONE[pop.e.tone] : "#94a3b8"} />
           </g>
         </g>

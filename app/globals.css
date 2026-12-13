@@ -587,3 +587,37 @@ html.m-app .iir.edit .iir-cb .g {
     grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr) !important;
   }
 }
+
+/* ---------------------------------------------------------------------
+   "Pop" feel, from the HSE Passport page: anything you can pick lifts a
+   little with an orange glow when the mouse is on it, presses in when
+   clicked, and windows / pop-ups come out towards you when they open.
+   Only movement and glow — each element keeps its own design. Uses the
+   separate translate/scale properties so Tailwind transforms still work.
+   Add class "no-pop" to leave an element out.
+--------------------------------------------------------------------- */
+@keyframes ffPopIn {
+  from { opacity: 0; scale: 0.92; translate: 0 12px; }
+  to { opacity: 1; scale: 1; translate: 0 0; }
+}
+:where(button, select, [role="button"], [role="tab"], [role="menuitem"], [role="option"], summary, nav a, aside a) {
+  transition: translate 0.2s ease, scale 0.15s ease, box-shadow 0.25s ease, background-color 0.2s, color 0.2s, border-color 0.2s;
+}
+:where(button, select, [role="button"], [role="tab"], [role="menuitem"], [role="option"], summary, nav a, aside a):not(:disabled):not(.no-pop):hover {
+  translate: 0 -2px;
+  box-shadow: 0 0 0 2px rgba(255, 138, 61, 0.85), 0 12px 26px -10px rgba(243, 111, 36, 0.55);
+}
+:where(button, select, [role="button"], [role="tab"], [role="menuitem"], [role="option"], summary, nav a, aside a):not(:disabled):not(.no-pop):active {
+  translate: 0 0;
+  scale: 0.97;
+}
+/* Pop-up windows, dialogs and menus */
+:where([role="dialog"], [role="menu"], [role="listbox"], .pop-in, .absolute.mt-1.rounded-xl, .absolute.mt-2.rounded-xl, .absolute.top-full.rounded-xl),
+:where(.fixed.inset-0.items-center.justify-center, .fixed.inset-0.items-end) > :where(div, form, section, img):not(.fixed):not(.no-pop) {
+  animation: ffPopIn 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  :where(button, select, [role="button"], [role="tab"], [role="menuitem"], [role="option"], summary, nav a, aside a):hover { translate: none; }
+  :where([role="dialog"], [role="menu"], [role="listbox"], .pop-in),
+  :where(.fixed.inset-0.items-center.justify-center, .fixed.inset-0.items-end) > * { animation: none; }
+}

@@ -11,6 +11,7 @@
 import { memo, useMemo } from "react";
 import type { LiveEvent, LiveProject, Region } from "@/lib/useLiveCity";
 import { Walker, Worker, WORKER_CSS } from "@/components/live/Workers";
+import { FitPill } from "@/components/live/FitPill";
 
 const GX = 205; // column spacing
 const GY = 300; // row spacing (rows further back sit higher)
@@ -93,8 +94,6 @@ function layout(projects: LiveProject[]) {
   return { placed, plates };
 }
 
-const short = (n: string) => (n.length > 20 ? n.slice(0, 19) + "…" : n);
-const pinW = (n: string) => short(n).length * 9.6 + 26;
 
 /** Top of the roof (screen y) of a building. */
 function roofY(q: Placed, maxReports: number) {
@@ -121,25 +120,21 @@ function Building({ q, maxReports, night, spot, part, onOpen }: { q: Placed; max
   if (part === "label") {
     // Name pin above the roof, arrow down to the building; observations and incidents on the pavement in front.
     const pinY = roofY(q, maxReports) - 46;
-    const w = pinW(p.name);
-    const cw = counts ? (counts[0].length + counts[1].length) * 9 + 84 : 0;
     return (
       <g>
         <g transform={`translate(${cx} ${pinY})`} data-project={p.name} style={{ cursor: onOpen ? "zoom-in" : undefined }} onClick={open}>
           <line x1={0} y1={18} x2={0} y2={34} stroke={spot ? "#f36f24" : "#e2e8f0"} strokeWidth={3} />
           <polygon points="-8,30 8,30 0,42" fill={spot ? "#f36f24" : "#e2e8f0"} />
-          <rect x={-w / 2} y={-18} width={w} height={36} rx={18} fill={spot ? "#f36f24" : "#0b1220"} opacity={0.94} stroke={spot ? "#fff" : "#e2e8f0"} strokeWidth={1.5} />
-          <text textAnchor="middle" y={6} fontSize={17} fontWeight={800} fill="#fff">
-            {short(p.name)}
-          </text>
+          <FitPill height={36} fontSize={17} fontWeight={800} fill={spot ? "#f36f24" : "#0b1220"} opacity={0.94} stroke={spot ? "#fff" : "#e2e8f0"}>
+            {p.name}
+          </FitPill>
         </g>
         {counts && (
           <g transform={`translate(${cx} ${gy + 34})`} pointerEvents="none">
-            <rect x={-cw / 2} y={-13} width={cw} height={26} rx={13} fill="#0b1220" opacity={0.9} stroke="#ffffff33" />
-            <text textAnchor="middle" y={5} fontSize={13} fontWeight={800} fill="#fff">
-              <tspan fill="#38bdf8">●</tspan> {counts[0]} <tspan fill="#94a3b8" fontWeight={600}>Obs</tspan>
-              <tspan dx={10} fill="#ef4444">●</tspan> {counts[1]} <tspan fill="#94a3b8" fontWeight={600}>Inc</tspan>
-            </text>
+            <FitPill height={26} fontSize={13} fontWeight={800} padX={12} opacity={0.9} stroke="#ffffff33">
+              <tspan fill="#38bdf8">SOR</tspan> {counts[0]}
+              <tspan dx={10} fill="#f87171">Incidents</tspan> {counts[1]}
+            </FitPill>
           </g>
         )}
       </g>
@@ -237,14 +232,12 @@ function BubbleView({ b, at }: { b: Bubble; at: Pt }) {
   const e = b.event;
   const text = `${ICON[e.kind]}  ${e.title}${e.detail ? " — " + e.detail : ""}`;
   const shown = text.length > 42 ? text.slice(0, 41) + "…" : text;
-  const w = Math.max(200, shown.length * 13 + 40);
   return (
     <g transform={`translate(${at.x} ${at.y})`}>
       <g className="lc-bubble">
-        <rect x={-w / 2} y={-32} width={w} height={48} rx={24} fill="#0b1220" stroke={TONE[e.tone]} strokeWidth={3} />
-        <text textAnchor="middle" y={0} fontSize={22} fontWeight={700} fill="#fff">
+        <FitPill height={48} fontSize={22} padX={24} y={-8} opacity={1} stroke={TONE[e.tone]} strokeWidth={3}>
           {shown}
-        </text>
+        </FitPill>
         <polygon points={`-10,16 10,16 0,30`} fill={TONE[e.tone]} />
       </g>
     </g>

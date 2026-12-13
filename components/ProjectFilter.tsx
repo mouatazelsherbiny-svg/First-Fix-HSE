@@ -3,6 +3,31 @@
 import { FolderOpen } from "lucide-react";
 import { useProjectFilter } from "@/context/ProjectFilterContext";
 
+/**
+ * Official project names (HSE Managers list by project, Dec 2026), shown in
+ * this list only. The value stays the name saved in the records, so the
+ * filter still matches them.
+ */
+const OFFICIAL_NAMES: Record<string, string> = {
+  adf: "ADF (ROSA)",
+  rosa: "ADF (ROSA)",
+  "al-arab hospital": "Al Arab Hospital",
+  "al-madinah": "Al Madinah Airport",
+  "al-qiddya hotels": "Al Qiddiya Hotels",
+  "exhibition centre": "Exhibition Center",
+  kkia: "KKIA (AUP/SILZ)",
+  "kkia (aup)": "KKIA (AUP/SILZ)",
+  "kkia (silz)": "KKIA (AUP/SILZ)",
+  nursery: "Nursery (J267)",
+  p05: "SED P05 (J260 - J261)",
+  p06: "P06 (J233)",
+  p09: "P09 (J235)",
+  rosewood: "Rosewood",
+  wellness: "Wellness",
+  "six sense": "Six Sense Hotel",
+};
+const label = (p: string) => OFFICIAL_NAMES[p.trim().toLowerCase()] ?? p;
+
 /** The project picker at the top of every signed-in page (each page keeps its own choice). */
 export default function ProjectFilter({ className = "" }: { className?: string }) {
   const { project, setProject, projects, locked } = useProjectFilter();
@@ -27,7 +52,7 @@ export default function ProjectFilter({ className = "" }: { className?: string }
         )}
         {projects.map((p) => (
           <option key={p} value={p} style={{ backgroundColor: "#000", color: "#fff" }}>
-            {p}
+            {label(p)}
           </option>
         ))}
       </select>

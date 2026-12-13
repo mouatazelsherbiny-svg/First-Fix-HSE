@@ -12,6 +12,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { montserrat } from "@/lib/fonts";
 import CityScene, { type Bubble } from "@/components/live/CityScene";
 import SiteScene from "@/components/live/SiteScene";
+import { REGIONAL_TEAM, type OrgPerson } from "@/lib/orgChart";
+import { supabase } from "@/lib/supabaseClient";
 import { useLiveCity, type LiveEvent, type LiveProject } from "@/lib/useLiveCity";
 
 
@@ -45,6 +47,13 @@ export default function LiveScreen() {
   const [pinned, setPinned] = useState<string | null>(null);
   const [fs, setFs] = useState(false);
   const replay = useRef(0);
+  const [users, setUsers] = useState<{ full_name: string | null; email: string | null }[]>([]);
+  useEffect(() => {
+    supabase
+      .from("profiles")
+      .select("full_name, email")
+      .then(({ data }) => setUsers((data as { full_name: string | null; email: string | null }[]) ?? []));
+  }, []);
 
   // ---- Mouse-wheel zoom on the city; zooming into a building goes inside its office.
   const MAX_K = 4;
@@ -218,6 +227,19 @@ export default function LiveScreen() {
       ? "radial-gradient(ellipse at 30% 0%, #4a3550 0%, #1c1f33 55%, #0b0e18 100%)"
       : "radial-gradient(ellipse at 30% 0%, #1f4a6b 0%, #13233a 55%, #0a1020 100%)";
 
+  // Inside a project's site the panel is about that project.
+  const focus = office ? spotlight : null;
+  const manpower = focus ? focus.manpower : city.manpower;
+  const today = useMemo(() => {
+    if (!focus) return city.today;
+    const k = ksaNow(new Date());
+    const start = Date.UTC(k.getUTCFullYear(), k.getUTCMonth(), k.getUTCDate()) - 3 * 3_600_000;
+    const mine = city.events.filter((e) => e.project === focus.name && new Date(e.at).getTime() >= start);
+    const n = (kind: LiveEvent["kind"]) => mine.filter((e) => e.kind === kind).length;
+    return { reports: n("checklist"), observations: n("observation"), good: n("good"), permits: n("permit"), lsr: n("lsr"), incidents: n("incident") };
+  }, [focus, city.today, city.events]);
+  const manager = focus ? REGIONAL_TEAM.find((p) => p.id === HSE_MANAGER_ID[focus.name]) ?? null : null;
+  const managerEmail = manager ? emailFor(manager, users) : null;
   const ticker = useMemo(() => buildTicker(city.events, projects), [city.events, projects]);
   const top = breaking[0];
 
@@ -320,13 +342,13 @@ export default function LiveScreen() {
       {/* side panel */}
       <aside className="absolute bottom-[7vh] right-[1.5vw] top-[9vh] flex w-[25%] flex-col gap-[1.6vh]">
         <div className="rounded-[1.6vh] border border-white/10 bg-black/30 p-[1.8vh]">
-          <p className="mb-[1.2vh] text-[1.5vh] font-bold uppercase tracking-[0.25em] text-white/60">Today on site</p>
+          <p className="mb-[1.2vh] truncate text-[1.5vh] font-bold uppercase tracking-[0.25em] text-white/60">Today on site{focus ? ` · ${focus.name}` : ""}</p>
           <p className="mb-[0.8vh] text-[1.3vh] font-bold uppercase tracking-[0.2em] text-[#f36f24]">Manpower</p>
           <div className="mb-[1.6vh] grid grid-cols-3 gap-[1.2vh]">
             {[
-              ["Staff", city.manpower.staff ? city.manpower.staff.toLocaleString("en-US") : "—", "#ffffff"],
+              ["Staff", manpower.staff ? manpower.staff.toLocaleString("en-US") : "—", "#ffffff"],
               ["Supplier", "—", "#94a3b8"],
-              ["HSE team", city.manpower.hse ? city.manpower.hse.toLocaleString("en-US") : "—", "#22c55e"],
+              ["HSE team", manpower.hse ? manpower.hse.toLocaleString("en-US") : "—", "#22c55e"],
             ].map(([label, n, color]) => (
               <div key={label} className="rounded-[1.2vh] bg-white/5 px-[0.6vw] py-[1.2vh] text-center">
                 <p className="text-[4vh] font-black leading-none tabular-nums" style={{ color }}>
@@ -339,12 +361,12 @@ export default function LiveScreen() {
           <p className="mb-[0.8vh] text-[1.3vh] font-bold uppercase tracking-[0.2em] text-[#f36f24]">Reports today</p>
           <div className="grid grid-cols-3 gap-[1.2vh]">
             {[
-              ["Checklists", city.today.reports, "#38bdf8"],
-              ["Observations", city.today.observations, "#f59e0b"],
-              ["Good practice", city.today.good, "#22c55e"],
-              ["Permits", city.today.permits, "#a78bfa"],
-              ["LSR violations", city.today.lsr, "#fb923c"],
-              ["Incidents", city.today.incidents, "#ef4444"],
+              ["Checklists", today.reports, "#38bdf8"],
+              ["Observations", today.observations, "#f59e0b"],
+              ["Good practice", today.good, "#22c55e"],
+              ["Permits", today.permits, "#a78bfa"],
+              ["LSR", today.lsr, "#fb923c"],
+              ["Incidents", today.incidents, "#ef4444"],
             ].map(([label, n, color]) => (
               <div key={label as string} className="rounded-[1.2vh] bg-white/5 px-[0.6vw] py-[1.2vh] text-center">
                 <p className="text-[4.4vh] font-black leading-none tabular-nums" style={{ color: color as string }}>
@@ -356,14 +378,32 @@ export default function LiveScreen() {
           </div>
         </div>
 
-        {spotlight && (
+        {focus && (
+          <div key={"m" + focus.name} className="min-h-0 flex-1 overflow-hidden rounded-[1.6vh] border border-[#22c55e]/50 bg-[#22c55e]/10 p-[2vh]" style={{ animation: "lv-in .6s ease-out" }}>
+            <p className="truncate text-[1.4vh] font-bold uppercase tracking-[0.2em] text-[#4ade80]">HSE Manager · {focus.name}</p>
+            {manager ? (
+              <div className="mt-[1.6vh] flex items-center gap-[1.2vw]">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={manager.photoUrl} alt="" className="h-[13vh] w-[13vh] shrink-0 rounded-full border-4 border-[#22c55e]/70 object-cover" />
+                <div className="min-w-0">
+                  <p className="text-[3vh] font-black leading-tight">{manager.name}</p>
+                  <p className="mt-[0.6vh] break-all text-[1.7vh] text-white/80">{managerEmail ?? "Email not on file"}</p>
+                </div>
+              </div>
+            ) : (
+              <p className="mt-[1.6vh] text-[1.8vh] text-white/60">No HSE manager listed for this project on the org chart.</p>
+            )}
+          </div>
+        )}
+
+        {!focus && spotlight && (
           <div key={spotlight.name} className="min-h-0 flex-1 overflow-hidden rounded-[1.6vh] border border-[#f36f24]/50 bg-[#f36f24]/10 p-[2vh]" style={{ animation: "lv-in .6s ease-out" }}>
             <p className="truncate text-[1.4vh] font-bold uppercase tracking-[0.2em] text-[#f36f24]">Spotlight · {spotlight.region}</p>
             <p className="mt-[0.6vh] text-[4vh] font-black leading-tight">{spotlight.name}</p>
             <div className="mt-[1.4vh] grid grid-cols-2 gap-[1.2vh] text-[1.5vh]">
               <Stat label="Permits" value={spotlight.totals ? spotlight.totals.permits.toLocaleString("en-US") : "…"} />
               <Stat label="Injuries" value={spotlight.totals ? spotlight.totals.injuries.toLocaleString("en-US") : "…"} warn={!!spotlight.totals?.injuries} />
-              <Stat label="LSR in FICC" value={spotlight.totals ? spotlight.totals.lsr.toLocaleString("en-US") : "…"} warn={!!spotlight.totals?.lsr} />
+              <Stat label="LSR" value={spotlight.totals ? spotlight.totals.lsr.toLocaleString("en-US") : "…"} warn={!!spotlight.totals?.lsr} />
               <Stat label="Observations" value={spotlight.totals ? spotlight.totals.observations.toLocaleString("en-US") : "…"} />
             </div>
             <p className="mt-[1.4vh] text-[1.4vh] text-white/60">
@@ -425,6 +465,28 @@ export default function LiveScreen() {
       )}
     </div>
   );
+}
+
+/** The HSE manager of each project on the org chart (lib/orgChart.ts). */
+const HSE_MANAGER_ID: Record<string, string> = {
+  ADF: "adf", "Al-Qiddya Hotels": "qiddiya", "Diriyah Square": "dsq", "Exhibition Centre": "exhibition", "KKIA (AUP)": "kkia", "KKIA (SILZ)": "kkia",
+  KSP: "ksp", "Six Sense": "six-senses", MISK: "misk", RCRC: "rcrc-kap", KSKD: "kskd", ROSEWOOD: "rosewood", WELLNESS: "wellness",
+  "Al-Arab Hospital": "alarab", SEVEN: "seven-makkah", Oceanarium: "jcd", "Al-Madinah": "madinah-airport", P06: "p06", P09: "p09",
+};
+const squash = (n: string) => n.toLowerCase().replace(/[^a-z]/g, "");
+/** The manager's sign-in email, matched by name against the app's users. */
+function emailFor(person: OrgPerson, users: { full_name: string | null; email: string | null }[]) {
+  const words = person.name.toLowerCase().split(/\s+/).filter(Boolean);
+  const first = words[0];
+  const whole = squash(person.name);
+  const hit = users.find((u) => {
+    const n = squash(u.full_name ?? "");
+    if (!n || !u.email) return false;
+    if (n === whole || n.includes(whole) || whole.includes(n)) return true;
+    // First name plus the last name (spaces and spelling of joins aside).
+    return (u.full_name ?? "").toLowerCase().startsWith(first) && n.endsWith(squash(words[words.length - 1]));
+  });
+  return hit?.email ?? null;
 }
 
 type TickerItem = { id: string; project: string; title: string; detail: string; tone: LiveEvent["tone"]; at: string };
