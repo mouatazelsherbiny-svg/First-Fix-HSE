@@ -20,6 +20,7 @@ interface ProfileRow {
   can_edit_performance?: boolean;
   can_edit_audit?: boolean;
   can_edit_content?: boolean;
+  can_view_all?: boolean;
 }
 
 export default function UserManagementPage() {
@@ -52,12 +53,15 @@ function UserManagementView() {
     const auditEditor = new Map((auditFlags.data ?? []).map((f: { id: string; can_edit_audit: boolean }) => [f.id, f.can_edit_audit]));
     const contentFlags = await supabase.from("profiles").select("id, can_edit_content");
     const contentEditor = new Map((contentFlags.data ?? []).map((f: { id: string; can_edit_content: boolean }) => [f.id, f.can_edit_content]));
+    const allFlags = await supabase.from("profiles").select("id, can_view_all");
+    const viewAll = new Map((allFlags.data ?? []).map((f: { id: string; can_view_all: boolean }) => [f.id, f.can_view_all]));
     setProfiles(
       rows.map((r) => ({
         ...r,
         can_edit_performance: !!editor.get(r.id),
         can_edit_audit: !!auditEditor.get(r.id),
         can_edit_content: !!contentEditor.get(r.id),
+        can_view_all: !!viewAll.get(r.id),
       }))
     );
     setIsLoading(false);
@@ -75,6 +79,14 @@ function UserManagementView() {
     setBusyId(p.id);
     const { error } = await supabase.from("profiles").update({ can_edit_content: !p.can_edit_content }).eq("id", p.id);
     if (error) window.alert("Could not change the Content Editor right: " + error.message);
+    await loadProfiles();
+    setBusyId(null);
+  };
+
+  const handleToggleViewAll = async (p: ProfileRow) => {
+    setBusyId(p.id);
+    const { error } = await supabase.from("profiles").update({ can_view_all: !p.can_view_all }).eq("id", p.id);
+    if (error) window.alert("Could not change the All Projects right: " + error.message);
     await loadProfiles();
     setBusyId(null);
   };
@@ -250,6 +262,7 @@ function UserManagementView() {
                 <th className="px-4 py-3 text-center">HSE Performance Editor</th>
                 <th className="px-4 py-3 text-center">HSE Audit Editor</th>
                 <th className="px-4 py-3 text-center">Content Editor</th>
+                <th className="px-4 py-3 text-center" title="Off = sees their own project only">All Projects</th>
                 <th className="px-4 py-3 text-end">{t.userManagement.colActions}</th>
               </tr>
             </thead>
@@ -321,6 +334,23 @@ function UserManagementView() {
                         className={`relative inline-flex h-6 w-11 items-center rounded-full transition disabled:opacity-60 ${p.can_edit_content ? "bg-brand-orange" : "bg-white/15"}`}
                       >
                         <span className={`inline-block h-5 w-5 rounded-full bg-white shadow transition ${p.can_edit_content ? "translate-x-[22px] rtl:-translate-x-[22px]" : "translate-x-0.5 rtl:-translate-x-0.5"}`} />
+                      </button>
+                    )}
+                  </td>
+                  <td className="px-4 py-3 text-center">
+                    {p.role === "admin" ? (
+                      <span className="text-xs font-semibold text-brand-gray">Always</span>
+                    ) : (
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={!!p.can_view_all}
+                        title={p.can_view_all ? "Sees every project — click to limit to their own project" : "Sees their own project only — click to let them see every project"}
+                        onClick={() => handleToggleViewAll(p)}
+                        disabled={busyId === p.id}
+                        className={`relative inline-flex h-6 w-11 items-center rounded-full transition disabled:opacity-60 ${p.can_view_all ? "bg-brand-orange" : "bg-white/15"}`}
+                      >
+                        <span className={`inline-block h-5 w-5 rounded-full bg-white shadow transition ${p.can_view_all ? "translate-x-[22px] rtl:-translate-x-[22px]" : "translate-x-0.5 rtl:-translate-x-0.5"}`} />
                       </button>
                     )}
                   </td>

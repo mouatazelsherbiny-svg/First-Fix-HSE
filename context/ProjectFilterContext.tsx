@@ -18,6 +18,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { usePathname } from "next/navigation";
 import { PROJECTS } from "@/lib/mockData";
 import { projectName } from "@/lib/projectNames";
+import { useAuth } from "@/context/AuthContext";
 
 const STORAGE_KEY = "ff.projectFilterBySection";
 
@@ -29,6 +30,8 @@ interface ProjectFilterValue {
   projects: string[];
   /** Data providers report the project names they loaded. */
   addProjects: (names: (string | null | undefined)[]) => void;
+  /** True when the signed-in user may only see their own project (the filter is fixed to it). */
+  locked: boolean;
 }
 
 const ProjectFilterContext = createContext<ProjectFilterValue | null>(null);
@@ -49,10 +52,14 @@ export function ProjectFilterProvider({ children }: { children: React.ReactNode 
     }
   }, []);
 
-  const project = bySection[section] ?? "";
+  // Everyone except admins and people allowed to see all projects is held to their own project.
+  const { user } = useAuth();
+  const lockedTo = user && !user.canViewAll ? projectName(user.project) || user.project || "—" : null;
+  const project = lockedTo ?? bySection[section] ?? "";
 
   const setProject = useCallback(
     (p: string) => {
+      if (lockedTo) return;
       setBySection((prev) => {
         const next = { ...prev };
         if (p) next[section] = p;
@@ -65,7 +72,7 @@ export function ProjectFilterProvider({ children }: { children: React.ReactNode 
         return next;
       });
     },
-    [section]
+    [section, lockedTo]
   );
 
   const addProjects = useCallback((names: (string | null | undefined)[]) => {
@@ -83,11 +90,11 @@ export function ProjectFilterProvider({ children }: { children: React.ReactNode 
     });
   }, []);
 
-  const projects = useMemo(() => Array.from(known).sort((a, b) => a.localeCompare(b)), [known]);
+  const projects = useMemo(() => (lockedTo ? [lockedTo] : Array.from(known).sort((a, b) => a.localeCompare(b))), [known, lockedTo]);
 
   const value = useMemo(
-    () => ({ project, setProject, projects, addProjects }),
-    [project, setProject, projects, addProjects]
+    () => ({ project, setProject, projects, addProjects, locked: !!lockedTo }),
+    [project, setProject, projects, addProjects, lockedTo]
   );
 
   return <ProjectFilterContext.Provider value={value}>{children}</ProjectFilterContext.Provider>;
@@ -112,7 +119,11 @@ export function useProjectScoped<T>(rows: T[], projectOf: (row: T) => string | n
   }, [rows, addProjects]);
 
   return useMemo(
-    () => (project ? rows.filter((r) => projectName(projectOf(r)) === project) : rows),
+    () => {
+      if (!project) return rows;
+      const want = project.trim().toLowerCase();
+      return rows.filter((r) => projectName(projectOf(r)).trim().toLowerCase() === want);
+    },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [rows, project]
   );

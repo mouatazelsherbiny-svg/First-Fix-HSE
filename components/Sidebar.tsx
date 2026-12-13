@@ -212,7 +212,8 @@ export default function Sidebar({
     { kind: "link", href: "/hse-performance", activePrefix: "/hse-performance", label: "HSE Performance", icon: Gauge },
     { kind: "link", href: "/summary-performance-report", label: t.nav.summaryPerformanceReport, icon: ChartLine },
     { kind: "link", href: "/hse-team", label: t.nav.hseTeam, icon: Network },
-    { kind: "link", href: "/live", label: "Live Screen", icon: MonitorPlay, fullscreen: true },
+    // The live screen shows every project: only for people who see all projects.
+    ...(user?.canViewAll ? [{ kind: "link" as const, href: "/live", label: "Live Screen", icon: MonitorPlay, fullscreen: true }] : []),
   ];
 
   // Content Editor (admins + people given the right), then admin-only pages — hidden entirely for regular employees.

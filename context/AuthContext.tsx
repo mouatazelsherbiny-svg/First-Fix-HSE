@@ -27,6 +27,8 @@ interface AuthUser {
   canEditAudit?: boolean;
   /** May edit the home page news / good practices (admin, or given the right in User Management). */
   canEditContent?: boolean;
+  /** Sees every project (admin, or given the right in User Management); everyone else sees only their own project. */
+  canViewAll?: boolean;
 }
 
 export interface SignUpInput {
@@ -60,6 +62,7 @@ interface ProfileRow {
   can_edit_performance: boolean | null;
   can_edit_audit: boolean | null;
   can_edit_content: boolean | null;
+  can_view_all?: boolean | null;
 }
 
 /** Loads the profiles row created by the on_auth_user_created DB trigger.
@@ -95,7 +98,7 @@ async function loadProfile(
     if (attempt) await new Promise((r) => setTimeout(r, 400 * attempt));
     const res = await supabase
       .from("profiles")
-      .select("full_name, employee_code, project, avatar_url, role, is_approved, can_edit_performance, can_edit_audit, can_edit_content")
+      .select("full_name, employee_code, project, avatar_url, role, is_approved, can_edit_performance, can_edit_audit, can_edit_content, can_view_all")
       .eq("id", userId)
       .maybeSingle<ProfileRow>();
     data = res.data;
@@ -123,6 +126,7 @@ async function loadProfile(
       canEditPerformance: role === "admin" || !!data.can_edit_performance,
       canEditAudit: role === "admin" || !!data.can_edit_audit,
       canEditContent: role === "admin" || !!data.can_edit_content,
+      canViewAll: role === "admin" || !!data.can_view_all,
     },
     isApproved: data.is_approved !== false,
   };
