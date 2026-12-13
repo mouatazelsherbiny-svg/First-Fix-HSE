@@ -1,0 +1,956 @@
+"use client";
+
+/**
+ * Team Insights — a private HR view of the HSE team (payroll, contracts,
+ * performance, Saudization, changes). Only the people listed for
+ * "team-insights" in the database can open it: the link, this page and the
+ * data itself (Row Level Security) are all checked against that list.
+ */
+
+import { useEffect, useMemo, useState } from "react";
+import {
+  Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis, ZAxis,
+} from "recharts";
+import {
+  CalendarClock, Crown, Flower2, Heart, IdCard, Lightbulb, LockKeyhole, Search, Sparkles, TrendingDown, Users, Wallet, type LucideIcon,
+} from "lucide-react";
+import ProtectedRoute from "@/components/ProtectedRoute";
+import { supabase } from "@/lib/supabaseClient";
+import { usePrivatePage } from "@/lib/usePrivatePage";
+import { useAuth } from "@/context/AuthContext";
+import { dancingScript, montserrat } from "@/lib/fonts";
+
+export default function TeamInsightsPage() {
+  return (
+    <ProtectedRoute hideProjectFilter>
+      <Gate />
+    </ProtectedRoute>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Data
+// ---------------------------------------------------------------------------
+
+type Table = { cols: string[]; rows: unknown[][] };
+type Dash = {
+  roster: Table;
+  saudization: { directSaudi: number; directNonSaudi: number; directTotal: number; target: number; allSaudi: number; allNonSaudi: number; allTotal: number };
+  financialImpact: [string, number][];
+  costs: [string, number][];
+  payrollSplit: unknown[][];
+  projectPayroll: [string, number][];
+  journey: [string | null, string, number][];
+  hired: [string, number][];
+  upcomingHires: [string, number][];
+  pendingTerminations: [string, number][];
+  terminations: Table;
+  terminationList: Table;
+  securityTransfer: Table;
+  increments: Table;
+  hsemIncrements: Table;
+  renewals: Table;
+  suppliers: Table;
+  ceoReduction: Table;
+  source: { file: string; asOf: string };
+};
+type Row = Record<string, unknown>;
+const rowsOf = (t?: Table): Row[] => (t ? t.rows.map((r) => Object.fromEntries(t.cols.map((c, i) => [c, r[i]]))) : []);
+
+type Person = {
+  id: number; name: string; project: string; title: string; occupancy: string; hired: string | null; contractEnd: string | null;
+  iqamaEnd: string | null; sponsor: string; nationality: string; salary: number; grade: string; status: string | null;
+};
+
+// ---------------------------------------------------------------------------
+// Look
+// ---------------------------------------------------------------------------
+
+const ROSE = "#e8507f";
+const ROSE_SOFT = "#f9a8c4";
+const PLUM = "#6b2d5c";
+const LILAC = "#a78bfa";
+const PEACH = "#fdba8c";
+const MINT = "#7dd3b0";
+const GOLD = "#d9a441";
+const INK = "#3b1f33";
+const PALETTE = [ROSE, LILAC, PEACH, MINT, "#f472b6", "#c4b5fd", GOLD, "#93c5fd", "#fda4af", "#86efac", "#fcd34d", "#d8b4fe"];
+
+const CARD = "rounded-[26px] border border-[#f6d3e0] bg-white/80 shadow-[0_18px_40px_-22px_rgba(190,60,120,0.45)] backdrop-blur";
+const H2 = "flex items-center gap-2 text-[15px] font-extrabold tracking-wide text-[#6b2d5c]";
+
+const SAR = (n: number) => `${Math.round(n).toLocaleString("en-US")} SAR`;
+const K = (n: number) => (Math.abs(n) >= 1_000_000 ? `${(n / 1_000_000).toFixed(2)}M` : Math.abs(n) >= 10_000 ? `${Math.round(n / 1000)}K` : Math.round(n).toLocaleString("en-US"));
+const DAY = 86_400_000;
+const daysTo = (iso: string | null) => (iso ? Math.round((Date.parse(iso) - Date.now()) / DAY) : null);
+const fmtDate = (iso: string | null) =>
+  iso ? new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", year: "numeric" }).format(new Date(iso)) : "—";
+
+const GRADE_ORDER = ["Outstanding", "A+", "A", "B+ / A", "B / A", "B+", "B", "C+", "C", "D"];
+const gradeScore = (g: string) => ({ Outstanding: 10, "A+": 9, A: 8, "B+ / A": 7.5, "B / A": 7, "B+": 6.5, B: 5.5, "C+": 4.5, C: 3.5, D: 2 } as Record<string, number>)[g] ?? null;
+const gradeColor = (g: string) => (/^(Outstanding|A)/.test(g) ? MINT : /^B/.test(g) ? LILAC : /^C/.test(g) ? PEACH : g === "D" ? ROSE : "#d4d4d8");
+const median = (a: number[]) => {
+  if (!a.length) return 0;
+  const s = [...a].sort((x, y) => x - y);
+  const m = Math.floor(s.length / 2);
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+};
+const cleanProject = (p: string) => (p || "—").replace(/\s+/g, " ").trim();
+
+// ---------------------------------------------------------------------------
+// Gate: nothing is fetched or shown unless the database says this person may.
+// ---------------------------------------------------------------------------
+
+function Gate() {
+  const allowed = usePrivatePage("team-insights");
+  const [dash, setDash] = useState<Dash | null>(null);
+  const [updated, setUpdated] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    if (!allowed) return;
+    supabase
+      .from("private_page_data")
+      .select("data, updated_at")
+      .eq("page", "team-insights")
+      .eq("section", "dash")
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (error || !data) setFailed(true);
+        else {
+          setDash(data.data as Dash);
+          setUpdated(data.updated_at as string);
+        }
+      });
+  }, [allowed]);
+
+  if (allowed === null || (allowed && !dash && !failed)) {
+    return <div className="grid min-h-[60vh] place-items-center text-sm text-white/60">Loading…</div>;
+  }
+  if (!allowed) {
+    return (
+      <div className="grid min-h-[60vh] place-items-center text-center">
+        <div>
+          <LockKeyhole className="mx-auto h-10 w-10 text-white/40" />
+          <p className="mt-3 text-lg font-bold text-white/80">This page isn’t available.</p>
+        </div>
+      </div>
+    );
+  }
+  if (failed || !dash) {
+    return <div className="grid min-h-[60vh] place-items-center text-sm text-white/60">The data isn’t loaded yet.</div>;
+  }
+  return <Insights dash={dash} updated={updated} />;
+}
+
+// ---------------------------------------------------------------------------
+// The page
+// ---------------------------------------------------------------------------
+
+function Insights({ dash, updated }: { dash: Dash; updated: string | null }) {
+  const { user } = useAuth();
+  const first = (user?.name ?? "").split(/\s+/)[0] || "there";
+
+  const people: Person[] = useMemo(
+    () =>
+      rowsOf(dash.roster).map((r) => ({
+        id: Number(r.id),
+        name: String(r.name ?? "").replace(/\s+/g, " ").trim(),
+        project: cleanProject(String(r.project ?? "")),
+        title: String(r.title ?? "—"),
+        occupancy: String(r.occupancy ?? ""),
+        hired: (r.hired as string) ?? null,
+        contractEnd: (r.contractEnd as string) ?? null,
+        iqamaEnd: (r.iqamaEnd as string) ?? null,
+        sponsor: String(r.sponsor ?? "—"),
+        nationality: String(r.nationality ?? "—"),
+        salary: Number(r.salary ?? 0),
+        grade: String(r.grade ?? "Not rated"),
+        status: (r.status as string) ?? null,
+      })),
+    [dash],
+  );
+  const active = people.filter((p) => !p.status);
+  const leaving = people.filter((p) => p.status);
+
+  // ---- Headline numbers --------------------------------------------------
+  const payroll = active.reduce((s, p) => s + p.salary, 0);
+  const avg = active.length ? payroll / active.length : 0;
+  const sz = dash.saudization;
+  const saudiGap = Math.max(0, sz.target - sz.directSaudi);
+  const contracts60 = active.filter((p) => {
+    const d = daysTo(p.contractEnd);
+    return d !== null && d <= 60;
+  });
+  const iqamaDue = active.filter((p) => {
+    const d = daysTo(p.iqamaEnd);
+    return d !== null && d <= 30;
+  });
+  const journey = dash.journey;
+  const start = journey[0]?.[2] ?? 0;
+  const now = journey[journey.length - 1]?.[2] ?? 0;
+  const saved = start - now;
+
+  // ---- Groupings ---------------------------------------------------------
+  const byProject = useMemo(() => {
+    const m = new Map<string, { n: number; pay: number }>();
+    for (const p of active) {
+      const k = p.project.split("/")[0].trim();
+      const v = m.get(k) ?? { n: 0, pay: 0 };
+      v.n++;
+      v.pay += p.salary;
+      m.set(k, v);
+    }
+    return [...m.entries()].map(([name, v]) => ({ name, ...v, avg: v.pay / v.n })).sort((a, b) => b.pay - a.pay);
+  }, [active]);
+
+  const byNationality = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const p of active) m.set(p.nationality, (m.get(p.nationality) ?? 0) + 1);
+    return [...m.entries()].map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value);
+  }, [active]);
+
+  const byGrade = useMemo(() => {
+    const m = new Map<string, { n: number; pay: number }>();
+    for (const p of active) {
+      const v = m.get(p.grade) ?? { n: 0, pay: 0 };
+      v.n++;
+      v.pay += p.salary;
+      m.set(p.grade, v);
+    }
+    return [...m.entries()]
+      .map(([grade, v]) => ({ grade, n: v.n, avg: Math.round(v.pay / v.n) }))
+      .sort((a, b) => (GRADE_ORDER.indexOf(a.grade) + 99) % 99 - (GRADE_ORDER.indexOf(b.grade) + 99) % 99);
+  }, [active]);
+
+  // Contracts ending in the next 12 months, by month and by grade group.
+  const contractMonths = useMemo(() => {
+    const out: { m: string; top: number; mid: number; low: number }[] = [];
+    const base = new Date();
+    for (let i = 0; i < 12; i++) {
+      const d = new Date(base.getFullYear(), base.getMonth() + i, 1);
+      out.push({ m: d.toLocaleString("en-US", { month: "short", year: "2-digit" }), top: 0, mid: 0, low: 0 });
+    }
+    for (const p of active) {
+      if (!p.contractEnd) continue;
+      const e = new Date(p.contractEnd);
+      const i = (e.getFullYear() - base.getFullYear()) * 12 + e.getMonth() - base.getMonth();
+      if (i < 0 || i > 11) continue;
+      const g = /^(Outstanding|A)/.test(p.grade) ? "top" : /^B/.test(p.grade) ? "mid" : "low";
+      out[i][g]++;
+    }
+    return out;
+  }, [active]);
+
+  // Pay vs performance: each person's salary against the median of their job title.
+  const titleMedian = useMemo(() => {
+    const m = new Map<string, number[]>();
+    for (const p of active) if (p.salary) m.set(p.title, [...(m.get(p.title) ?? []), p.salary]);
+    return new Map([...m.entries()].map(([k, v]) => [k, median(v)]));
+  }, [active]);
+  const stars = active
+    .filter((p) => /^(Outstanding|A)/.test(p.grade) && p.salary && p.salary < (titleMedian.get(p.title) ?? 0) * 0.85)
+    .sort((a, b) => a.salary / (titleMedian.get(a.title) ?? 1) - b.salary / (titleMedian.get(b.title) ?? 1));
+  const watch = active.filter((p) => /^(C|D)/.test(p.grade) && (daysTo(p.contractEnd) ?? 999) <= 120);
+  const scatter = active
+    .filter((p) => gradeScore(p.grade) !== null && p.salary)
+    .map((p) => ({ x: gradeScore(p.grade)! + (((p.id * 37) % 10) - 5) / 25, y: p.salary, name: p.name, grade: p.grade, title: p.title }));
+
+  // Terminations by phase.
+  const phases = useMemo(() => {
+    const m = new Map<string, { n: number; pay: number }>();
+    for (const r of rowsOf(dash.terminations)) {
+      const k = String(r.phase ?? "");
+      const v = m.get(k) ?? { n: 0, pay: 0 };
+      v.n++;
+      v.pay += Number(r.salary ?? 0);
+      m.set(k, v);
+    }
+    return [...m.entries()].map(([phase, v]) => ({ phase: phase.replace("Security OU Transfer", "Security transfer"), ...v }));
+  }, [dash]);
+
+  const increments = rowsOf(dash.increments);
+  const incCost = increments.reduce((s, r) => s + (Number(r.recommended) - Number(r.salary)), 0);
+  const incPct = increments.length ? increments.reduce((s, r) => s + (Number(r.recommended) / Number(r.salary) - 1), 0) / increments.length : 0;
+  const suppliers = rowsOf(dash.suppliers).filter((r) => /HSE/i.test(String(r.title ?? "")));
+  const supplierCost = suppliers.reduce((s, r) => s + Number(r.salary ?? 0), 0);
+  const supplierBy = useMemo(() => {
+    const m = new Map<string, { n: number; pay: number }>();
+    for (const r of suppliers) {
+      const k = String(r.supplier ?? "").replace(/\s+/g, " ").replace(/\.?\s*\(R\.D\.C\)/i, "").replace(/^level arabia$/i, "Level Arabia").trim();
+      const v = m.get(k) ?? { n: 0, pay: 0 };
+      v.n++;
+      v.pay += Number(r.salary ?? 0);
+      m.set(k, v);
+    }
+    return [...m.entries()].map(([name, v]) => ({ name, ...v })).sort((a, b) => b.n - a.n);
+  }, [suppliers]);
+  const leavingSaving = leaving.reduce((s, p) => s + p.salary, 0);
+  const upcomingHires = dash.upcomingHires.reduce((s, r) => s + r[1], 0);
+
+  const topProject = byProject[0];
+  const saudiNow = Math.round((sz.directSaudi / sz.directTotal) * 100);
+
+  const insights: { icon: LucideIcon; tone: string; text: React.ReactNode }[] = [
+    {
+      icon: TrendingDown,
+      tone: MINT,
+      text: (
+        <>
+          Monthly HSE payroll came down from <b>{SAR(start)}</b> to <b>{SAR(now)}</b> — a saving of <b>{SAR(saved)}</b> a month
+          ({Math.round((saved / start) * 100)}%), about <b>{SAR(saved * 12)}</b> a year.
+        </>
+      ),
+    },
+    {
+      icon: Crown,
+      tone: GOLD,
+      text: (
+        <>
+          <b>{stars.length}</b> top-rated people (A / A+) are paid at least 15% below the usual salary for their job title — the first names to
+          look at for an increment.
+        </>
+      ),
+    },
+    {
+      icon: CalendarClock,
+      tone: PEACH,
+      text: (
+        <>
+          <b>{watch.length}</b> people rated C or D have contracts ending within 4 months — a natural point to decide on renewal.
+        </>
+      ),
+    },
+    {
+      icon: Users,
+      tone: LILAC,
+      text: (
+        <>
+          Saudis are <b>{saudiNow}%</b> of the direct team ({sz.directSaudi} of {sz.directTotal}). <b>{saudiGap}</b> more are needed to reach the
+          target of {sz.target}. {dash.upcomingHires.length} more people are lined up to join.
+        </>
+      ),
+    },
+    {
+      icon: Wallet,
+      tone: ROSE,
+      text: (
+        <>
+          {topProject ? (
+            <>
+              <b>{topProject.name}</b> has the largest payroll ({SAR(topProject.pay)}, {Math.round((topProject.pay / payroll) * 100)}% of the
+              total) with {topProject.n} people.{" "}
+            </>
+          ) : null}
+          The phase 9 list ({leaving.length} people) frees <b>{SAR(leavingSaving)}</b> a month, against <b>{SAR(upcomingHires)}</b> for the
+          upcoming hires.
+        </>
+      ),
+    },
+    {
+      icon: Heart,
+      tone: "#f472b6",
+      text: (
+        <>
+          The increment list ({increments.length} people) would cost <b>{SAR(incCost)}</b> a month — an average raise of{" "}
+          <b>{Math.round(incPct * 100)}%</b>. Supplier HSE staff: <b>{suppliers.length}</b> people, {SAR(supplierCost)} a month.
+        </>
+      ),
+    },
+  ];
+  if (iqamaDue.length) {
+    insights.push({
+      icon: IdCard,
+      tone: ROSE,
+      text: (
+        <>
+          <b>{iqamaDue.length}</b> Iqamas are expired or expire within 30 days — worth a reminder to HR.
+        </>
+      ),
+    });
+  }
+
+  const [tab, setTab] = useState<"team" | "stars" | "renewals" | "increments" | "leaving" | "suppliers">("team");
+
+  return (
+    <div
+      className={`${montserrat.className} relative -m-4 min-h-screen overflow-hidden p-4 sm:-m-6 sm:p-8`}
+      style={{
+        color: INK,
+        background:
+          "radial-gradient(900px 500px at 0% 0%, #ffe4ee 0%, transparent 60%), radial-gradient(800px 500px at 100% 10%, #efe7ff 0%, transparent 60%), radial-gradient(700px 500px at 50% 100%, #fff1e6 0%, transparent 60%), #fff8fb",
+      }}
+    >
+      <Petals />
+
+      {/* ---- Hello ---- */}
+      <header className="relative z-10 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className={`${dancingScript.className} text-[44px] leading-none text-[#e8507f] sm:text-[56px]`}>Hello, {first}</p>
+          <h1 className="mt-2 text-2xl font-black tracking-tight text-[#6b2d5c] sm:text-3xl">HSE Team Insights</h1>
+          <p className="mt-1 text-sm text-[#8a5a7a]">
+            From <b>{dash.source.file}</b> · data as of {fmtDate(dash.source.asOf)}
+            {updated ? ` · loaded ${fmtDate(updated)}` : ""}
+          </p>
+        </div>
+        <div className="flex items-center gap-2 rounded-full border border-[#f6c6d8] bg-white/80 px-4 py-2 text-xs font-bold text-[#a0306a] shadow-sm">
+          <LockKeyhole className="h-4 w-4" />
+          Private — only you can see this page
+        </div>
+      </header>
+
+      {/* ---- Headline cards ---- */}
+      <section className="relative z-10 mt-6 grid grid-cols-2 gap-4 lg:grid-cols-6">
+        <Kpi icon={Users} label="Team members" value={String(active.length)} sub={`${leaving.length} on the phase 9 list`} tint={ROSE} />
+        <Kpi icon={Wallet} label="Monthly payroll" value={K(payroll)} sub={`avg ${K(avg)} SAR / person`} tint={LILAC} />
+        <Kpi icon={TrendingDown} label="Saved per month" value={K(saved)} sub={`${Math.round((saved / start) * 100)}% since 2025`} tint={MINT} />
+        <Kpi icon={Flower2} label="Saudization" value={`${saudiNow}%`} sub={`${sz.directSaudi} / ${sz.target} target`} tint={GOLD} ring={sz.directSaudi / sz.target} />
+        <Kpi icon={CalendarClock} label="Contracts ≤ 60 days" value={String(contracts60.length)} sub="need a decision" tint={PEACH} />
+        <Kpi icon={IdCard} label="Iqama ≤ 30 days" value={String(iqamaDue.length)} sub="expired or due" tint="#f472b6" />
+      </section>
+
+      {/* ---- Insights ---- */}
+      <section className={`relative z-10 mt-6 p-6 ${CARD}`}>
+        <h2 className={H2}>
+          <Lightbulb className="h-5 w-5 text-[#e8507f]" /> What the numbers say
+        </h2>
+        <div className="mt-4 grid gap-3 md:grid-cols-2">
+          {insights.map((it, i) => (
+            <div key={i} className="flex gap-3 rounded-2xl border border-[#f7dbe6] bg-gradient-to-br from-white to-[#fff4f8] p-4 text-[14px] leading-relaxed">
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full" style={{ background: it.tone + "33", color: it.tone }}>
+                <it.icon className="h-5 w-5" />
+              </span>
+              <p>{it.text}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* ---- Payroll journey + projects ---- */}
+      <section className="relative z-10 mt-6 grid gap-6 lg:grid-cols-2">
+        <div className={`p-6 ${CARD}`}>
+          <h2 className={H2}>
+            <TrendingDown className="h-5 w-5 text-[#7dd3b0]" /> Payroll journey (per month)
+          </h2>
+          <div className="mt-4 space-y-2.5">
+            {journey.map(([phase, label, v], i) => {
+              const kind = /payroll/i.test(label) ? "total" : /termin/i.test(label) ? "out" : "in";
+              const col = kind === "total" ? PLUM : kind === "out" ? MINT : PEACH;
+              return (
+                <div key={i} className="grid grid-cols-[190px_1fr_70px] items-center gap-3 text-[13px]">
+                  <span className="truncate font-semibold text-[#6b2d5c]">
+                    {phase ? <span className="mr-1 text-[#e8507f]">{phase.replace("FF Employees", "")}</span> : null}
+                    {label.replace(/\s+/g, " ").replace("HSE Payroll 2025", "Payroll 2025")}
+                  </span>
+                  <span className="h-3.5 overflow-hidden rounded-full bg-[#fbe9f0]">
+                    <span className="block h-full rounded-full" style={{ width: `${(v / start) * 100}%`, background: col }} />
+                  </span>
+                  <span className="text-right font-bold tabular-nums">
+                    {kind === "out" ? "−" : kind === "in" ? "+" : ""}
+                    {K(v)}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+          <div className="mt-5 grid grid-cols-3 gap-3 text-center text-[12px]">
+            {phases.slice(0, 9).length > 0 && (
+              <>
+                <Mini label="People let go (all phases)" value={String(phases.filter((p) => /^Phase/.test(p.phase)).reduce((s, p) => s + p.n, 0))} />
+                <Mini label="Hired since" value={String(dash.hired.length)} />
+                <Mini label="Moved to Security" value={String(phases.find((p) => /Security/.test(p.phase))?.n ?? 0)} />
+              </>
+            )}
+          </div>
+        </div>
+
+        <div className={`p-6 ${CARD}`}>
+          <h2 className={H2}>
+            <Wallet className="h-5 w-5 text-[#a78bfa]" /> Payroll by project
+          </h2>
+          <div className="mt-3 h-[330px]">
+            <ResponsiveContainer>
+              <BarChart data={byProject.slice(0, 12)} layout="vertical" margin={{ left: 10, right: 30 }}>
+                <defs>
+                  <linearGradient id="ti-bar" x1="0" x2="1">
+                    <stop offset="0%" stopColor={ROSE_SOFT} />
+                    <stop offset="100%" stopColor={ROSE} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid horizontal={false} stroke="#f6dbe6" />
+                <XAxis type="number" tickFormatter={(v) => K(v)} tick={{ fill: "#8a5a7a", fontSize: 11 }} axisLine={false} tickLine={false} />
+                <YAxis type="category" dataKey="name" width={110} interval={0} tick={{ fill: INK, fontSize: 12, fontWeight: 600 }} axisLine={false} tickLine={false} />
+                <Tooltip content={<Tip render={(d) => `${d.name}: ${SAR(d.pay)} · ${d.n} people · avg ${SAR(d.avg)}`} />} cursor={{ fill: "#fde7ef" }} />
+                <Bar dataKey="pay" fill="url(#ti-bar)" radius={[0, 12, 12, 0]} barSize={14} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+      </section>
+
+      {/* ---- People ---- */}
+      <section className="relative z-10 mt-6 grid gap-6 lg:grid-cols-3">
+        <div className={`p-6 ${CARD}`}>
+          <h2 className={H2}>
+            <Flower2 className="h-5 w-5 text-[#e8507f]" /> Nationalities
+          </h2>
+          <div className="relative mt-2 h-[230px]">
+            <ResponsiveContainer>
+              <PieChart>
+                <Pie data={byNationality} dataKey="value" nameKey="name" innerRadius={62} outerRadius={95} paddingAngle={3} cornerRadius={8} stroke="none">
+                  {byNationality.map((_, i) => (
+                    <Cell key={i} fill={PALETTE[i % PALETTE.length]} />
+                  ))}
+                </Pie>
+                <Tooltip content={<Tip render={(d) => `${d.name}: ${d.value}`} />} />
+              </PieChart>
+            </ResponsiveContainer>
+            <div className="pointer-events-none absolute inset-0 grid place-items-center text-center">
+              <div>
+                <p className="text-3xl font-black text-[#6b2d5c]">{active.length}</p>
+                <p className="text-[11px] font-semibold text-[#8a5a7a]">people</p>
+              </div>
+            </div>
+          </div>
+          <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[12px]">
+            {byNationality.slice(0, 8).map((n, i) => (
+              <span key={n.name} className="flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-full" style={{ background: PALETTE[i % PALETTE.length] }} />
+                {n.name} <b>{n.value}</b>
+              </span>
+            ))}
+          </div>
+        </div>
+
+        <div className={`p-6 ${CARD}`}>
+          <h2 className={H2}>
+            <Crown className="h-5 w-5 text-[#d9a441]" /> Evaluation &amp; average salary
+          </h2>
+          <div className="mt-4 space-y-2">
+            {byGrade.map((g) => (
+              <div key={g.grade} className="grid grid-cols-[86px_1fr_110px] items-center gap-2 text-[13px]">
+                <span className="font-bold">{g.grade}</span>
+                <span className="h-3 overflow-hidden rounded-full bg-[#f6eef9]">
+                  <span className="block h-full rounded-full" style={{ width: `${(g.n / Math.max(...byGrade.map((x) => x.n))) * 100}%`, background: gradeColor(g.grade) }} />
+                </span>
+                <span className="text-right tabular-nums text-[#8a5a7a]">
+                  <b className="text-[#3b1f33]">{g.n}</b> · {K(g.avg)}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className={`p-6 ${CARD}`}>
+          <h2 className={H2}>
+            <Sparkles className="h-5 w-5 text-[#a78bfa]" /> Pay vs performance
+          </h2>
+          <div className="mt-2 h-[260px]">
+            <ResponsiveContainer>
+              <ScatterChart margin={{ top: 10, right: 10, bottom: 10, left: 0 }}>
+                <CartesianGrid stroke="#f6dbe6" />
+                <XAxis
+                  type="number"
+                  dataKey="x"
+                  domain={[1.5, 10.5]}
+                  ticks={[2, 3.5, 5.5, 6.5, 8, 9]}
+                  tickFormatter={(v) => ({ 2: "D", 3.5: "C", 5.5: "B", 6.5: "B+", 8: "A", 9: "A+" } as Record<number, string>)[v] ?? ""}
+                  tick={{ fill: "#8a5a7a", fontSize: 11 }}
+                />
+                <YAxis type="number" dataKey="y" tickFormatter={(v) => K(v)} tick={{ fill: "#8a5a7a", fontSize: 11 }} width={40} />
+                <ZAxis range={[60, 60]} />
+                <Tooltip content={<Tip render={(d) => `${d.name} · ${d.title} · ${d.grade} · ${SAR(d.y)}`} />} />
+                <Scatter data={scatter.filter((d) => d.y < 40000)}>
+                  {scatter.filter((d) => d.y < 40000).map((d, i) => (
+                    <Cell key={i} fill={gradeColor(d.grade)} fillOpacity={0.85} />
+                  ))}
+                </Scatter>
+              </ScatterChart>
+            </ResponsiveContainer>
+          </div>
+          <p className="text-[11px] text-[#8a5a7a]">Each dot is one person (the director is left out so the scale stays readable).</p>
+        </div>
+      </section>
+
+      {/* ---- Contracts + phases ---- */}
+      <section className="relative z-10 mt-6 grid gap-6 lg:grid-cols-2">
+        <div className={`p-6 ${CARD}`}>
+          <h2 className={H2}>
+            <CalendarClock className="h-5 w-5 text-[#fdba8c]" /> Contracts ending — next 12 months
+          </h2>
+          <div className="mt-3 h-[250px]">
+            <ResponsiveContainer>
+              <BarChart data={contractMonths}>
+                <CartesianGrid vertical={false} stroke="#f6dbe6" />
+                <XAxis dataKey="m" tick={{ fill: "#8a5a7a", fontSize: 11 }} axisLine={false} tickLine={false} />
+                <YAxis allowDecimals={false} tick={{ fill: "#8a5a7a", fontSize: 11 }} axisLine={false} tickLine={false} width={28} />
+                <Tooltip content={<Tip render={(d) => `${d.m}: ${d.top} A-rated · ${d.mid} B-rated · ${d.low} C/D`} />} cursor={{ fill: "#fde7ef" }} />
+                <Bar dataKey="top" stackId="a" fill={MINT} />
+                <Bar dataKey="mid" stackId="a" fill={LILAC} />
+                <Bar dataKey="low" stackId="a" fill={PEACH} radius={[8, 8, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+          <Legend items={[["A-rated", MINT], ["B-rated", LILAC], ["C / D", PEACH]]} />
+        </div>
+
+        <div className={`p-6 ${CARD}`}>
+          <h2 className={H2}>
+            <Heart className="h-5 w-5 text-[#f472b6]" /> Changes by phase
+          </h2>
+          <div className="mt-3 h-[250px]">
+            <ResponsiveContainer>
+              <BarChart data={phases}>
+                <CartesianGrid vertical={false} stroke="#f6dbe6" />
+                <XAxis dataKey="phase" tick={{ fill: "#8a5a7a", fontSize: 10 }} axisLine={false} tickLine={false} interval={0} tickFormatter={(v) => String(v).replace("Phase ", "P").replace("Security transfer", "Security")} />
+                <YAxis allowDecimals={false} tick={{ fill: "#8a5a7a", fontSize: 11 }} axisLine={false} tickLine={false} width={28} />
+                <Tooltip content={<Tip render={(d) => `${d.phase}: ${d.n} people · ${SAR(d.pay)} / month`} />} cursor={{ fill: "#fde7ef" }} />
+                <Bar dataKey="n" radius={[10, 10, 0, 0]}>
+                  {phases.map((p, i) => (
+                    <Cell key={i} fill={/Security/.test(p.phase) ? LILAC : PALETTE[i % 4 === 1 ? 4 : 0]} />
+                  ))}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+          <p className="text-[11px] text-[#8a5a7a]">Number of people in each phase; the tooltip shows the monthly salaries involved.</p>
+        </div>
+      </section>
+
+      {/* ---- Lists ---- */}
+      <section className={`relative z-10 mt-6 p-6 ${CARD}`}>
+        <div className="flex flex-wrap gap-2">
+          {(
+            [
+              ["team", `Team (${active.length})`],
+              ["stars", `Hidden stars (${stars.length})`],
+              ["renewals", `Contracts & renewals (${contracts60.length + rowsOf(dash.renewals).length})`],
+              ["increments", `Increments (${increments.length})`],
+              ["leaving", `Phase 9 list (${leaving.length})`],
+              ["suppliers", `Suppliers (${suppliers.length})`],
+            ] as const
+          ).map(([k, label]) => (
+            <button
+              key={k}
+              type="button"
+              onClick={() => setTab(k)}
+              className={`rounded-full px-4 py-2 text-[13px] font-bold transition ${
+                tab === k ? "bg-gradient-to-r from-[#e8507f] to-[#b45ad6] text-white shadow-md" : "bg-[#fdeef4] text-[#8a3b68] hover:bg-[#fbdbe8]"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className="mt-5">
+          {tab === "team" && <TeamTable people={active} />}
+          {tab === "stars" && (
+            <SimpleTable
+              note="A / A+ rated, paid at least 15% below the median salary of the same job title."
+              cols={["Name", "Project", "Title", "Grade", "Salary", "Title median", "Gap"]}
+              rows={stars.map((p) => {
+                const m = titleMedian.get(p.title) ?? 0;
+                return [p.name, p.project, p.title, <GradePill key="g" g={p.grade} />, SAR(p.salary), SAR(m), `−${Math.round((1 - p.salary / m) * 100)}%`];
+              })}
+            />
+          )}
+          {tab === "renewals" && (
+            <>
+              <SimpleTable
+                note="Contracts ending within 60 days (from the team list)."
+                cols={["Name", "Project", "Title", "Grade", "Salary", "Contract ends", "Days"]}
+                rows={contracts60
+                  .sort((a, b) => (daysTo(a.contractEnd) ?? 0) - (daysTo(b.contractEnd) ?? 0))
+                  .map((p) => [p.name, p.project, p.title, <GradePill key="g" g={p.grade} />, SAR(p.salary), fmtDate(p.contractEnd), <Days key="d" d={daysTo(p.contractEnd)} />])}
+              />
+              <div className="mt-6" />
+              <SimpleTable
+                note="Contract renewal sheet — evaluations still to be filled."
+                cols={["Name", "Project", "Title", "Sponsor", "Salary", "Ends", "Manager", "Soheb", "Rabih"]}
+                rows={rowsOf(dash.renewals).map((r) => [
+                  String(r.name),
+                  String(r.project),
+                  String(r.title),
+                  String(r.sponsor),
+                  SAR(Number(r.salary)),
+                  fmtDate(r.end as string),
+                  String(r.mgr ?? "—"),
+                  String(r.soheb ?? "—"),
+                  String(r.rabih ?? "—"),
+                ])}
+              />
+            </>
+          )}
+          {tab === "increments" && (
+            <>
+              <SimpleTable
+                note={`Total extra cost ${SAR(incCost)} a month · average raise ${Math.round(incPct * 100)}%.`}
+                cols={["Name", "Project", "Title", "Salary", "Recommended", "Raise"]}
+                rows={increments.map((r) => [
+                  String(r.name),
+                  String(r.project),
+                  String(r.title),
+                  SAR(Number(r.salary)),
+                  SAR(Number(r.recommended)),
+                  `+${Math.round((Number(r.recommended) / Number(r.salary) - 1) * 100)}%`,
+                ])}
+              />
+              {rowsOf(dash.hsemIncrements).length > 0 && (
+                <div className="mt-6 grid gap-3 md:grid-cols-2">
+                  {rowsOf(dash.hsemIncrements).map((r, i) => (
+                    <div key={i} className="rounded-2xl border border-[#f7dbe6] bg-[#fff7fa] p-4 text-[13px]">
+                      <p className="font-extrabold text-[#6b2d5c]">
+                        {String(r.name)} · {String(r.project)}
+                      </p>
+                      <p className="mt-1 font-semibold text-[#e8507f]">
+                        {SAR(Number(r.salary))} → {SAR(Number(r.recommended))} · recommended by {String(r.by)}
+                      </p>
+                      <p className="mt-2 leading-relaxed text-[#5b3a50]">{String(r.why ?? "")}</p>
+                      {r.note ? <p className="mt-2 text-[12px] italic text-[#8a5a7a]">{String(r.note)}</p> : null}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </>
+          )}
+          {tab === "leaving" && (
+            <SimpleTable
+              note={`Monthly salaries on this list: ${SAR(leavingSaving)}.`}
+              cols={["Name", "Project", "Grade", "Sponsor", "Salary"]}
+              rows={leaving.map((p) => [p.name, p.project, <GradePill key="g" g={p.grade} />, p.sponsor, SAR(p.salary)])}
+            />
+          )}
+          {tab === "suppliers" && (
+            <>
+              <div className="mb-5 flex flex-wrap gap-2">
+                {supplierBy.map((s, i) => (
+                  <span key={s.name} className="rounded-full px-3 py-1.5 text-[12px] font-bold" style={{ background: PALETTE[i % PALETTE.length] + "33", color: INK }}>
+                    {s.name} · {s.n}
+                  </span>
+                ))}
+              </div>
+              <SimpleTable
+                note={`${suppliers.length} supplier HSE staff · ${SAR(supplierCost)} a month (where the rate is known).`}
+                cols={["Name", "Project", "Title", "Supplier", "Rate"]}
+                rows={suppliers.map((r) => [String(r.name), String(r.project), String(r.title), String(r.supplier), r.salary ? SAR(Number(r.salary)) : "—"])}
+              />
+            </>
+          )}
+        </div>
+      </section>
+
+      <p className={`${dancingScript.className} relative z-10 mt-8 text-center text-2xl text-[#e8507f]`}>Made with care, just for you ✿</p>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Pieces
+// ---------------------------------------------------------------------------
+
+function Kpi({ icon: Icon, label, value, sub, tint, ring }: { icon: LucideIcon; label: string; value: string; sub: string; tint: string; ring?: number }) {
+  return (
+    <div className={`group relative overflow-hidden p-5 ${CARD} transition hover:-translate-y-1`}>
+      <span className="absolute -right-6 -top-6 h-24 w-24 rounded-full opacity-25 blur-xl transition group-hover:opacity-40" style={{ background: tint }} />
+      <div className="flex items-center justify-between">
+        <span className="grid h-10 w-10 place-items-center rounded-2xl" style={{ background: tint + "2e", color: tint }}>
+          <Icon className="h-5 w-5" />
+        </span>
+        {ring !== undefined && (
+          <svg viewBox="0 0 36 36" className="h-10 w-10 -rotate-90">
+            <circle cx="18" cy="18" r="15" fill="none" stroke="#f6e3ec" strokeWidth="4" />
+            <circle cx="18" cy="18" r="15" fill="none" stroke={tint} strokeWidth="4" strokeLinecap="round" strokeDasharray={`${Math.min(1, ring) * 94.2} 94.2`} />
+          </svg>
+        )}
+      </div>
+      <p className="mt-3 text-[28px] font-black leading-none text-[#3b1f33]">{value}</p>
+      <p className="mt-1.5 text-[12px] font-bold uppercase tracking-wide text-[#a0306a]">{label}</p>
+      <p className="text-[12px] text-[#8a5a7a]">{sub}</p>
+    </div>
+  );
+}
+
+function Mini({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-2xl bg-[#fdf0f5] px-2 py-3">
+      <p className="text-xl font-black text-[#6b2d5c]">{value}</p>
+      <p className="text-[11px] font-semibold text-[#8a5a7a]">{label}</p>
+    </div>
+  );
+}
+
+function Legend({ items }: { items: [string, string][] }) {
+  return (
+    <div className="mt-2 flex gap-4 text-[12px]">
+      {items.map(([l, c]) => (
+        <span key={l} className="flex items-center gap-1.5">
+          <span className="h-2.5 w-2.5 rounded-full" style={{ background: c }} />
+          {l}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function Tip({ active, payload, render }: { active?: boolean; payload?: any[]; render: (d: any) => string }) {
+  if (!active || !payload?.length) return null;
+  return (
+    <div className="rounded-xl border border-[#f6c6d8] bg-white px-3 py-2 text-[12px] font-semibold text-[#3b1f33] shadow-lg">{render(payload[0].payload)}</div>
+  );
+}
+
+function GradePill({ g }: { g: string }) {
+  return (
+    <span className="rounded-full px-2.5 py-0.5 text-[11px] font-extrabold" style={{ background: gradeColor(g) + "40", color: INK }}>
+      {g}
+    </span>
+  );
+}
+
+function Days({ d }: { d: number | null }) {
+  if (d === null) return <>—</>;
+  const c = d < 0 ? ROSE : d <= 30 ? "#f97316" : "#8a5a7a";
+  return <b style={{ color: c }}>{d < 0 ? `${-d} days ago` : `${d} days`}</b>;
+}
+
+function SimpleTable({ cols, rows, note }: { cols: string[]; rows: React.ReactNode[][]; note?: string }) {
+  const [shown, setShown] = useState(20);
+  const more = rows.length - shown;
+  return (
+    <div>
+      {note && <p className="mb-3 text-[12px] font-semibold text-[#8a5a7a]">{note}</p>}
+      <div className="overflow-x-auto rounded-2xl border border-[#f6dbe6]">
+        <table className="w-full whitespace-nowrap text-left text-[13px]">
+          <thead className="bg-[#fdeef4] text-[11px] uppercase tracking-wide text-[#8a3b68]">
+            <tr>
+              {cols.map((c) => (
+                <th key={c} className="px-4 py-3 font-extrabold">
+                  {c}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.length === 0 && (
+              <tr>
+                <td colSpan={cols.length} className="px-4 py-6 text-center text-[#8a5a7a]">
+                  Nothing here.
+                </td>
+              </tr>
+            )}
+            {rows.slice(0, shown).map((r, i) => (
+              <tr key={i} className="border-t border-[#f8e6ee] odd:bg-white even:bg-[#fffafc] hover:bg-[#fff0f6]">
+                {r.map((c, j) => (
+                  <td key={j} className="px-4 py-2.5">
+                    {c}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {more > 0 && (
+        <div className="mt-3 text-center">
+          <button
+            type="button"
+            onClick={() => setShown((n) => n + 30)}
+            className="rounded-full bg-gradient-to-r from-[#f9a8c4] to-[#d8b4fe] px-5 py-2 text-[13px] font-bold text-[#4a1f3d] shadow-sm"
+          >
+            Show more ({more} left)
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function TeamTable({ people }: { people: Person[] }) {
+  const [q, setQ] = useState("");
+  const [project, setProject] = useState("");
+  const [grade, setGrade] = useState("");
+  const [sort, setSort] = useState<"salary" | "contract" | "name">("salary");
+  const projects = [...new Set(people.map((p) => p.project))].sort();
+  const grades = [...new Set(people.map((p) => p.grade))].sort((a, b) => (GRADE_ORDER.indexOf(a) + 99) % 99 - (GRADE_ORDER.indexOf(b) + 99) % 99);
+  const list = people
+    .filter((p) => (!project || p.project === project) && (!grade || p.grade === grade))
+    .filter((p) => !q || `${p.name} ${p.id} ${p.title} ${p.nationality}`.toLowerCase().includes(q.toLowerCase()))
+    .sort((a, b) =>
+      sort === "salary" ? b.salary - a.salary : sort === "name" ? a.name.localeCompare(b.name) : (daysTo(a.contractEnd) ?? 1e9) - (daysTo(b.contractEnd) ?? 1e9),
+    );
+  const sel = "rounded-full border border-[#f6c6d8] bg-white px-3 py-2 text-[13px] font-semibold text-[#6b2d5c] outline-none focus:ring-2 focus:ring-[#f9a8c4]";
+  return (
+    <div>
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <label className="flex items-center gap-2 rounded-full border border-[#f6c6d8] bg-white px-3 py-2">
+          <Search className="h-4 w-4 text-[#e8507f]" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, ID, title…" className="w-52 bg-transparent text-[13px] outline-none" />
+        </label>
+        <select value={project} onChange={(e) => setProject(e.target.value)} className={sel}>
+          <option value="">All projects</option>
+          {projects.map((p) => (
+            <option key={p}>{p}</option>
+          ))}
+        </select>
+        <select value={grade} onChange={(e) => setGrade(e.target.value)} className={sel}>
+          <option value="">All grades</option>
+          {grades.map((g) => (
+            <option key={g}>{g}</option>
+          ))}
+        </select>
+        <select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} className={sel}>
+          <option value="salary">Highest salary first</option>
+          <option value="contract">Contract ending first</option>
+          <option value="name">Name A–Z</option>
+        </select>
+        <span className="ml-auto text-[12px] font-semibold text-[#8a5a7a]">
+          {list.length} people · {SAR(list.reduce((s, p) => s + p.salary, 0))} / month
+        </span>
+      </div>
+      <SimpleTable
+        cols={["ID", "Name", "Project", "Title", "Nationality", "Sponsor", "Grade", "Salary", "Contract ends", "Iqama"]}
+        rows={list.map((p) => [
+          p.id,
+          <b key="n">{p.name}</b>,
+          p.project,
+          p.title,
+          p.nationality,
+          p.sponsor,
+          <GradePill key="g" g={p.grade} />,
+          SAR(p.salary),
+          <span key="c">
+            {fmtDate(p.contractEnd)} {p.contractEnd ? <span className="text-[11px]">(<Days d={daysTo(p.contractEnd)} />)</span> : null}
+          </span>,
+          <span key="i">{p.iqamaEnd ? <Days d={daysTo(p.iqamaEnd)} /> : "—"}</span>,
+        ])}
+      />
+    </div>
+  );
+}
+
+/** Soft floating petals behind the page. */
+function Petals() {
+  const petals = Array.from({ length: 14 }, (_, i) => i);
+  return (
+    <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden" aria-hidden>
+      {petals.map((i) => (
+        <svg
+          key={i}
+          viewBox="0 0 20 20"
+          className="absolute"
+          style={{
+            left: `${(i * 73) % 100}%`,
+            top: `${-10 - ((i * 29) % 30)}%`,
+            width: 14 + ((i * 7) % 14),
+            opacity: 0.35,
+            animation: `ti-fall ${18 + ((i * 5) % 14)}s linear ${-(i * 3.1)}s infinite`,
+          }}
+        >
+          <path d="M10 0 C16 4 16 14 10 20 C4 14 4 4 10 0Z" fill={i % 3 === 0 ? "#f9a8c4" : i % 3 === 1 ? "#d8b4fe" : "#fecdd3"} />
+        </svg>
+      ))}
+      <style>{`@keyframes ti-fall { from { transform: translateY(0) rotate(0deg); } to { transform: translateY(140vh) rotate(360deg); } }`}</style>
+    </div>
+  );
+}

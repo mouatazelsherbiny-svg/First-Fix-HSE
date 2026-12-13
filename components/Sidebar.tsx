@@ -25,7 +25,9 @@ import {
   type LucideIcon,
   UserCog,
   X,
+  Sparkles,
 } from "lucide-react";
+import { usePrivatePage } from "@/lib/usePrivatePage";
 import { useAuth } from "@/context/AuthContext";
 import { useLanguage } from "@/context/LanguageContext";
 
@@ -183,6 +185,7 @@ export default function Sidebar({
 }) {
   const { user } = useAuth();
   const { t, dir } = useLanguage();
+  const teamInsights = usePrivatePage("team-insights");
   const pathname = usePathname();
 
 
@@ -214,6 +217,8 @@ export default function Sidebar({
     { kind: "link", href: "/hse-team", label: t.nav.hseTeam, icon: Network },
     // The live screen shows every project: only for people who see all projects.
     ...(user?.canViewAll ? [{ kind: "link" as const, href: "/live", label: "Live Screen", icon: MonitorPlay, fullscreen: true }] : []),
+    // Private page: shown only to the people given it in the database.
+    ...(teamInsights ? [{ kind: "link" as const, href: "/team-insights", label: "Team Insights", icon: Sparkles }] : []),
   ];
 
   // Content Editor (admins + people given the right), then admin-only pages — hidden entirely for regular employees.
