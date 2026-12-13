@@ -3,8 +3,9 @@
 /**
  * Team Insights — a private HR view of the HSE team (payroll, contracts,
  * performance, Saudization, changes). Only the people listed for
- * "team-insights" in the database can open it: the link, this page and the
- * data itself (Row Level Security) are all checked against that list.
+ * "team-insights" in the database can open it, each with their own page
+ * password (the data is returned only with it), and it locks itself after
+ * 10 minutes without activity.
  */
 
 import { useEffect, useMemo, useState } from "react";
@@ -98,33 +99,48 @@ const median = (a: number[]) => {
 const cleanProject = (p: string) => (p || "—").replace(/\s+/g, " ").trim();
 
 // ---------------------------------------------------------------------------
-// Gate: nothing is fetched or shown unless the database says this person may.
+// Gate: nothing is fetched or shown unless the database says this person may,
+// and the data opens only with the page password she sets on her first visit.
 // ---------------------------------------------------------------------------
 
-function Gate() {
-  const allowed = usePrivatePage("team-insights");
-  const [dash, setDash] = useState<Dash | null>(null);
-  const [updated, setUpdated] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
+const PAGE = "team-insights";
+const IDLE_MS = 10 * 60 * 1000;
 
+type LockInfo = { has_password: boolean };
+
+function Gate() {
+  const allowed = usePrivatePage(PAGE);
+  const [info, setInfo] = useState<LockInfo | null>(null);
+  const [unlocked, setUnlocked] = useState<{ dash: Dash; updated: string | null } | null>(null);
+  const [lockedByIdle, setLockedByIdle] = useState(false);
+
+  const loadInfo = () =>
+    supabase.rpc("page_lock_info", { p: PAGE }).then(({ data }) => setInfo((data as LockInfo) ?? { has_password: false }));
   useEffect(() => {
-    if (!allowed) return;
-    supabase
-      .from("private_page_data")
-      .select("data, updated_at")
-      .eq("page", "team-insights")
-      .eq("section", "dash")
-      .maybeSingle()
-      .then(({ data, error }) => {
-        if (error || !data) setFailed(true);
-        else {
-          setDash(data.data as Dash);
-          setUpdated(data.updated_at as string);
-        }
-      });
+    if (allowed) loadInfo();
   }, [allowed]);
 
-  if (allowed === null || (allowed && !dash && !failed)) {
+  // Lock again after 10 minutes without any activity on the page.
+  useEffect(() => {
+    if (!unlocked) return;
+    let timer = window.setTimeout(lock, IDLE_MS);
+    function lock() {
+      setUnlocked(null);
+      setLockedByIdle(true);
+    }
+    const poke = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(lock, IDLE_MS);
+    };
+    const events = ["mousemove", "mousedown", "keydown", "scroll", "wheel", "touchstart"] as const;
+    events.forEach((e) => window.addEventListener(e, poke, { passive: true }));
+    return () => {
+      window.clearTimeout(timer);
+      events.forEach((e) => window.removeEventListener(e, poke));
+    };
+  }, [unlocked]);
+
+  if (allowed === null || (allowed && !info)) {
     return <div className="grid min-h-[60vh] place-items-center text-sm text-white/60">Loading…</div>;
   }
   if (!allowed) {
@@ -137,17 +153,119 @@ function Gate() {
       </div>
     );
   }
-  if (failed || !dash) {
-    return <div className="grid min-h-[60vh] place-items-center text-sm text-white/60">The data isn’t loaded yet.</div>;
+  if (!unlocked) {
+    return (
+      <LockScreen
+        info={info!}
+        idle={lockedByIdle}
+        onOpen={(v) => {
+          setLockedByIdle(false);
+          setUnlocked(v);
+          loadInfo();
+        }}
+      />
+    );
   }
-  return <Insights dash={dash} updated={updated} />;
+  return <Insights dash={unlocked.dash} updated={unlocked.updated} onLock={() => setUnlocked(null)} />;
+}
+
+/** The page data: the database returns it only with the right password. */
+async function readData(pw: string): Promise<{ dash: Dash; updated: string | null }> {
+  const { data, error } = await supabase.rpc("read_page_data", { p: PAGE, pw });
+  if (error) throw new Error("load");
+  const r = data as { data?: Dash; updated_at?: string; error?: string; left?: number; until?: string };
+  if (r?.error === "wrong") throw new Error(r.left ? `That password isn’t right (${r.left} tries left).` : "That password isn’t right. The page is now locked for 15 minutes.");
+  if (r?.error === "locked") throw new Error("Too many wrong tries — the page is locked for a few minutes.");
+  if (r?.error === "empty") throw new Error("The data isn’t loaded yet.");
+  if (!r?.data) throw new Error("Something went wrong — please try again.");
+  return { dash: r.data, updated: r.updated_at ?? null };
+}
+
+function LockScreen({ info, idle, onOpen }: { info: LockInfo; idle: boolean; onOpen: (v: { dash: Dash; updated: string | null }) => void }) {
+  const { user } = useAuth();
+  const first = (user?.name ?? "").split(/\s+/)[0];
+  const creating = !info.has_password;
+  const [pw, setPw] = useState("");
+  const [pw2, setPw2] = useState("");
+  const [show, setShow] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErr(null);
+    if (creating) {
+      if (pw.length < 8) return setErr("Use at least 8 characters.");
+      if (pw !== pw2) return setErr("The two passwords don’t match.");
+    }
+    setBusy(true);
+    try {
+      if (creating) {
+        const { data: ok } = await supabase.rpc("set_page_password", { p: PAGE, pw });
+        if (!ok) throw new Error("The password couldn’t be saved — please try again.");
+      }
+      onOpen(await readData(pw));
+    } catch (x) {
+      setErr((x as Error).message);
+      setBusy(false);
+    }
+  };
+
+  const input =
+    "w-full rounded-2xl border border-[#f6c6d8] bg-white px-4 py-3 text-[15px] text-[#3b1f33] outline-none placeholder:text-[#c79bb5] focus:ring-4 focus:ring-[#f9a8c4]/50";
+  return (
+    <div
+      className={`${montserrat.className} relative -m-4 grid min-h-[85vh] place-items-center overflow-hidden p-4 sm:-m-6`}
+      style={{
+        background:
+          "radial-gradient(700px 400px at 10% 10%, #ffe4ee 0%, transparent 60%), radial-gradient(700px 400px at 90% 20%, #efe7ff 0%, transparent 60%), #fff8fb",
+      }}
+    >
+      <Petals />
+      <form onSubmit={submit} className={`relative z-10 w-full max-w-md p-8 text-center ${CARD}`}>
+        <span className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-gradient-to-br from-[#f9a8c4] to-[#c4b5fd] text-white shadow-lg">
+          <LockKeyhole className="h-7 w-7" />
+        </span>
+        <p className={`${dancingScript.className} mt-4 text-[40px] leading-none text-[#e8507f]`}>{creating ? `Welcome${first ? ", " + first : ""}` : `Hello again${first ? ", " + first : ""}`}</p>
+        <p className="mt-3 text-[14px] text-[#6b2d5c]">
+          {creating
+            ? "Create your own password for this page. It’s needed every time you open it."
+            : idle
+              ? "The page locked itself after 10 minutes without activity. Enter your password to continue."
+              : "Enter your page password."}
+        </p>
+        <div className="mt-6 space-y-3 text-left">
+          <input type={show ? "text" : "password"} value={pw} onChange={(e) => setPw(e.target.value)} placeholder={creating ? "New password" : "Password"} autoFocus autoComplete={creating ? "new-password" : "current-password"} className={input} />
+          {creating && (
+            <input type={show ? "text" : "password"} value={pw2} onChange={(e) => setPw2(e.target.value)} placeholder="Repeat the password" autoComplete="new-password" className={input} />
+          )}
+          <label className="flex items-center gap-2 text-[12px] font-semibold text-[#8a5a7a]">
+            <input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} className="accent-[#e8507f]" /> Show password
+          </label>
+        </div>
+        {err && <p className="mt-3 text-[13px] font-bold text-[#e11d48]">{err}</p>}
+        <button
+          type="submit"
+          disabled={busy}
+          className="mt-6 w-full rounded-2xl bg-gradient-to-r from-[#e8507f] to-[#b45ad6] py-3 text-[15px] font-extrabold text-white shadow-lg disabled:opacity-60"
+        >
+          {busy ? "Opening…" : creating ? "Create password & open" : "Open"}
+        </button>
+        {creating && (
+          <p className="mt-4 text-[11px] leading-relaxed text-[#8a5a7a]">
+            Keep it somewhere safe. If it’s ever forgotten, it can be reset by the system owner.
+          </p>
+        )}
+      </form>
+    </div>
+  );
 }
 
 // ---------------------------------------------------------------------------
 // The page
 // ---------------------------------------------------------------------------
 
-function Insights({ dash, updated }: { dash: Dash; updated: string | null }) {
+function Insights({ dash, updated, onLock }: { dash: Dash; updated: string | null; onLock: () => void }) {
   const { user } = useAuth();
   const first = (user?.name ?? "").split(/\s+/)[0] || "there";
 
@@ -393,9 +511,14 @@ function Insights({ dash, updated }: { dash: Dash; updated: string | null }) {
             {updated ? ` · loaded ${fmtDate(updated)}` : ""}
           </p>
         </div>
-        <div className="flex items-center gap-2 rounded-full border border-[#f6c6d8] bg-white/80 px-4 py-2 text-xs font-bold text-[#a0306a] shadow-sm">
-          <LockKeyhole className="h-4 w-4" />
-          Private — only you can see this page
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="flex items-center gap-2 rounded-full border border-[#f6c6d8] bg-white/80 px-4 py-2 text-xs font-bold text-[#a0306a] shadow-sm">
+            <LockKeyhole className="h-4 w-4" />
+            Private · locks after 10 min idle
+          </span>
+          <button type="button" onClick={onLock} className="rounded-full bg-gradient-to-r from-[#e8507f] to-[#b45ad6] px-4 py-2 text-xs font-extrabold text-white shadow-md">
+            Lock now
+          </button>
         </div>
       </header>
 
