@@ -250,7 +250,7 @@ const key = (n: string) => n.trim().toLowerCase();
 
 /** Project totals and roster manpower, keyed by lower-case project name. */
 async function readTotals() {
-  const [t, m] = await Promise.all([supabase.rpc("live_project_totals"), supabase.rpc("live_manpower")]);
+  const [t, m] = await Promise.all([supabase.rpc("live_project_stats"), supabase.rpc("live_manpower")]);
   const totals = new Map<string, ProjectTotals>();
   for (const r of (t.data ?? []) as Record<string, string | number>[]) {
     const k = key(projectName(String(r.project_name ?? "")));
