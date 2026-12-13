@@ -51,7 +51,6 @@ type Dash = {
   increments: Table;
   hsemIncrements: Table;
   renewals: Table;
-  suppliers: Table;
   ceoReduction: Table;
   source: { file: string; asOf: string };
 };
@@ -96,6 +95,15 @@ const median = (a: number[]) => {
   const m = Math.floor(s.length / 2);
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 };
+/** The team a person works in (Occupancy column). */
+const OCCUPANCIES = [
+  { key: "safety", label: "Safety", color: ROSE },
+  { key: "security", label: "Security", color: LILAC },
+  { key: "nurse", label: "Nurse / Environmental", color: MINT },
+  { key: "other", label: "Lifting / other", color: PEACH },
+] as const;
+const occupancyOf = (o: string, title = "") =>
+  /secur|hsse/i.test(o + " " + title) ? "security" : /nurse|environ/i.test(o + " " + title) ? "nurse" : /lifting/i.test(title) ? "other" : /safety/i.test(o) ? "safety" : "other";
 const cleanProject = (p: string) => (p || "—").replace(/\s+/g, " ").trim();
 
 // ---------------------------------------------------------------------------
@@ -311,16 +319,32 @@ function Insights({ dash, updated, onLock }: { dash: Dash; updated: string | nul
 
   // ---- Groupings ---------------------------------------------------------
   const byProject = useMemo(() => {
-    const m = new Map<string, { n: number; pay: number }>();
+    const m = new Map<string, { n: number; pay: number; parts: Record<string, { n: number; pay: number }> }>();
     for (const p of active) {
       const k = p.project.split("/")[0].trim();
-      const v = m.get(k) ?? { n: 0, pay: 0 };
+      const v = m.get(k) ?? { n: 0, pay: 0, parts: {} };
       v.n++;
       v.pay += p.salary;
+      const g = occupancyOf(p.occupancy, p.title);
+      const part = (v.parts[g] ??= { n: 0, pay: 0 });
+      part.n++;
+      part.pay += p.salary;
+      m.set(k, v);
+    }
+    // The security team moved to its own OU still counts in each project's HSSE cost.
+    for (const r of rowsOf(dash.securityTransfer)) {
+      const k = cleanProject(String(r.project ?? ""));
+      const pay = Number(r.salary ?? 0);
+      const v = m.get(k) ?? { n: 0, pay: 0, parts: {} };
+      v.n++;
+      v.pay += pay;
+      const part = (v.parts.security ??= { n: 0, pay: 0 });
+      part.n++;
+      part.pay += pay;
       m.set(k, v);
     }
     return [...m.entries()].map(([name, v]) => ({ name, ...v, avg: v.pay / v.n })).sort((a, b) => b.pay - a.pay);
-  }, [active]);
+  }, [active, dash]);
 
   const byNationality = useMemo(() => {
     const m = new Map<string, number>();
@@ -390,19 +414,6 @@ function Insights({ dash, updated, onLock }: { dash: Dash; updated: string | nul
   const increments = rowsOf(dash.increments);
   const incCost = increments.reduce((s, r) => s + (Number(r.recommended) - Number(r.salary)), 0);
   const incPct = increments.length ? increments.reduce((s, r) => s + (Number(r.recommended) / Number(r.salary) - 1), 0) / increments.length : 0;
-  const suppliers = rowsOf(dash.suppliers).filter((r) => /HSE/i.test(String(r.title ?? "")));
-  const supplierCost = suppliers.reduce((s, r) => s + Number(r.salary ?? 0), 0);
-  const supplierBy = useMemo(() => {
-    const m = new Map<string, { n: number; pay: number }>();
-    for (const r of suppliers) {
-      const k = String(r.supplier ?? "").replace(/\s+/g, " ").replace(/\.?\s*\(R\.D\.C\)/i, "").replace(/^level arabia$/i, "Level Arabia").trim();
-      const v = m.get(k) ?? { n: 0, pay: 0 };
-      v.n++;
-      v.pay += Number(r.salary ?? 0);
-      m.set(k, v);
-    }
-    return [...m.entries()].map(([name, v]) => ({ name, ...v })).sort((a, b) => b.n - a.n);
-  }, [suppliers]);
   const leavingSaving = leaving.reduce((s, p) => s + p.salary, 0);
   const upcomingHires = dash.upcomingHires.reduce((s, r) => s + r[1], 0);
 
@@ -471,7 +482,7 @@ function Insights({ dash, updated, onLock }: { dash: Dash; updated: string | nul
       text: (
         <>
           The increment list ({increments.length} people) would cost <b>{SAR(incCost)}</b> a month — an average raise of{" "}
-          <b>{Math.round(incPct * 100)}%</b>. Supplier HSE staff: <b>{suppliers.length}</b> people, {SAR(supplierCost)} a month.
+          <b>{Math.round(incPct * 100)}%</b>.
         </>
       ),
     },
@@ -488,7 +499,7 @@ function Insights({ dash, updated, onLock }: { dash: Dash; updated: string | nul
     });
   }
 
-  const [tab, setTab] = useState<"team" | "stars" | "renewals" | "increments" | "leaving" | "suppliers">("team");
+  const [tab, setTab] = useState<"team" | "stars" | "renewals" | "increments" | "leaving">("team");
 
   return (
     <div
@@ -589,24 +600,41 @@ function Insights({ dash, updated, onLock }: { dash: Dash; updated: string | nul
 
         <div className={`p-6 ${CARD}`}>
           <h2 className={H2}>
-            <Wallet className="h-5 w-5 text-[#a78bfa]" /> Payroll by project
+            <Wallet className="h-5 w-5 text-[#a78bfa]" /> Payroll by project &amp; team
           </h2>
-          <div className="mt-3 h-[330px]">
-            <ResponsiveContainer>
-              <BarChart data={byProject.slice(0, 12)} layout="vertical" margin={{ left: 10, right: 30 }}>
-                <defs>
-                  <linearGradient id="ti-bar" x1="0" x2="1">
-                    <stop offset="0%" stopColor={ROSE_SOFT} />
-                    <stop offset="100%" stopColor={ROSE} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid horizontal={false} stroke="#f6dbe6" />
-                <XAxis type="number" tickFormatter={(v) => K(v)} tick={{ fill: "#8a5a7a", fontSize: 11 }} axisLine={false} tickLine={false} />
-                <YAxis type="category" dataKey="name" width={110} interval={0} tick={{ fill: INK, fontSize: 12, fontWeight: 600 }} axisLine={false} tickLine={false} />
-                <Tooltip content={<Tip render={(d) => `${d.name}: ${SAR(d.pay)} · ${d.n} people · avg ${SAR(d.avg)}`} />} cursor={{ fill: "#fde7ef" }} />
-                <Bar dataKey="pay" fill="url(#ti-bar)" radius={[0, 12, 12, 0]} barSize={14} />
-              </BarChart>
-            </ResponsiveContainer>
+          <Legend items={OCCUPANCIES.filter((o) => byProject.some((p) => p.parts[o.key])).map((o) => [o.label, o.color])} />
+          <div className="mt-3 max-h-[440px] space-y-3 overflow-y-auto pr-1">
+            {byProject.map((p) => {
+              const max = byProject[0]?.pay || 1;
+              return (
+                <div key={p.name}>
+                  <div className="flex items-baseline justify-between text-[13px]">
+                    <span className="font-bold text-[#3b1f33]">
+                      {p.name} <span className="font-semibold text-[#8a5a7a]">· {p.n} people</span>
+                    </span>
+                    <span className="font-extrabold tabular-nums text-[#6b2d5c]">{SAR(p.pay)}</span>
+                  </div>
+                  <div className="mt-1 flex h-4 overflow-hidden rounded-full bg-[#fbe9f0]" style={{ width: `${Math.max(8, (p.pay / max) * 100)}%` }}>
+                    {OCCUPANCIES.filter((o) => p.parts[o.key]).map((o) => (
+                      <span
+                        key={o.key}
+                        title={`${o.label}: ${SAR(p.parts[o.key].pay)} (${Math.round((p.parts[o.key].pay / p.pay) * 100)}%) · ${p.parts[o.key].n} people`}
+                        className="h-full"
+                        style={{ width: `${(p.parts[o.key].pay / p.pay) * 100}%`, background: o.color }}
+                      />
+                    ))}
+                  </div>
+                  <div className="mt-1 flex flex-wrap gap-x-3 text-[11px] text-[#8a5a7a]">
+                    {OCCUPANCIES.filter((o) => p.parts[o.key]).map((o) => (
+                      <span key={o.key} className="flex items-center gap-1">
+                        <span className="h-2 w-2 rounded-full" style={{ background: o.color }} />
+                        {o.label} <b className="text-[#3b1f33]">{Math.round((p.parts[o.key].pay / p.pay) * 100)}%</b> · {SAR(p.parts[o.key].pay)}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
       </section>
@@ -750,7 +778,6 @@ function Insights({ dash, updated, onLock }: { dash: Dash; updated: string | nul
               ["renewals", `Contracts & renewals (${contracts60.length + rowsOf(dash.renewals).length})`],
               ["increments", `Increments (${increments.length})`],
               ["leaving", `Phase 9 list (${leaving.length})`],
-              ["suppliers", `Suppliers (${suppliers.length})`],
             ] as const
           ).map(([k, label]) => (
             <button
@@ -843,22 +870,6 @@ function Insights({ dash, updated, onLock }: { dash: Dash; updated: string | nul
               rows={leaving.map((p) => [p.name, p.project, <GradePill key="g" g={p.grade} />, p.sponsor, SAR(p.salary)])}
             />
           )}
-          {tab === "suppliers" && (
-            <>
-              <div className="mb-5 flex flex-wrap gap-2">
-                {supplierBy.map((s, i) => (
-                  <span key={s.name} className="rounded-full px-3 py-1.5 text-[12px] font-bold" style={{ background: PALETTE[i % PALETTE.length] + "33", color: INK }}>
-                    {s.name} · {s.n}
-                  </span>
-                ))}
-              </div>
-              <SimpleTable
-                note={`${suppliers.length} supplier HSE staff · ${SAR(supplierCost)} a month (where the rate is known).`}
-                cols={["Name", "Project", "Title", "Supplier", "Rate"]}
-                rows={suppliers.map((r) => [String(r.name), String(r.project), String(r.title), String(r.supplier), r.salary ? SAR(Number(r.salary)) : "—"])}
-              />
-            </>
-          )}
         </div>
       </section>
 
@@ -937,32 +948,91 @@ function Days({ d }: { d: number | null }) {
   return <b style={{ color: c }}>{d < 0 ? `${-d} days ago` : `${d} days`}</b>;
 }
 
+/** Plain text of a table cell (for the column filters). */
+function cellText(n: React.ReactNode): string {
+  if (n === null || n === undefined || typeof n === "boolean") return "";
+  if (typeof n === "string" || typeof n === "number") return String(n);
+  if (Array.isArray(n)) return n.map(cellText).join("");
+  if (typeof n === "object" && "props" in n) {
+    const p = (n as React.ReactElement).props as Record<string, unknown>;
+    if (typeof p.g === "string") return p.g; // GradePill
+    if ("d" in p) {
+      const d = p.d as number | null; // Days
+      return d === null ? "" : d < 0 ? `${-d} days ago` : `${d} days`;
+    }
+    return cellText(p.children as React.ReactNode);
+  }
+  return "";
+}
+
 function SimpleTable({ cols, rows, note }: { cols: string[]; rows: React.ReactNode[][]; note?: string }) {
   const [shown, setShown] = useState(20);
-  const more = rows.length - shown;
+  const [filters, setFilters] = useState<Record<number, string>>({});
+  const texts = useMemo(() => rows.map((r) => r.map((c) => cellText(c).replace(/\s+/g, " ").trim())), [rows]);
+  const options = useMemo(
+    () => cols.map((_, j) => [...new Set(texts.map((t) => t[j]).filter(Boolean))].sort((a, b) => a.localeCompare(b, "en", { numeric: true }))),
+    [cols, texts],
+  );
+  const active = Object.entries(filters).filter(([, v]) => v);
+  const keep = rows
+    .map((r, i) => ({ r, t: texts[i] }))
+    .filter(({ t }) =>
+      active.every(([j, v]) => {
+        const cell = t[Number(j)] ?? "";
+        return options[Number(j)].length <= 40 ? cell === v : cell.toLowerCase().includes(v.toLowerCase());
+      }),
+    );
+  const more = keep.length - shown;
+  const fsel =
+    "w-full min-w-[90px] rounded-full border border-[#f6c6d8] bg-white px-2.5 py-1 text-[11px] font-semibold normal-case tracking-normal text-[#6b2d5c] outline-none focus:ring-2 focus:ring-[#f9a8c4]";
   return (
     <div>
-      {note && <p className="mb-3 text-[12px] font-semibold text-[#8a5a7a]">{note}</p>}
+      <div className="mb-3 flex flex-wrap items-center gap-3">
+        {note && <p className="text-[12px] font-semibold text-[#8a5a7a]">{note}</p>}
+        {active.length > 0 && (
+          <button type="button" onClick={() => setFilters({})} className="ml-auto rounded-full bg-[#fdeef4] px-3 py-1 text-[12px] font-bold text-[#a0306a]">
+            Clear filters · {keep.length} of {rows.length}
+          </button>
+        )}
+      </div>
       <div className="overflow-x-auto rounded-2xl border border-[#f6dbe6]">
         <table className="w-full whitespace-nowrap text-left text-[13px]">
           <thead className="bg-[#fdeef4] text-[11px] uppercase tracking-wide text-[#8a3b68]">
             <tr>
               {cols.map((c) => (
-                <th key={c} className="px-4 py-3 font-extrabold">
+                <th key={c} className="px-4 pt-3 pb-1.5 font-extrabold">
                   {c}
+                </th>
+              ))}
+            </tr>
+            <tr>
+              {cols.map((c, j) => (
+                <th key={c} className="px-3 pb-2.5">
+                  {options[j].length === 0 ? null : options[j].length <= 40 ? (
+                    <select value={filters[j] ?? ""} onChange={(e) => setFilters((f) => ({ ...f, [j]: e.target.value }))} className={fsel}>
+                      <option value="">All</option>
+                      {options[j].map((o) => (
+                        <option key={o} value={o}>
+                          {o}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input value={filters[j] ?? ""} onChange={(e) => setFilters((f) => ({ ...f, [j]: e.target.value }))} placeholder="Filter…" className={fsel} />
+                  )}
                 </th>
               ))}
             </tr>
           </thead>
           <tbody>
-            {rows.length === 0 && (
+            {keep.length === 0 && (
               <tr>
                 <td colSpan={cols.length} className="px-4 py-6 text-center text-[#8a5a7a]">
                   Nothing here.
                 </td>
               </tr>
             )}
-            {rows.slice(0, shown).map((r, i) => (
+            {keep.slice(0, shown).map(({ r }, i) => (
               <tr key={i} className="border-t border-[#f8e6ee] odd:bg-white even:bg-[#fffafc] hover:bg-[#fff0f6]">
                 {r.map((c, j) => (
                   <td key={j} className="px-4 py-2.5">
