@@ -104,6 +104,16 @@ const OCCUPANCIES = [
 ] as const;
 const occupancyOf = (o: string, title = "") =>
   /secur|hsse/i.test(o + " " + title) ? "security" : /nurse|environ/i.test(o + " " + title) ? "nurse" : /lifting/i.test(title) ? "other" : /safety/i.test(o) ? "safety" : "other";
+/** A project's main name ("KSP/Sharma" → "KSP"). */
+const projKey = (p: string) => cleanProject(p).split("/")[0].trim();
+/** Same project, whatever the spelling ("Al Arab Hosp" = "AL ARAB HOSPITAL", "Seven" = "SEVEN"). */
+const sameProject = (a: string, b: string) => {
+  const x = projKey(a).toLowerCase().replace(/[^a-z0-9]/g, "");
+  const y = projKey(b).toLowerCase().replace(/[^a-z0-9]/g, "");
+  if (!x || !y) return false;
+  const n = Math.min(6, x.length, y.length);
+  return x === y || x.slice(0, n) === y.slice(0, n);
+};
 const cleanProject = (p: string) => (p || "—").replace(/\s+/g, " ").trim();
 
 // ---------------------------------------------------------------------------
@@ -296,13 +306,26 @@ function Insights({ dash, updated, onLock }: { dash: Dash; updated: string | nul
       })),
     [dash],
   );
-  const active = people.filter((p) => !p.status);
-  const leaving = people.filter((p) => p.status);
+  // ---- Project filter (top of the page) --------------------------------
+  const [proj, setProj] = useState("");
+  const projectList = useMemo(
+    () => [...new Set([...people.map((p) => projKey(p.project)), ...rowsOf(dash.securityTransfer).map((r) => projKey(String(r.project ?? "")))])].filter((p) => p && p !== "—").sort(),
+    [people, dash],
+  );
+  const inProj = (name: unknown) => !proj || sameProject(String(name ?? ""), proj);
+  const shown = people.filter((p) => inProj(p.project));
+  const active = shown.filter((p) => !p.status);
+  const leaving = shown.filter((p) => p.status);
 
   // ---- Headline numbers --------------------------------------------------
   const payroll = active.reduce((s, p) => s + p.salary, 0);
   const avg = active.length ? payroll / active.length : 0;
-  const sz = dash.saudization;
+  const sz = proj
+    ? (() => {
+        const saudi = active.filter((p) => /saudi/i.test(p.nationality)).length;
+        return { ...dash.saudization, directSaudi: saudi, directTotal: active.length || 1 };
+      })()
+    : dash.saudization;
   const saudiGap = Math.max(0, sz.target - sz.directSaudi);
   const contracts60 = active.filter((p) => {
     const d = daysTo(p.contractEnd);
@@ -332,7 +355,7 @@ function Insights({ dash, updated, onLock }: { dash: Dash; updated: string | nul
       m.set(k, v);
     }
     // The security team moved to its own OU still counts in each project's HSSE cost.
-    for (const r of rowsOf(dash.securityTransfer)) {
+    for (const r of rowsOf(dash.securityTransfer).filter((r) => inProj(r.project))) {
       const k = cleanProject(String(r.project ?? ""));
       const pay = Number(r.salary ?? 0);
       const v = m.get(k) ?? { n: 0, pay: 0, parts: {} };
@@ -344,7 +367,7 @@ function Insights({ dash, updated, onLock }: { dash: Dash; updated: string | nul
       m.set(k, v);
     }
     return [...m.entries()].map(([name, v]) => ({ name, ...v, avg: v.pay / v.n })).sort((a, b) => b.pay - a.pay);
-  }, [active, dash]);
+  }, [active, dash, proj]);
 
   const byNationality = useMemo(() => {
     const m = new Map<string, number>();
@@ -411,7 +434,7 @@ function Insights({ dash, updated, onLock }: { dash: Dash; updated: string | nul
     return [...m.entries()].map(([phase, v]) => ({ phase: phase.replace("Security OU Transfer", "Security transfer"), ...v }));
   }, [dash]);
 
-  const increments = rowsOf(dash.increments);
+  const increments = rowsOf(dash.increments).filter((r) => inProj(r.project));
   const incCost = increments.reduce((s, r) => s + (Number(r.recommended) - Number(r.salary)), 0);
   const incPct = increments.length ? increments.reduce((s, r) => s + (Number(r.recommended) / Number(r.salary) - 1), 0) / increments.length : 0;
   const leavingSaving = leaving.reduce((s, p) => s + p.salary, 0);
@@ -455,8 +478,16 @@ function Insights({ dash, updated, onLock }: { dash: Dash; updated: string | nul
       tone: LILAC,
       text: (
         <>
-          Saudis are <b>{saudiNow}%</b> of the direct team ({sz.directSaudi} of {sz.directTotal}). <b>{saudiGap}</b> more are needed to reach the
-          target of {sz.target}. {dash.upcomingHires.length} more people are lined up to join.
+          {proj ? (
+            <>
+              Saudis are <b>{saudiNow}%</b> of the {proj} team ({sz.directSaudi} of {active.length}).
+            </>
+          ) : (
+            <>
+              Saudis are <b>{saudiNow}%</b> of the direct team ({sz.directSaudi} of {sz.directTotal}). <b>{saudiGap}</b> more are needed to reach the
+              target of {sz.target}. {dash.upcomingHires.length} more people are lined up to join.
+            </>
+          )}
         </>
       ),
     },
@@ -467,8 +498,16 @@ function Insights({ dash, updated, onLock }: { dash: Dash; updated: string | nul
         <>
           {topProject ? (
             <>
-              <b>{topProject.name}</b> has the largest payroll ({SAR(topProject.pay)}, {Math.round((topProject.pay / payroll) * 100)}% of the
-              total) with {topProject.n} people.{" "}
+              {proj ? (
+                <>
+                  <b>{topProject.name}</b> costs <b>{SAR(topProject.pay)}</b> a month with {topProject.n} people (security team included).{" "}
+                </>
+              ) : (
+                <>
+                  <b>{topProject.name}</b> has the largest payroll ({SAR(topProject.pay)}, {Math.round((topProject.pay / byProject.reduce((t, x) => t + x.pay, 0)) * 100)}% of
+                  the total) with {topProject.n} people.{" "}
+                </>
+              )}
             </>
           ) : null}
           The phase 9 list ({leaving.length} people) frees <b>{SAR(leavingSaving)}</b> a month, against <b>{SAR(upcomingHires)}</b> for the
@@ -523,6 +562,22 @@ function Insights({ dash, updated, onLock }: { dash: Dash; updated: string | nul
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <label className="flex items-center gap-2 rounded-full border border-[#f6c6d8] bg-white px-4 py-1.5 text-xs font-extrabold text-[#a0306a] shadow-sm">
+            <Flower2 className="h-4 w-4" />
+            PROJECT
+            <select
+              value={proj}
+              onChange={(e) => setProj(e.target.value)}
+              className="rounded-full bg-[#fdeef4] px-3 py-1 text-[13px] font-bold text-[#6b2d5c] outline-none focus:ring-2 focus:ring-[#f9a8c4]"
+            >
+              <option value="">All projects</option>
+              {projectList.map((p) => (
+                <option key={p} value={p}>
+                  {p}
+                </option>
+              ))}
+            </select>
+          </label>
           <span className="flex items-center gap-2 rounded-full border border-[#f6c6d8] bg-white/80 px-4 py-2 text-xs font-bold text-[#a0306a] shadow-sm">
             <LockKeyhole className="h-4 w-4" />
             Private · locks after 10 min idle
@@ -537,8 +592,15 @@ function Insights({ dash, updated, onLock }: { dash: Dash; updated: string | nul
       <section className="relative z-10 mt-6 grid grid-cols-2 gap-4 lg:grid-cols-6">
         <Kpi icon={Users} label="Team members" value={String(active.length)} sub={`${leaving.length} on the phase 9 list`} tint={ROSE} />
         <Kpi icon={Wallet} label="Monthly payroll" value={K(payroll)} sub={`avg ${K(avg)} SAR / person`} tint={LILAC} />
-        <Kpi icon={TrendingDown} label="Saved per month" value={K(saved)} sub={`${Math.round((saved / start) * 100)}% since 2025`} tint={MINT} />
-        <Kpi icon={Flower2} label="Saudization" value={`${saudiNow}%`} sub={`${sz.directSaudi} / ${sz.target} target`} tint={GOLD} ring={sz.directSaudi / sz.target} />
+        <Kpi icon={TrendingDown} label="Saved per month" value={K(saved)} sub={`${Math.round((saved / start) * 100)}% since 2025${proj ? " · all projects" : ""}`} tint={MINT} />
+        <Kpi
+          icon={Flower2}
+          label="Saudization"
+          value={`${saudiNow}%`}
+          sub={proj ? `${sz.directSaudi} of ${active.length} in ${proj}` : `${sz.directSaudi} / ${sz.target} target`}
+          tint={GOLD}
+          ring={proj ? sz.directSaudi / sz.directTotal : sz.directSaudi / sz.target}
+        />
         <Kpi icon={CalendarClock} label="Contracts ≤ 60 days" value={String(contracts60.length)} sub="need a decision" tint={PEACH} />
         <Kpi icon={IdCard} label="Iqama ≤ 30 days" value={String(iqamaDue.length)} sub="expired or due" tint="#f472b6" />
       </section>
@@ -564,7 +626,7 @@ function Insights({ dash, updated, onLock }: { dash: Dash; updated: string | nul
       <section className="relative z-10 mt-6 grid gap-6 lg:grid-cols-2">
         <div className={`p-6 ${CARD}`}>
           <h2 className={H2}>
-            <TrendingDown className="h-5 w-5 text-[#7dd3b0]" /> Payroll journey (per month)
+            <TrendingDown className="h-5 w-5 text-[#7dd3b0]" /> Payroll journey (per month{proj ? " · all projects" : ""})
           </h2>
           <div className="mt-4 space-y-2.5">
             {journey.map(([phase, label, v], i) => {
@@ -747,7 +809,7 @@ function Insights({ dash, updated, onLock }: { dash: Dash; updated: string | nul
 
         <div className={`p-6 ${CARD}`}>
           <h2 className={H2}>
-            <Heart className="h-5 w-5 text-[#f472b6]" /> Changes by phase
+            <Heart className="h-5 w-5 text-[#f472b6]" /> Changes by phase{proj ? " · all projects" : ""}
           </h2>
           <div className="mt-3 h-[250px]">
             <ResponsiveContainer>
@@ -775,7 +837,7 @@ function Insights({ dash, updated, onLock }: { dash: Dash; updated: string | nul
             [
               ["team", `Team (${active.length})`],
               ["stars", `Hidden stars (${stars.length})`],
-              ["renewals", `Contracts & renewals (${contracts60.length + rowsOf(dash.renewals).length})`],
+              ["renewals", `Contracts & renewals (${contracts60.length + rowsOf(dash.renewals).filter((r) => inProj(r.project)).length})`],
               ["increments", `Increments (${increments.length})`],
               ["leaving", `Phase 9 list (${leaving.length})`],
             ] as const
@@ -817,7 +879,7 @@ function Insights({ dash, updated, onLock }: { dash: Dash; updated: string | nul
               <SimpleTable
                 note="Contract renewal sheet — evaluations still to be filled."
                 cols={["Name", "Project", "Title", "Sponsor", "Salary", "Ends", "Manager", "Soheb", "Rabih"]}
-                rows={rowsOf(dash.renewals).map((r) => [
+                rows={rowsOf(dash.renewals).filter((r) => inProj(r.project)).map((r) => [
                   String(r.name),
                   String(r.project),
                   String(r.title),
