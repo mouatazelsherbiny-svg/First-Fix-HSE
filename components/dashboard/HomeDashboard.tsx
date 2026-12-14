@@ -687,20 +687,81 @@ function SiteWeather({ project }: { project: string }) {
 }
 
 // ---------------------------------------------------------------------------
-// Tips of the day (Training) — one tip per calendar day, same for everyone
+// Tips of the day (Training) — one tip per calendar day, same for everyone.
+// Photos are real good-practice observations from our own sites.
 // ---------------------------------------------------------------------------
 
-const TRAINING_TIPS: { topic: string; tip: string; image: string }[] = [
-  { topic: "PPE", tip: "Always wear your PPE correctly — a hard hat only protects when it's actually on your head.", image: "ppe" },
-  { topic: "Near Miss Reporting", tip: "Report near misses even when nobody got hurt — they're the earliest warning of a real incident.", image: "near-miss" },
-  { topic: "Tools & Equipment", tip: "Inspect your tools and equipment before every shift, not just at the start of the week.", image: "tools" },
-  { topic: "Housekeeping", tip: "Keep walkways and exits clear — housekeeping is a safety control, not just tidiness.", image: "housekeeping" },
-  { topic: "Permit to Work", tip: "Never bypass a permit-to-work step to save time — that's exactly when incidents happen.", image: "ptw" },
-  { topic: "Confined Space", tip: "Test the atmosphere with a calibrated gas detector before entry — never assume the air is safe.", image: "confined-space" },
-  { topic: "Heat Stress", tip: "Stay hydrated and take scheduled breaks in high heat — heat stress builds up before you feel it.", image: "heat-stress" },
-  { topic: "LOTO", tip: "Lock out and tag out energy sources before maintenance — every time, no exceptions.", image: "loto" },
-  { topic: "Lifting Operations", tip: "Keep clear of suspended loads and check rigging before every lift — never stand under the load.", image: "lifting" },
-  { topic: "Working at Height", tip: "Use guarded platforms and clip your harness to an approved anchor point — a loose strap defeats the whole system.", image: "work-at-height" },
+const TRAINING_TIPS: { topic: string; title: string; tip: string; checks: string[]; image: string }[] = [
+  {
+    topic: "PPE",
+    title: "Task-specific PPE",
+    tip: "Match your PPE to the task, not just the site. Grinding and cutting need a face shield over safety glasses, a leather apron and cut-resistant gloves.",
+    checks: ["Face shield + glasses for grinding and cutting", "Helmet chin strap fastened when working at height", "Damaged PPE replaced before work starts"],
+    image: "ppe",
+  },
+  {
+    topic: "Working at Height",
+    title: "Green tag first",
+    tip: "Only use a scaffold tower with a valid green tag, locked castors and full guardrails with toe boards on the working platform.",
+    checks: ["Inspected and tagged within the last 7 days", "Castors locked and outriggers set", "Climb inside the frame — never on the outside"],
+    image: "work-at-height",
+  },
+  {
+    topic: "Lifting Operations",
+    title: "Every lift is planned",
+    tip: "Work to an approved lift plan: barricade the lift zone, control the load with tag lines and never stand under a suspended load.",
+    checks: ["Operator and rigger certificates valid", "Rigging inspected and colour-coded", "Lift zone barricaded, banksman in control"],
+    image: "lifting",
+  },
+  {
+    topic: "Housekeeping",
+    title: "Clean as you go",
+    tip: "Clear offcuts, rebar and debris at the end of every task — most slips, trips and puncture injuries start with poor housekeeping.",
+    checks: ["Walkways and exits kept clear", "Protruding rebar capped", "Waste segregated in labelled bins"],
+    image: "housekeeping",
+  },
+  {
+    topic: "Permit to Work",
+    title: "No permit, no work",
+    tip: "Read the permit at the work location before you start: confirm the scope, hazards and controls, and that it is signed by the issuer.",
+    checks: ["Permit displayed at the work area", "Toolbox talk recorded with the crew", "Permit closed out when the work ends"],
+    image: "ptw",
+  },
+  {
+    topic: "Confined Space",
+    title: "Test before you enter",
+    tip: "Test the atmosphere (O₂ 19.5–23.5%, LEL, H₂S, CO) before entry and keep ventilating. A trained attendant stays at the entrance at all times.",
+    checks: ["Gas test recorded on the permit", "Tripod and rescue plan in place", "Entrants and attendant certified"],
+    image: "confined-space",
+  },
+  {
+    topic: "Heat Stress",
+    title: "Drink before you're thirsty",
+    tip: "In hot weather drink a cup of cool water every 15–20 minutes, rest in the shade and respect the midday outdoor work ban (12:00–15:00, 15 June – 15 September).",
+    checks: ["Cool drinking water at every work area", "Shaded rest areas available", "Watch your team for signs of heat illness"],
+    image: "heat-stress",
+  },
+  {
+    topic: "LOTO",
+    title: "Isolate, lock, try",
+    tip: "Before maintenance isolate every energy source, apply your own lock and tag, then try to start the equipment to prove it is dead.",
+    checks: ["One person, one lock, one key", "Stored energy released", "Isolation points listed on the permit"],
+    image: "loto",
+  },
+  {
+    topic: "Tools & Equipment",
+    title: "Inspect before use",
+    tip: "Check power tools before every shift: guards fitted, cables and plugs undamaged and the monthly inspection colour code current.",
+    checks: ["Guard fitted on every grinder", "No taped or damaged cables", "Correct disc for the tool's speed"],
+    image: "tools",
+  },
+  {
+    topic: "Near Miss Reporting",
+    title: "A near miss is a free lesson",
+    tip: "Report every near miss the same day, so its cause is fixed before it turns into an injury.",
+    checks: ["Make the area safe first", "Report it to your supervisor or in the app", "Share the lesson at the next toolbox talk"],
+    image: "near-miss",
+  },
 ];
 
 function TipsOfTheDay() {
@@ -721,21 +782,37 @@ function TipsOfTheDay() {
       linkLabel="Training"
       className="h-full"
     >
-      <div className="flex flex-1 flex-col overflow-hidden rounded-xl md:flex-row" style={{ background: "rgb(var(--brand-orange-light-rgb))" }}>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={`/brand/tips/${tip.image}.svg`} alt={tip.topic} className="aspect-[16/10] w-full object-cover md:w-80 md:shrink-0" />
-        <div className="flex flex-1 flex-col p-5">
-          <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.14em] text-brand-orange">
-            <GraduationCap className="h-4 w-4" />
+      <div key={tip.image} className="grid flex-1 overflow-hidden rounded-xl border border-white/[0.08] bg-white/[0.03] md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+        <div className="relative min-h-[220px] overflow-hidden">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={`/brand/tips/${tip.image}.jpg`} alt={tip.topic} className="absolute inset-0 h-full w-full object-cover [animation:tipIn_.6s_ease-out]" />
+          <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent" />
+          <span className="absolute left-4 top-4 inline-flex items-center gap-1.5 rounded-full bg-brand-orange px-3 py-1 text-[11px] font-bold uppercase tracking-[0.12em] text-white shadow-lg">
+            <GraduationCap className="h-3.5 w-3.5" />
             {tip.topic}
+          </span>
+          <p className="absolute bottom-3 left-4 right-4 text-[11px] font-medium text-white/75">Good practice photographed on our sites</p>
+        </div>
+        <div className="flex flex-col p-5 sm:p-6">
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-white/50">
+            Tip {idx + 1} of {n}
           </p>
-          <p className="mt-2 flex-1 text-base font-semibold leading-snug text-brand-black">&ldquo;{tip.tip}&rdquo;</p>
-          <div className="mt-4 flex items-center justify-between gap-3">
+          <h3 className="mt-1 text-xl font-extrabold leading-tight text-white sm:text-2xl">{tip.title}</h3>
+          <p className="mt-3 text-[15px] leading-relaxed text-white/80">{tip.tip}</p>
+          <ul className="mt-4 grid gap-2">
+            {tip.checks.map((c) => (
+              <li key={c} className="flex items-start gap-2.5 text-sm text-white/85">
+                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-brand-orange" />
+                {c}
+              </li>
+            ))}
+          </ul>
+          <div className="mt-auto flex items-center justify-between gap-3 pt-5">
             <button
               type="button"
               onClick={() => setOffset((o) => o - 1)}
               aria-label="Previous tip"
-              className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-surface text-brand-grayDark shadow-sm transition hover:text-brand-orange"
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-white/10 bg-white/[0.06] text-white/80 transition hover:border-brand-orange hover:text-brand-orange"
             >
               <ChevronLeft className="h-4 w-4 rtl:rotate-180" />
             </button>
@@ -746,7 +823,7 @@ function TipsOfTheDay() {
                   type="button"
                   onClick={() => setOffset((o) => o + (k - idx))}
                   aria-label={`Tip ${k + 1}`}
-                  className={`h-2 rounded-full transition-all ${k === idx ? "w-5 bg-brand-orange" : "w-2 bg-brand-orange/30"}`}
+                  className={`h-2 rounded-full transition-all ${k === idx ? "w-6 bg-brand-orange" : "w-2 bg-white/20 hover:bg-white/40"}`}
                 />
               ))}
             </div>
@@ -754,11 +831,73 @@ function TipsOfTheDay() {
               type="button"
               onClick={() => setOffset((o) => o + 1)}
               aria-label="Next tip"
-              className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-surface text-brand-grayDark shadow-sm transition hover:text-brand-orange"
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-white/10 bg-white/[0.06] text-white/80 transition hover:border-brand-orange hover:text-brand-orange"
             >
               <ChevronRight className="h-4 w-4 rtl:rotate-180" />
             </button>
           </div>
+        </div>
+      </div>
+      <style jsx global>{`
+        @keyframes tipIn {
+          from { opacity: 0; transform: scale(1.04); }
+          to { opacity: 1; transform: none; }
+        }
+      `}</style>
+    </Panel>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// HSE leadership — photo, role and a short line about each person
+// ---------------------------------------------------------------------------
+
+const LEADERSHIP: { id: string; name: string; title: string; focus: string; about: string }[] = [
+  { id: "rabih", name: "Rabih El Chaar", title: "HSSE Director", focus: "Strategy & Leadership", about: "Leads the HSSE strategy across every region and sets the standard that everyone goes home safe, every day." },
+  { id: "soheb", name: "Soheb Fessl Alhassan", title: "Regional HSE Manager", focus: "Performance", about: "Drives HSE performance across all projects, aligning every site team with one standard and clear targets." },
+  { id: "rasha", name: "Rasha Issam Al Souki", title: "HSE Coordinator", focus: "Documentation & Reporting", about: "Keeps HSE records, reports and documents accurate and on time, so every decision rests on reliable information." },
+  { id: "moataz", name: "Moataz Ahmed Elsherbiny", title: "HSE Data Analysis Manager", focus: "Data & Digital Systems", about: "Builds the department's digital HSE systems and turns site data into dashboards and insights that guide action." },
+  { id: "arshad", name: "Arshad Hussain Pathan", title: "HSE Training Manager", focus: "Training & Competence", about: "Plans and delivers HSE training on every site — from induction to specialist certification — building a competent workforce." },
+  { id: "robert", name: "Robert Jayson Maglonzo", title: "HSE Coordinator / Team Leader", focus: "Coordination", about: "Leads the coordination team, keeping reports, permits and project records organised and consistent across projects." },
+  { id: "khalid", name: "Khalid Turki M Alharthi", title: "Security & Compliance Manager", focus: "Security & Compliance", about: "Oversees site security and regulatory compliance, making sure every project meets legal and client requirements." },
+];
+
+function Leadership() {
+  const [lead, ...team] = LEADERSHIP;
+  return (
+    <Panel title="HSE Leadership" icon={<HardHat className="h-5 w-5 text-brand-orange" />} className="h-full">
+      <div className="grid gap-4 lg:grid-cols-12">
+        {/* The Director, larger */}
+        <article className="group relative overflow-hidden rounded-xl border border-white/[0.08] bg-white/[0.03] lg:col-span-3">
+          <div className="relative aspect-[3/4] overflow-hidden lg:aspect-auto lg:h-full lg:min-h-[420px]">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={`/brand/leaders/${lead.id}.jpg`} alt={lead.name} className="absolute inset-0 h-full w-full object-cover object-top transition duration-500 group-hover:scale-[1.03]" />
+            <div className="absolute inset-0 bg-gradient-to-t from-black via-black/40 to-transparent" />
+            <div className="absolute inset-x-0 bottom-0 p-5">
+              <span className="inline-block rounded-full bg-brand-orange px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.14em] text-white">{lead.focus}</span>
+              <h3 className="mt-2 text-xl font-extrabold leading-tight text-white">{lead.name}</h3>
+              <p className="text-sm font-semibold text-[#ff8a3d]">{lead.title}</p>
+              <p className="mt-2 text-[13px] leading-relaxed text-white/80">{lead.about}</p>
+            </div>
+          </div>
+        </article>
+        {/* The core team */}
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:col-span-9">
+          {team.map((p) => (
+            <article key={p.id} className="group flex flex-col overflow-hidden rounded-xl border border-white/[0.08] bg-white/[0.03] transition hover:border-brand-orange/60">
+              <div className="relative aspect-[4/3] overflow-hidden">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={`/brand/leaders/${p.id}.jpg`} alt={p.name} className="absolute inset-0 h-full w-full object-cover object-top transition duration-500 group-hover:scale-[1.04]" />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-transparent to-transparent" />
+                <span className="absolute bottom-2 left-3 rounded-full bg-black/55 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.12em] text-[#ff8a3d] backdrop-blur">{p.focus}</span>
+              </div>
+              <div className="flex flex-1 flex-col p-4">
+                <h3 className="text-[15px] font-extrabold leading-tight text-white">{p.name}</h3>
+                <p className="mt-0.5 text-[12px] font-semibold text-[#ff8a3d]">{p.title}</p>
+                <p className="mt-2 text-[12.5px] leading-relaxed text-white/70">{p.about}</p>
+              </div>
+            </article>
+          ))}
         </div>
       </div>
     </Panel>
@@ -822,7 +961,7 @@ export default function HomeDashboard({ data, project }: { data: HomeDashboardDa
       <PageTitle section="Dashboard" title="HSE Department Overview" className="!mb-0" />
       <Hero data={data.hero} />
 
-      {/* HSE News + weather, Good Practices + Latest Incidents, then Tips of the day. */}
+      {/* HSE News + weather, Good Practices + Latest Incidents, Tips of the day, then the HSE leadership. */}
       <div className="grid gap-6 lg:grid-cols-12">
         {/* HSE News wider, the weather narrower beside it. */}
         <div className="flex min-w-0 lg:col-span-9">
@@ -840,6 +979,10 @@ export default function HomeDashboard({ data, project }: { data: HomeDashboardDa
 
         <div className="flex min-w-0 lg:col-span-12 [&>section]:flex-1">
           <TipsOfTheDay />
+        </div>
+
+        <div className="flex min-w-0 lg:col-span-12 [&>section]:flex-1">
+          <Leadership />
         </div>
       </div>
     </div>
