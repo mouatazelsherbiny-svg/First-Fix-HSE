@@ -868,45 +868,43 @@ function Leadership() {
   const lineup = ["arshad", "rasha", "soheb", "rabih", "moataz", "robert", "khalid"].map(by);
   // Distance from the centre: 0 = Director, 1 = beside him, 3 = the ends.
   const step = (i: number) => Math.abs(i - 3);
+  const heights = [330, 292, 264, 240];
   return (
     <Panel title="HSE Leadership" icon={<HardHat className="h-5 w-5 text-brand-orange" />} className="h-full">
       <div
-        className="relative overflow-hidden rounded-xl border border-white/[0.06] px-3 pb-5 pt-6 sm:px-5"
-        style={{ background: "radial-gradient(60% 70% at 50% 35%, rgba(243,111,36,0.16), transparent 70%), linear-gradient(180deg, rgba(255,255,255,0.02), rgba(0,0,0,0.25))" }}
+        className="relative overflow-hidden rounded-xl border border-white/[0.06] px-3 pb-6 pt-6 sm:px-5"
+        style={{ background: "radial-gradient(60% 70% at 50% 40%, rgba(243,111,36,0.18), transparent 70%), linear-gradient(180deg, rgba(255,255,255,0.02), rgba(0,0,0,0.25))" }}
       >
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-[1fr_1fr_1fr_1.45fr_1fr_1fr_1fr] lg:items-start lg:gap-3">
+        <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-[1fr_1fr_1fr_1.35fr_1fr_1fr_1fr] lg:gap-x-2">
           {lineup.map((p, i) => {
             const lead = step(i) === 0;
+            const h = heights[step(i)];
             return (
               <article
                 key={p.id}
                 className={`group flex flex-col items-center text-center ${lead ? "order-first col-span-2 sm:col-span-3 lg:order-none lg:col-span-1" : ""}`}
+                style={{ zIndex: 10 - step(i) }}
               >
-                {/* Everyone stands on the same floor: the photos line up at the bottom. */}
-                <div className="flex w-full items-end justify-center lg:h-[300px]">
-                <div
-                  className={`relative w-full overflow-hidden rounded-2xl border transition duration-300 group-hover:-translate-y-1 ${
-                    lead
-                      ? "max-w-[225px] border-brand-orange/80 shadow-[0_0_0_3px_rgba(243,111,36,0.25),0_25px_50px_-15px_rgba(243,111,36,0.55)]"
-                      : "border-white/10 shadow-[0_18px_35px_-18px_rgba(0,0,0,0.9)] group-hover:border-brand-orange/60"
+                {/* Standing figure: no frame, everyone on the same floor, the nearest to the Director in front. */}
+                <div className="relative w-full" style={{ height: 330 }}>
+                  <div className="pointer-events-none absolute bottom-0 left-1/2 h-4 -translate-x-1/2 rounded-[50%] bg-black/60 blur-md" style={{ width: lead ? 220 : 150 }} />
+                  {lead && <div className="pointer-events-none absolute bottom-0 left-1/2 h-40 w-56 -translate-x-1/2 rounded-full bg-brand-orange/25 blur-3xl" />}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={`/brand/leaders/${p.id}.png`}
+                    alt={p.name}
+                    className="absolute bottom-0 left-1/2 w-auto max-w-none -translate-x-1/2 object-contain transition duration-300 group-hover:-translate-y-1 group-hover:[filter:drop-shadow(0_0_14px_rgba(243,111,36,0.6))]"
+                    style={{ height: lead ? 330 : h * 0.86, filter: "drop-shadow(0 12px 14px rgba(0,0,0,0.55))", WebkitMaskImage: "linear-gradient(to bottom, #000 78%, transparent 100%)", maskImage: "linear-gradient(to bottom, #000 78%, transparent 100%)" }}
+                  />
+                </div>
+                <span
+                  className={`-mt-1 rounded-full px-2.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.12em] ${
+                    lead ? "bg-brand-orange text-white" : "bg-white/[0.07] text-[#ff8a3d]"
                   }`}
-                  style={lead ? undefined : { maxWidth: `${[0, 205, 185, 168][step(i)]}px` }}
                 >
-                  <div className="relative aspect-[3/4]">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={`/brand/leaders/${p.id}.jpg`} alt={p.name} className="absolute inset-0 h-full w-full object-cover object-top" />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
-                    <span
-                      className={`absolute bottom-2 left-1/2 max-w-[92%] -translate-x-1/2 truncate rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.12em] ${
-                        lead ? "bg-brand-orange text-white" : "bg-black/60 text-[#ff8a3d] backdrop-blur"
-                      }`}
-                    >
-                      {p.focus}
-                    </span>
-                  </div>
-                </div>
-                </div>
-                <div className={`mt-3 ${lead ? "max-w-[260px]" : "max-w-[205px]"}`}>
+                  {p.focus}
+                </span>
+                <div className={`mt-2 ${lead ? "max-w-[260px]" : "max-w-[190px]"}`}>
                   <h3 className={`font-extrabold leading-tight text-white ${lead ? "text-lg" : "text-[13.5px]"}`}>{p.name}</h3>
                   <p className={`mt-0.5 font-semibold text-[#ff8a3d] ${lead ? "text-sm" : "text-[11.5px]"}`}>{p.title}</p>
                   <p className={`mt-1.5 leading-relaxed text-white/65 ${lead ? "text-[13px]" : "text-[11.5px]"}`}>{p.about}</p>
