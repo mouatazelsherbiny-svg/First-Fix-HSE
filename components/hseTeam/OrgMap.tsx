@@ -10,7 +10,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, FolderOpen, MapPin, Maximize2, Minus, Phone, Plus, Search, UsersRound, type LucideIcon } from "lucide-react";
+import { ChevronDown, FolderOpen, Mail, MapPin, Maximize2, Minus, Phone, Plus, Search, UsersRound, type LucideIcon } from "lucide-react";
 import { SEARCH_INPUT } from "@/components/charts/InjuryStyle";
 import { DIRECTOR_REPORTS, HSE_DIRECTOR, REGIONAL_HSEM_ID, REGIONAL_TEAM, type OrgPerson } from "@/lib/orgChart";
 
@@ -290,7 +290,7 @@ export default function OrgMap() {
   };
 
   const q = query.trim().toLowerCase();
-  const results = q ? all.filter((n) => [n.name, n.title, n.person?.phone ?? "", n.parent?.name ?? ""].some((v) => v.toLowerCase().includes(q))).slice(0, 8) : [];
+  const results = q ? all.filter((n) => [n.name, n.title, n.person?.phone ?? "", n.person?.email ?? "", n.parent?.name ?? ""].some((v) => v.toLowerCase().includes(q))).slice(0, 8) : [];
 
   const detail = picked ?? root;
   const level = picked ? Math.min(picked.depth + (picked.children.length ? 1 : 0), LEVELS.length - 1) : 0;
@@ -456,6 +456,11 @@ export default function OrgMap() {
           {detail.person?.phone && (
             <a href={`tel:${detail.person.phone.replace(/\s/g, "")}`} className="mt-2 inline-flex items-center gap-2 text-sm text-white/80 hover:text-white">
               <Phone className="h-4 w-4 text-[#f36f24]" /> {detail.person.phone}
+            </a>
+          )}
+          {detail.person?.email && (
+            <a href={`mailto:${detail.person.email}`} className="mt-1.5 flex items-center gap-2 break-all text-sm text-white/80 hover:text-white">
+              <Mail className="h-4 w-4 shrink-0 text-[#f36f24]" /> {detail.person.email}
             </a>
           )}
           {detail.children.length > 0 && (

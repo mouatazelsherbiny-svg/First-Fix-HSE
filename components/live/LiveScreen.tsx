@@ -12,8 +12,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { montserrat } from "@/lib/fonts";
 import CityScene, { type Bubble } from "@/components/live/CityScene";
 import SiteScene from "@/components/live/SiteScene";
-import { REGIONAL_TEAM, type OrgPerson } from "@/lib/orgChart";
-import { supabase } from "@/lib/supabaseClient";
+import { REGIONAL_TEAM } from "@/lib/orgChart";
 import { useLiveCity, type LiveEvent, type LiveProject } from "@/lib/useLiveCity";
 
 
@@ -47,13 +46,6 @@ export default function LiveScreen() {
   const [pinned, setPinned] = useState<string | null>(null);
   const [fs, setFs] = useState(false);
   const replay = useRef(0);
-  const [users, setUsers] = useState<{ full_name: string | null; email: string | null }[]>([]);
-  useEffect(() => {
-    supabase
-      .from("profiles")
-      .select("full_name, email")
-      .then(({ data }) => setUsers((data as { full_name: string | null; email: string | null }[]) ?? []));
-  }, []);
 
   // ---- Mouse-wheel zoom on the city; zooming into a building goes inside its office.
   const MAX_K = 4;
@@ -238,8 +230,8 @@ export default function LiveScreen() {
     const n = (kind: LiveEvent["kind"]) => mine.filter((e) => e.kind === kind).length;
     return { reports: n("checklist"), observations: n("observation"), good: n("good"), permits: n("permit"), lsr: n("lsr"), incidents: n("incident") };
   }, [focus, city.today, city.events]);
-  const manager = focus ? REGIONAL_TEAM.find((p) => p.id === HSE_MANAGER_ID[focus.name]) ?? null : null;
-  const managerEmail = manager ? emailFor(manager, users) : null;
+  const manager = focus ? HSE_MANAGER[focus.name] ?? null : null;
+  const managerPhoto = manager ? photoOf(manager) : null;
   const ticker = useMemo(() => buildTicker(city.events, projects), [city.events, projects]);
   const top = breaking[0];
 
@@ -383,15 +375,20 @@ export default function LiveScreen() {
             <p className="truncate text-[1.4vh] font-bold uppercase tracking-[0.2em] text-[#4ade80]">HSE Manager · {focus.name}</p>
             {manager ? (
               <div className="mt-[1.6vh] flex items-center gap-[1.2vw]">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={manager.photoUrl} alt="" className="h-[13vh] w-[13vh] shrink-0 rounded-full border-4 border-[#22c55e]/70 object-cover" />
+                {managerPhoto ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={managerPhoto} alt="" className="h-[13vh] w-[13vh] shrink-0 rounded-full border-4 border-[#22c55e]/70 object-cover" />
+                ) : (
+                  <div className="grid h-[13vh] w-[13vh] shrink-0 place-items-center rounded-full border-4 border-[#22c55e]/70 bg-white/10 text-[5vh] font-black">{manager.name[0]}</div>
+                )}
                 <div className="min-w-0">
                   <p className="text-[3vh] font-black leading-tight">{manager.name}</p>
-                  <p className="mt-[0.6vh] break-all text-[1.7vh] text-white/80">{managerEmail ?? "Email not on file"}</p>
+                  <p className="mt-[0.6vh] text-[1.9vh] font-bold text-white/90">{manager.phone}</p>
+                  <p className="mt-[0.4vh] break-all text-[1.7vh] text-white/80">{manager.email}</p>
                 </div>
               </div>
             ) : (
-              <p className="mt-[1.6vh] text-[1.8vh] text-white/60">No HSE manager listed for this project on the org chart.</p>
+              <p className="mt-[1.6vh] text-[1.8vh] text-white/60">No HSE manager listed for this project.</p>
             )}
           </div>
         )}
@@ -467,27 +464,35 @@ export default function LiveScreen() {
   );
 }
 
-/** The HSE manager of each project on the org chart (lib/orgChart.ts). */
-const HSE_MANAGER_ID: Record<string, string> = {
-  ADF: "adf", "Al-Qiddya Hotels": "qiddiya", "Diriyah Square": "dsq", "Exhibition Centre": "exhibition", "KKIA (AUP)": "kkia", "KKIA (SILZ)": "kkia",
-  KSP: "ksp", "Six Sense": "six-senses", MISK: "misk", RCRC: "rcrc-kap", KSKD: "kskd", ROSEWOOD: "rosewood", WELLNESS: "wellness",
-  "Al-Arab Hospital": "alarab", SEVEN: "seven-makkah", Oceanarium: "jcd", "Al-Madinah": "madinah-airport", P06: "p06", P09: "p09",
+/** HSE project managers and their contacts (HSE contact list, Dec 2026). */
+type Contact = { name: string; email: string; phone: string };
+const C = (name: string, email: string, phone: string): Contact => ({ name, email: `${email}@firstfix-ksa.com`, phone });
+const WALID = C("Walid Abuagla", "wabuagla", "054 068 6783");
+const KHALED = C("Khaled Albedaiwi", "kalbedaiwi", "056 408 0004");
+const MUSA = C("Ajmed Musa", "amusa", "058 143 2156");
+const ALAM = C("Mohammad Alam", "mnalam", "059 508 1303");
+const ALTOFEL = C("Altofel Alzahrany", "aalzahrany", "055 202 9720");
+/** Each project on the live screen → its HSE manager. */
+const HSE_MANAGER: Record<string, Contact> = {
+  MISK: C("Langton Joseph", "ljoseph", "050 422 8701"),
+  KKIA: KHALED, "KKIA (AUP)": KHALED, "KKIA (SILZ)": KHALED, "Six Sense": KHALED,
+  KSP: C("Ali Shawky Elzekaity", "aelzekaity", "056 677 3639"),
+  RCRC: C("Ahmed Jaidi", "ajaidi", "055 109 6568"),
+  "Diriyah Square": C("Mohammed Aquib Shaikh", "maquib", "059 996 8126"),
+  "Al-Qiddya Hotels": C("Abid Khan Gul Khitab", "akhitab", "059 653 3550"),
+  ADF: WALID,
+  "Exhibition Centre": C("Haissam El Chaar", "helchaar", "056 698 6644"),
+  KSKD: C("Azmat Khan", "a.zkhan", "054 718 1782"),
+  P06: MUSA, P09: MUSA,
+  ROSEWOOD: ALAM, WELLNESS: ALAM,
+  CEER: ALTOFEL, Oceanarium: ALTOFEL,
+  "Al-Arab Hospital": C("Moataz El Sherbiny", "Melsherbiny", "053 027 5132"),
+  "Al-Madinah": C("Mohamad Saade Tabikh", "mtabikh", "050 032 4886"),
+  SEVEN: C("Albaraa Waked", "awaked", "056 165 8266"),
 };
-const squash = (n: string) => n.toLowerCase().replace(/[^a-z]/g, "");
-/** The manager's sign-in email, matched by name against the app's users. */
-function emailFor(person: OrgPerson, users: { full_name: string | null; email: string | null }[]) {
-  const words = person.name.toLowerCase().split(/\s+/).filter(Boolean);
-  const first = words[0];
-  const whole = squash(person.name);
-  const hit = users.find((u) => {
-    const n = squash(u.full_name ?? "");
-    if (!n || !u.email) return false;
-    if (n === whole || n.includes(whole) || whole.includes(n)) return true;
-    // First name plus the last name (spaces and spelling of joins aside).
-    return (u.full_name ?? "").toLowerCase().startsWith(first) && n.endsWith(squash(words[words.length - 1]));
-  });
-  return hit?.email ?? null;
-}
+const digits = (t: string) => t.replace(/\D/g, "");
+/** The manager's photo from the org chart, matched by phone number. */
+const photoOf = (c: Contact) => REGIONAL_TEAM.find((p) => digits(p.phone ?? "") === digits(c.phone))?.photoUrl ?? null;
 
 type TickerItem = { id: string; project: string; title: string; detail: string; tone: LiveEvent["tone"]; at: string };
 
