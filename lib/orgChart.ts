@@ -73,7 +73,7 @@ export const REGIONAL_TEAM: OrgPerson[] = [
   { id: "wellness", name: "Mohammad Alam", title: "Wellness Integrative", phone: "059 508 1303", email: "mnalam@firstfix-ksa.com", photoUrl: teamPhoto("wellness"), group: "Amaala Projects" },
 
   // Jeddah / Makkah region
-  { id: "alarab", name: "Moataz Elsherbiny", title: "Alarab Hospital", phone: "053 027 5132", email: "Melsherbiny@firstfix-ksa.com", photoUrl: teamPhoto("alarab"), group: "Jeddah / Makkah" },
+  { id: "alarab", name: "Moataz Elsherbiny", title: "Alarab Hospital", phone: "053 027 5132", email: "Melsherbiny@firstfix-ksa.com", photoUrl: "/brand/team/alarab-moataz.jpg", group: "Jeddah / Makkah" },
   { id: "seven-makkah", name: "Albaraa Waked", title: "SEVEN Makkah", phone: "056 165 8266", email: "awaked@firstfix-ksa.com", photoUrl: teamPhoto("seven-makkah"), group: "Jeddah / Makkah" },
   { id: "jcd", name: "Altofel Alzaharani", title: "JCD Oceanarium", phone: "055 202 9720", email: "aalzahrany@firstfix-ksa.com", photoUrl: teamPhoto("jcd"), group: "Jeddah / Makkah" },
 
