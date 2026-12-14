@@ -855,49 +855,65 @@ function TipsOfTheDay() {
 const LEADERSHIP: { id: string; name: string; title: string; focus: string; about: string }[] = [
   { id: "rabih", name: "Rabih El Chaar", title: "HSSE Director", focus: "Strategy & Leadership", about: "Leads the HSSE strategy across every region and sets the standard that everyone goes home safe, every day." },
   { id: "soheb", name: "Soheb Fessl Alhassan", title: "Regional HSE Manager", focus: "Performance", about: "Drives HSE performance across all projects, aligning every site team with one standard and clear targets." },
-  { id: "rasha", name: "Rasha Issam Al Souki", title: "HSE Coordinator", focus: "Documentation & Reporting", about: "Keeps HSE records, reports and documents accurate and on time, so every decision rests on reliable information." },
-  { id: "moataz", name: "Moataz Ahmed Elsherbiny", title: "HSE Data Analysis Manager", focus: "Data & Digital Systems", about: "Builds the department's digital HSE systems and turns site data into dashboards and insights that guide action." },
-  { id: "arshad", name: "Arshad Hussain Pathan", title: "HSE Training Manager", focus: "Training & Competence", about: "Plans and delivers HSE training on every site — from induction to specialist certification — building a competent workforce." },
+  { id: "rasha", name: "Rasha Issam Al Souki", title: "HSE Coordinator", focus: "Documentation", about: "Keeps HSE records, reports and documents accurate and on time, so every decision rests on reliable information." },
+  { id: "moataz", name: "Moataz Ahmed Elsherbiny", title: "HSE Data Analysis Manager", focus: "Data & Digital", about: "Builds the department's digital HSE systems and turns site data into dashboards and insights that guide action." },
+  { id: "arshad", name: "Arshad Hussain Pathan", title: "HSE Training Manager", focus: "Training", about: "Plans and delivers HSE training on every site — from induction to specialist certification — building a competent workforce." },
   { id: "robert", name: "Robert Jayson Maglonzo", title: "HSE Coordinator / Team Leader", focus: "Coordination", about: "Leads the coordination team, keeping reports, permits and project records organised and consistent across projects." },
-  { id: "khalid", name: "Khalid Turki M Alharthi", title: "Security & Compliance Manager", focus: "Security & Compliance", about: "Oversees site security and regulatory compliance, making sure every project meets legal and client requirements." },
+  { id: "khalid", name: "Khalid Turki M Alharthi", title: "Security & Compliance Manager", focus: "Compliance", about: "Oversees site security and regulatory compliance, making sure every project meets legal and client requirements." },
 ];
 
 function Leadership() {
-  const [lead, ...team] = LEADERSHIP;
+  // The Director stands in the middle, the team around him: nearest beside him, then outwards.
+  const by = (id: string) => LEADERSHIP.find((p) => p.id === id)!;
+  const lineup = ["arshad", "rasha", "soheb", "rabih", "moataz", "robert", "khalid"].map(by);
+  // Distance from the centre: 0 = Director, 1 = beside him, 3 = the ends.
+  const step = (i: number) => Math.abs(i - 3);
   return (
     <Panel title="HSE Leadership" icon={<HardHat className="h-5 w-5 text-brand-orange" />} className="h-full">
-      <div className="grid gap-4 lg:grid-cols-12">
-        {/* The Director, larger */}
-        <article className="group relative overflow-hidden rounded-xl border border-white/[0.08] bg-white/[0.03] lg:col-span-3">
-          <div className="relative aspect-[3/4] overflow-hidden lg:aspect-auto lg:h-full lg:min-h-[420px]">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={`/brand/leaders/${lead.id}.jpg`} alt={lead.name} className="absolute inset-0 h-full w-full object-cover object-top transition duration-500 group-hover:scale-[1.03]" />
-            <div className="absolute inset-0 bg-gradient-to-t from-black via-black/40 to-transparent" />
-            <div className="absolute inset-x-0 bottom-0 p-5">
-              <span className="inline-block rounded-full bg-brand-orange px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.14em] text-white">{lead.focus}</span>
-              <h3 className="mt-2 text-xl font-extrabold leading-tight text-white">{lead.name}</h3>
-              <p className="text-sm font-semibold text-[#ff8a3d]">{lead.title}</p>
-              <p className="mt-2 text-[13px] leading-relaxed text-white/80">{lead.about}</p>
-            </div>
-          </div>
-        </article>
-        {/* The core team */}
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:col-span-9">
-          {team.map((p) => (
-            <article key={p.id} className="group flex flex-col overflow-hidden rounded-xl border border-white/[0.08] bg-white/[0.03] transition hover:border-brand-orange/60">
-              <div className="relative aspect-[4/3] overflow-hidden">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={`/brand/leaders/${p.id}.jpg`} alt={p.name} className="absolute inset-0 h-full w-full object-cover object-top transition duration-500 group-hover:scale-[1.04]" />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-transparent to-transparent" />
-                <span className="absolute bottom-2 left-3 rounded-full bg-black/55 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.12em] text-[#ff8a3d] backdrop-blur">{p.focus}</span>
-              </div>
-              <div className="flex flex-1 flex-col p-4">
-                <h3 className="text-[15px] font-extrabold leading-tight text-white">{p.name}</h3>
-                <p className="mt-0.5 text-[12px] font-semibold text-[#ff8a3d]">{p.title}</p>
-                <p className="mt-2 text-[12.5px] leading-relaxed text-white/70">{p.about}</p>
-              </div>
-            </article>
-          ))}
+      <div
+        className="relative overflow-hidden rounded-xl border border-white/[0.06] px-3 pb-5 pt-6 sm:px-5"
+        style={{ background: "radial-gradient(60% 70% at 50% 35%, rgba(243,111,36,0.16), transparent 70%), linear-gradient(180deg, rgba(255,255,255,0.02), rgba(0,0,0,0.25))" }}
+      >
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-[1fr_1fr_1fr_1.45fr_1fr_1fr_1fr] lg:items-start lg:gap-3">
+          {lineup.map((p, i) => {
+            const lead = step(i) === 0;
+            return (
+              <article
+                key={p.id}
+                className={`group flex flex-col items-center text-center ${lead ? "order-first col-span-2 sm:col-span-3 lg:order-none lg:col-span-1" : ""}`}
+              >
+                {/* Everyone stands on the same floor: the photos line up at the bottom. */}
+                <div className="flex w-full items-end justify-center lg:h-[300px]">
+                <div
+                  className={`relative w-full overflow-hidden rounded-2xl border transition duration-300 group-hover:-translate-y-1 ${
+                    lead
+                      ? "max-w-[225px] border-brand-orange/80 shadow-[0_0_0_3px_rgba(243,111,36,0.25),0_25px_50px_-15px_rgba(243,111,36,0.55)]"
+                      : "border-white/10 shadow-[0_18px_35px_-18px_rgba(0,0,0,0.9)] group-hover:border-brand-orange/60"
+                  }`}
+                  style={lead ? undefined : { maxWidth: `${[0, 205, 185, 168][step(i)]}px` }}
+                >
+                  <div className="relative aspect-[3/4]">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={`/brand/leaders/${p.id}.jpg`} alt={p.name} className="absolute inset-0 h-full w-full object-cover object-top" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
+                    <span
+                      className={`absolute bottom-2 left-1/2 max-w-[92%] -translate-x-1/2 truncate rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.12em] ${
+                        lead ? "bg-brand-orange text-white" : "bg-black/60 text-[#ff8a3d] backdrop-blur"
+                      }`}
+                    >
+                      {p.focus}
+                    </span>
+                  </div>
+                </div>
+                </div>
+                <div className={`mt-3 ${lead ? "max-w-[260px]" : "max-w-[205px]"}`}>
+                  <h3 className={`font-extrabold leading-tight text-white ${lead ? "text-lg" : "text-[13.5px]"}`}>{p.name}</h3>
+                  <p className={`mt-0.5 font-semibold text-[#ff8a3d] ${lead ? "text-sm" : "text-[11.5px]"}`}>{p.title}</p>
+                  <p className={`mt-1.5 leading-relaxed text-white/65 ${lead ? "text-[13px]" : "text-[11.5px]"}`}>{p.about}</p>
+                </div>
+              </article>
+            );
+          })}
         </div>
       </div>
     </Panel>
