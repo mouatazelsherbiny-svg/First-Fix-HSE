@@ -19,7 +19,7 @@ import ProtectedRoute from "@/components/ProtectedRoute";
 import { supabase } from "@/lib/supabaseClient";
 import { usePrivatePage } from "@/lib/usePrivatePage";
 import { useAuth } from "@/context/AuthContext";
-import { dancingScript, montserrat } from "@/lib/fonts";
+import { montserrat } from "@/lib/fonts";
 
 export default function TeamInsightsPage() {
   return (
@@ -66,18 +66,18 @@ type Person = {
 // Look
 // ---------------------------------------------------------------------------
 
-const ROSE = "#e8507f";
-const ROSE_SOFT = "#f9a8c4";
-const PLUM = "#6b2d5c";
-const LILAC = "#a78bfa";
-const PEACH = "#fdba8c";
-const MINT = "#7dd3b0";
+const ROSE = "#f36f24";
+const ROSE_SOFT = "#ffb27a";
+const PLUM = "#f4f4f5";
+const LILAC = "#60a5fa";
+const PEACH = "#fbbf24";
+const MINT = "#34d399";
 const GOLD = "#d9a441";
-const INK = "#3b1f33";
-const PALETTE = [ROSE, LILAC, PEACH, MINT, "#f472b6", "#c4b5fd", GOLD, "#93c5fd", "#fda4af", "#86efac", "#fcd34d", "#d8b4fe"];
+const INK = "#f4f4f5";
+const PALETTE = [ROSE, LILAC, PEACH, MINT, "#60a5fa", "#94a3b8", GOLD, "#93c5fd", "#2dd4bf", "#86efac", "#fcd34d", "#fb7185"];
 
-const CARD = "rounded-[26px] border border-[#f6d3e0] bg-white/80 shadow-[0_18px_40px_-22px_rgba(190,60,120,0.45)] backdrop-blur";
-const H2 = "flex items-center gap-2 text-[15px] font-extrabold tracking-wide text-[#6b2d5c]";
+const CARD = "rounded-[26px] border border-[#2e2e35] bg-[#17171b] shadow-[0_18px_40px_-22px_rgba(0,0,0,0.7)] backdrop-blur";
+const H2 = "flex items-center gap-2 text-[15px] font-extrabold tracking-wide text-[#f4f4f5]";
 
 const SAR = (n: number) => `${Math.round(n).toLocaleString("en-US")} SAR`;
 const K = (n: number) => (Math.abs(n) >= 1_000_000 ? `${(n / 1_000_000).toFixed(2)}M` : Math.abs(n) >= 10_000 ? `${Math.round(n / 1000)}K` : Math.round(n).toLocaleString("en-US"));
@@ -230,22 +230,21 @@ function LockScreen({ info, idle, onOpen }: { info: LockInfo; idle: boolean; onO
   };
 
   const input =
-    "w-full rounded-2xl border border-[#f6c6d8] bg-white px-4 py-3 text-[15px] text-[#3b1f33] outline-none placeholder:text-[#c79bb5] focus:ring-4 focus:ring-[#f9a8c4]/50";
+    "w-full rounded-2xl border border-[#34343c] bg-[#1d1d22] px-4 py-3 text-[15px] text-[#f4f4f5] outline-none placeholder:text-[#71717a] focus:ring-4 focus:ring-[#ffb27a]/50";
   return (
     <div
       className={`${montserrat.className} relative -m-4 grid min-h-[85vh] place-items-center overflow-hidden p-4 sm:-m-6`}
       style={{
         background:
-          "radial-gradient(700px 400px at 10% 10%, #ffe4ee 0%, transparent 60%), radial-gradient(700px 400px at 90% 20%, #efe7ff 0%, transparent 60%), #fff8fb",
+          "radial-gradient(700px 400px at 10% 10%, #2a1a10 0%, transparent 60%), radial-gradient(700px 400px at 90% 20%, #14161d 0%, transparent 60%), #0c0c0e",
       }}
     >
-      <Petals />
       <form onSubmit={submit} className={`relative z-10 w-full max-w-md p-8 text-center ${CARD}`}>
-        <span className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-gradient-to-br from-[#f9a8c4] to-[#c4b5fd] text-white shadow-lg">
+        <span className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-gradient-to-br from-[#f36f24] to-[#ff8a3d] text-white shadow-lg">
           <LockKeyhole className="h-7 w-7" />
         </span>
-        <p className={`${dancingScript.className} mt-4 text-[40px] leading-none text-[#e8507f]`}>{creating ? `Welcome${first ? ", " + first : ""}` : `Hello again${first ? ", " + first : ""}`}</p>
-        <p className="mt-3 text-[14px] text-[#6b2d5c]">
+        <p className={`mt-4 text-[26px] font-black leading-none text-[#f36f24]`}>{creating ? `Welcome${first ? ", " + first : ""}` : `Hello again${first ? ", " + first : ""}`}</p>
+        <p className="mt-3 text-[14px] text-[#f4f4f5]">
           {creating
             ? "Create your own password for this page. It’s needed every time you open it."
             : idle
@@ -257,20 +256,20 @@ function LockScreen({ info, idle, onOpen }: { info: LockInfo; idle: boolean; onO
           {creating && (
             <input type={show ? "text" : "password"} value={pw2} onChange={(e) => setPw2(e.target.value)} placeholder="Repeat the password" autoComplete="new-password" className={input} />
           )}
-          <label className="flex items-center gap-2 text-[12px] font-semibold text-[#8a5a7a]">
-            <input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} className="accent-[#e8507f]" /> Show password
+          <label className="flex items-center gap-2 text-[12px] font-semibold text-[#a1a1aa]">
+            <input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} className="accent-[#f36f24]" /> Show password
           </label>
         </div>
-        {err && <p className="mt-3 text-[13px] font-bold text-[#e11d48]">{err}</p>}
+        {err && <p className="mt-3 text-[13px] font-bold text-[#ef4444]">{err}</p>}
         <button
           type="submit"
           disabled={busy}
-          className="mt-6 w-full rounded-2xl bg-gradient-to-r from-[#e8507f] to-[#b45ad6] py-3 text-[15px] font-extrabold text-white shadow-lg disabled:opacity-60"
+          className="mt-6 w-full rounded-2xl bg-gradient-to-r from-[#f36f24] to-[#ff8a3d] py-3 text-[15px] font-extrabold text-white shadow-lg disabled:opacity-60"
         >
           {busy ? "Opening…" : creating ? "Create password & open" : "Open"}
         </button>
         {creating && (
-          <p className="mt-4 text-[11px] leading-relaxed text-[#8a5a7a]">
+          <p className="mt-4 text-[11px] leading-relaxed text-[#a1a1aa]">
             Keep it somewhere safe. If it’s ever forgotten, it can be reset by the system owner.
           </p>
         )}
@@ -327,10 +326,14 @@ function Insights({ dash, updated, onLock }: { dash: Dash; updated: string | nul
       })()
     : dash.saudization;
   const saudiGap = Math.max(0, sz.target - sz.directSaudi);
-  const contracts60 = active.filter((p) => {
+  const contracts90 = active.filter((p) => {
     const d = daysTo(p.contractEnd);
-    return d !== null && d <= 60;
+    return d !== null && d <= 90;
   });
+  const endWithin = (iso: string | null) => {
+    const d = daysTo(iso);
+    return d !== null && (endWin === 0 || d <= endWin * 30);
+  };
   const iqamaDue = active.filter((p) => {
     const d = daysTo(p.iqamaEnd);
     return d !== null && d <= 30;
@@ -517,7 +520,7 @@ function Insights({ dash, updated, onLock }: { dash: Dash; updated: string | nul
     },
     {
       icon: Heart,
-      tone: "#f472b6",
+      tone: "#60a5fa",
       text: (
         <>
           The increment list ({increments.length} people) would cost <b>{SAR(incCost)}</b> a month — an average raise of{" "}
@@ -538,6 +541,7 @@ function Insights({ dash, updated, onLock }: { dash: Dash; updated: string | nul
     });
   }
 
+  const [endWin, setEndWin] = useState(3); // months; 0 = every contract with a date
   const [tab, setTab] = useState<"team" | "stars" | "renewals" | "increments" | "leaving">("team");
 
   return (
@@ -546,29 +550,28 @@ function Insights({ dash, updated, onLock }: { dash: Dash; updated: string | nul
       style={{
         color: INK,
         background:
-          "radial-gradient(900px 500px at 0% 0%, #ffe4ee 0%, transparent 60%), radial-gradient(800px 500px at 100% 10%, #efe7ff 0%, transparent 60%), radial-gradient(700px 500px at 50% 100%, #fff1e6 0%, transparent 60%), #fff8fb",
+          "radial-gradient(900px 500px at 0% 0%, #2a1a10 0%, transparent 60%), radial-gradient(800px 500px at 100% 10%, #14161d 0%, transparent 60%), radial-gradient(700px 500px at 50% 100%, #1d150f 0%, transparent 60%), #0c0c0e",
       }}
     >
-      <Petals />
 
       {/* ---- Hello ---- */}
       <header className="relative z-10 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className={`${dancingScript.className} text-[44px] leading-none text-[#e8507f] sm:text-[56px]`}>Hello, {first}</p>
-          <h1 className="mt-2 text-2xl font-black tracking-tight text-[#6b2d5c] sm:text-3xl">HSE Team Insights</h1>
-          <p className="mt-1 text-sm text-[#8a5a7a]">
+          <p className={`text-sm font-extrabold uppercase tracking-[0.25em] text-[#f36f24]`}>Hello, {first}</p>
+          <h1 className="mt-2 text-2xl font-black tracking-tight text-[#f4f4f5] sm:text-3xl">HSE Team Insights</h1>
+          <p className="mt-1 text-sm text-[#a1a1aa]">
             From <b>{dash.source.file}</b> · data as of {fmtDate(dash.source.asOf)}
             {updated ? ` · loaded ${fmtDate(updated)}` : ""}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <label className="flex items-center gap-2 rounded-full border border-[#f6c6d8] bg-white px-4 py-1.5 text-xs font-extrabold text-[#a0306a] shadow-sm">
+          <label className="flex items-center gap-2 rounded-full border border-[#34343c] bg-[#1d1d22] px-4 py-1.5 text-xs font-extrabold text-[#ff8a3d] shadow-sm">
             <Flower2 className="h-4 w-4" />
             PROJECT
             <select
               value={proj}
               onChange={(e) => setProj(e.target.value)}
-              className="rounded-full bg-[#fdeef4] px-3 py-1 text-[13px] font-bold text-[#6b2d5c] outline-none focus:ring-2 focus:ring-[#f9a8c4]"
+              className="rounded-full bg-[#1f1f24] px-3 py-1 text-[13px] font-bold text-[#f4f4f5] outline-none focus:ring-2 focus:ring-[#ffb27a]"
             >
               <option value="">All projects</option>
               {projectList.map((p) => (
@@ -578,11 +581,11 @@ function Insights({ dash, updated, onLock }: { dash: Dash; updated: string | nul
               ))}
             </select>
           </label>
-          <span className="flex items-center gap-2 rounded-full border border-[#f6c6d8] bg-white/80 px-4 py-2 text-xs font-bold text-[#a0306a] shadow-sm">
+          <span className="flex items-center gap-2 rounded-full border border-[#34343c] bg-[#17171b] px-4 py-2 text-xs font-bold text-[#ff8a3d] shadow-sm">
             <LockKeyhole className="h-4 w-4" />
             Private · locks after 10 min idle
           </span>
-          <button type="button" onClick={onLock} className="rounded-full bg-gradient-to-r from-[#e8507f] to-[#b45ad6] px-4 py-2 text-xs font-extrabold text-white shadow-md">
+          <button type="button" onClick={onLock} className="rounded-full bg-gradient-to-r from-[#f36f24] to-[#ff8a3d] px-4 py-2 text-xs font-extrabold text-white shadow-md">
             Lock now
           </button>
         </div>
@@ -601,18 +604,18 @@ function Insights({ dash, updated, onLock }: { dash: Dash; updated: string | nul
           tint={GOLD}
           ring={proj ? sz.directSaudi / sz.directTotal : sz.directSaudi / sz.target}
         />
-        <Kpi icon={CalendarClock} label="Contracts ≤ 60 days" value={String(contracts60.length)} sub="need a decision" tint={PEACH} />
-        <Kpi icon={IdCard} label="Iqama ≤ 30 days" value={String(iqamaDue.length)} sub="expired or due" tint="#f472b6" />
+        <Kpi icon={CalendarClock} label="Contracts ≤ 90 days" value={String(contracts90.length)} sub="need a decision" tint={PEACH} />
+        <Kpi icon={IdCard} label="Iqama ≤ 30 days" value={String(iqamaDue.length)} sub="expired or due" tint="#60a5fa" />
       </section>
 
       {/* ---- Insights ---- */}
       <section className={`relative z-10 mt-6 p-6 ${CARD}`}>
         <h2 className={H2}>
-          <Lightbulb className="h-5 w-5 text-[#e8507f]" /> What the numbers say
+          <Lightbulb className="h-5 w-5 text-[#f36f24]" /> What the numbers say
         </h2>
         <div className="mt-4 grid gap-3 md:grid-cols-2">
           {insights.map((it, i) => (
-            <div key={i} className="flex gap-3 rounded-2xl border border-[#f7dbe6] bg-gradient-to-br from-white to-[#fff4f8] p-4 text-[14px] leading-relaxed">
+            <div key={i} className="flex gap-3 rounded-2xl border border-[#2e2e35] bg-gradient-to-br from-[#1b1b20] to-[#141417] p-4 text-[14px] leading-relaxed">
               <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full" style={{ background: it.tone + "33", color: it.tone }}>
                 <it.icon className="h-5 w-5" />
               </span>
@@ -626,7 +629,7 @@ function Insights({ dash, updated, onLock }: { dash: Dash; updated: string | nul
       <section className="relative z-10 mt-6 grid gap-6 lg:grid-cols-2">
         <div className={`p-6 ${CARD}`}>
           <h2 className={H2}>
-            <TrendingDown className="h-5 w-5 text-[#7dd3b0]" /> Payroll journey (per month{proj ? " · all projects" : ""})
+            <TrendingDown className="h-5 w-5 text-[#34d399]" /> Payroll journey (per month{proj ? " · all projects" : ""})
           </h2>
           <div className="mt-4 space-y-2.5">
             {journey.map(([phase, label, v], i) => {
@@ -634,11 +637,11 @@ function Insights({ dash, updated, onLock }: { dash: Dash; updated: string | nul
               const col = kind === "total" ? PLUM : kind === "out" ? MINT : PEACH;
               return (
                 <div key={i} className="grid grid-cols-[190px_1fr_70px] items-center gap-3 text-[13px]">
-                  <span className="truncate font-semibold text-[#6b2d5c]">
-                    {phase ? <span className="mr-1 text-[#e8507f]">{phase.replace("FF Employees", "")}</span> : null}
+                  <span className="truncate font-semibold text-[#f4f4f5]">
+                    {phase ? <span className="mr-1 text-[#f36f24]">{phase.replace("FF Employees", "")}</span> : null}
                     {label.replace(/\s+/g, " ").replace("HSE Payroll 2025", "Payroll 2025")}
                   </span>
-                  <span className="h-3.5 overflow-hidden rounded-full bg-[#fbe9f0]">
+                  <span className="h-3.5 overflow-hidden rounded-full bg-[#1f1f24]">
                     <span className="block h-full rounded-full" style={{ width: `${(v / start) * 100}%`, background: col }} />
                   </span>
                   <span className="text-right font-bold tabular-nums">
@@ -662,7 +665,7 @@ function Insights({ dash, updated, onLock }: { dash: Dash; updated: string | nul
 
         <div className={`p-6 ${CARD}`}>
           <h2 className={H2}>
-            <Wallet className="h-5 w-5 text-[#a78bfa]" /> Payroll by project &amp; team
+            <Wallet className="h-5 w-5 text-[#60a5fa]" /> Payroll by project &amp; team
           </h2>
           <Legend items={OCCUPANCIES.filter((o) => byProject.some((p) => p.parts[o.key])).map((o) => [o.label, o.color])} />
           <div className="mt-3 max-h-[440px] space-y-3 overflow-y-auto pr-1">
@@ -671,12 +674,12 @@ function Insights({ dash, updated, onLock }: { dash: Dash; updated: string | nul
               return (
                 <div key={p.name}>
                   <div className="flex items-baseline justify-between text-[13px]">
-                    <span className="font-bold text-[#3b1f33]">
-                      {p.name} <span className="font-semibold text-[#8a5a7a]">· {p.n} people</span>
+                    <span className="font-bold text-[#f4f4f5]">
+                      {p.name} <span className="font-semibold text-[#a1a1aa]">· {p.n} people</span>
                     </span>
-                    <span className="font-extrabold tabular-nums text-[#6b2d5c]">{SAR(p.pay)}</span>
+                    <span className="font-extrabold tabular-nums text-[#f4f4f5]">{SAR(p.pay)}</span>
                   </div>
-                  <div className="mt-1 flex h-4 overflow-hidden rounded-full bg-[#fbe9f0]" style={{ width: `${Math.max(8, (p.pay / max) * 100)}%` }}>
+                  <div className="mt-1 flex h-4 overflow-hidden rounded-full bg-[#1f1f24]" style={{ width: `${Math.max(8, (p.pay / max) * 100)}%` }}>
                     {OCCUPANCIES.filter((o) => p.parts[o.key]).map((o) => (
                       <span
                         key={o.key}
@@ -686,11 +689,11 @@ function Insights({ dash, updated, onLock }: { dash: Dash; updated: string | nul
                       />
                     ))}
                   </div>
-                  <div className="mt-1 flex flex-wrap gap-x-3 text-[11px] text-[#8a5a7a]">
+                  <div className="mt-1 flex flex-wrap gap-x-3 text-[11px] text-[#a1a1aa]">
                     {OCCUPANCIES.filter((o) => p.parts[o.key]).map((o) => (
                       <span key={o.key} className="flex items-center gap-1">
                         <span className="h-2 w-2 rounded-full" style={{ background: o.color }} />
-                        {o.label} <b className="text-[#3b1f33]">{Math.round((p.parts[o.key].pay / p.pay) * 100)}%</b> · {SAR(p.parts[o.key].pay)}
+                        {o.label} <b className="text-[#f4f4f5]">{Math.round((p.parts[o.key].pay / p.pay) * 100)}%</b> · {SAR(p.parts[o.key].pay)}
                       </span>
                     ))}
                   </div>
@@ -705,7 +708,7 @@ function Insights({ dash, updated, onLock }: { dash: Dash; updated: string | nul
       <section className="relative z-10 mt-6 grid gap-6 lg:grid-cols-3">
         <div className={`p-6 ${CARD}`}>
           <h2 className={H2}>
-            <Flower2 className="h-5 w-5 text-[#e8507f]" /> Nationalities
+            <Flower2 className="h-5 w-5 text-[#f36f24]" /> Nationalities
           </h2>
           <div className="relative mt-2 h-[230px]">
             <ResponsiveContainer>
@@ -720,8 +723,8 @@ function Insights({ dash, updated, onLock }: { dash: Dash; updated: string | nul
             </ResponsiveContainer>
             <div className="pointer-events-none absolute inset-0 grid place-items-center text-center">
               <div>
-                <p className="text-3xl font-black text-[#6b2d5c]">{active.length}</p>
-                <p className="text-[11px] font-semibold text-[#8a5a7a]">people</p>
+                <p className="text-3xl font-black text-[#f4f4f5]">{active.length}</p>
+                <p className="text-[11px] font-semibold text-[#a1a1aa]">people</p>
               </div>
             </div>
           </div>
@@ -743,11 +746,11 @@ function Insights({ dash, updated, onLock }: { dash: Dash; updated: string | nul
             {byGrade.map((g) => (
               <div key={g.grade} className="grid grid-cols-[86px_1fr_110px] items-center gap-2 text-[13px]">
                 <span className="font-bold">{g.grade}</span>
-                <span className="h-3 overflow-hidden rounded-full bg-[#f6eef9]">
+                <span className="h-3 overflow-hidden rounded-full bg-[#1f1f24]">
                   <span className="block h-full rounded-full" style={{ width: `${(g.n / Math.max(...byGrade.map((x) => x.n))) * 100}%`, background: gradeColor(g.grade) }} />
                 </span>
-                <span className="text-right tabular-nums text-[#8a5a7a]">
-                  <b className="text-[#3b1f33]">{g.n}</b> · {K(g.avg)}
+                <span className="text-right tabular-nums text-[#a1a1aa]">
+                  <b className="text-[#f4f4f5]">{g.n}</b> · {K(g.avg)}
                 </span>
               </div>
             ))}
@@ -756,21 +759,21 @@ function Insights({ dash, updated, onLock }: { dash: Dash; updated: string | nul
 
         <div className={`p-6 ${CARD}`}>
           <h2 className={H2}>
-            <Sparkles className="h-5 w-5 text-[#a78bfa]" /> Pay vs performance
+            <Sparkles className="h-5 w-5 text-[#60a5fa]" /> Pay vs performance
           </h2>
           <div className="mt-2 h-[260px]">
             <ResponsiveContainer>
               <ScatterChart margin={{ top: 10, right: 10, bottom: 10, left: 0 }}>
-                <CartesianGrid stroke="#f6dbe6" />
+                <CartesianGrid stroke="#2e2e35" />
                 <XAxis
                   type="number"
                   dataKey="x"
                   domain={[1.5, 10.5]}
                   ticks={[2, 3.5, 5.5, 6.5, 8, 9]}
                   tickFormatter={(v) => ({ 2: "D", 3.5: "C", 5.5: "B", 6.5: "B+", 8: "A", 9: "A+" } as Record<number, string>)[v] ?? ""}
-                  tick={{ fill: "#8a5a7a", fontSize: 11 }}
+                  tick={{ fill: "#a1a1aa", fontSize: 11 }}
                 />
-                <YAxis type="number" dataKey="y" tickFormatter={(v) => K(v)} tick={{ fill: "#8a5a7a", fontSize: 11 }} width={40} />
+                <YAxis type="number" dataKey="y" tickFormatter={(v) => K(v)} tick={{ fill: "#a1a1aa", fontSize: 11 }} width={40} />
                 <ZAxis range={[60, 60]} />
                 <Tooltip content={<Tip render={(d) => `${d.name} · ${d.title} · ${d.grade} · ${SAR(d.y)}`} />} />
                 <Scatter data={scatter.filter((d) => d.y < 40000)}>
@@ -781,7 +784,7 @@ function Insights({ dash, updated, onLock }: { dash: Dash; updated: string | nul
               </ScatterChart>
             </ResponsiveContainer>
           </div>
-          <p className="text-[11px] text-[#8a5a7a]">Each dot is one person (the director is left out so the scale stays readable).</p>
+          <p className="text-[11px] text-[#a1a1aa]">Each dot is one person (the director is left out so the scale stays readable).</p>
         </div>
       </section>
 
@@ -789,15 +792,15 @@ function Insights({ dash, updated, onLock }: { dash: Dash; updated: string | nul
       <section className="relative z-10 mt-6 grid gap-6 lg:grid-cols-2">
         <div className={`p-6 ${CARD}`}>
           <h2 className={H2}>
-            <CalendarClock className="h-5 w-5 text-[#fdba8c]" /> Contracts ending — next 12 months
+            <CalendarClock className="h-5 w-5 text-[#fbbf24]" /> Contracts ending — next 12 months
           </h2>
           <div className="mt-3 h-[250px]">
             <ResponsiveContainer>
               <BarChart data={contractMonths}>
-                <CartesianGrid vertical={false} stroke="#f6dbe6" />
-                <XAxis dataKey="m" tick={{ fill: "#8a5a7a", fontSize: 11 }} axisLine={false} tickLine={false} />
-                <YAxis allowDecimals={false} tick={{ fill: "#8a5a7a", fontSize: 11 }} axisLine={false} tickLine={false} width={28} />
-                <Tooltip content={<Tip render={(d) => `${d.m}: ${d.top} A-rated · ${d.mid} B-rated · ${d.low} C/D`} />} cursor={{ fill: "#fde7ef" }} />
+                <CartesianGrid vertical={false} stroke="#2e2e35" />
+                <XAxis dataKey="m" tick={{ fill: "#a1a1aa", fontSize: 11 }} axisLine={false} tickLine={false} />
+                <YAxis allowDecimals={false} tick={{ fill: "#a1a1aa", fontSize: 11 }} axisLine={false} tickLine={false} width={28} />
+                <Tooltip content={<Tip render={(d) => `${d.m}: ${d.top} A-rated · ${d.mid} B-rated · ${d.low} C/D`} />} cursor={{ fill: "#1f1f24" }} />
                 <Bar dataKey="top" stackId="a" fill={MINT} />
                 <Bar dataKey="mid" stackId="a" fill={LILAC} />
                 <Bar dataKey="low" stackId="a" fill={PEACH} radius={[8, 8, 0, 0]} />
@@ -809,15 +812,15 @@ function Insights({ dash, updated, onLock }: { dash: Dash; updated: string | nul
 
         <div className={`p-6 ${CARD}`}>
           <h2 className={H2}>
-            <Heart className="h-5 w-5 text-[#f472b6]" /> Changes by phase{proj ? " · all projects" : ""}
+            <Heart className="h-5 w-5 text-[#60a5fa]" /> Changes by phase{proj ? " · all projects" : ""}
           </h2>
           <div className="mt-3 h-[250px]">
             <ResponsiveContainer>
               <BarChart data={phases}>
-                <CartesianGrid vertical={false} stroke="#f6dbe6" />
-                <XAxis dataKey="phase" tick={{ fill: "#8a5a7a", fontSize: 10 }} axisLine={false} tickLine={false} interval={0} tickFormatter={(v) => String(v).replace("Phase ", "P").replace("Security transfer", "Security")} />
-                <YAxis allowDecimals={false} tick={{ fill: "#8a5a7a", fontSize: 11 }} axisLine={false} tickLine={false} width={28} />
-                <Tooltip content={<Tip render={(d) => `${d.phase}: ${d.n} people · ${SAR(d.pay)} / month`} />} cursor={{ fill: "#fde7ef" }} />
+                <CartesianGrid vertical={false} stroke="#2e2e35" />
+                <XAxis dataKey="phase" tick={{ fill: "#a1a1aa", fontSize: 10 }} axisLine={false} tickLine={false} interval={0} tickFormatter={(v) => String(v).replace("Phase ", "P").replace("Security transfer", "Security")} />
+                <YAxis allowDecimals={false} tick={{ fill: "#a1a1aa", fontSize: 11 }} axisLine={false} tickLine={false} width={28} />
+                <Tooltip content={<Tip render={(d) => `${d.phase}: ${d.n} people · ${SAR(d.pay)} / month`} />} cursor={{ fill: "#1f1f24" }} />
                 <Bar dataKey="n" radius={[10, 10, 0, 0]}>
                   {phases.map((p, i) => (
                     <Cell key={i} fill={/Security/.test(p.phase) ? LILAC : PALETTE[i % 4 === 1 ? 4 : 0]} />
@@ -826,7 +829,7 @@ function Insights({ dash, updated, onLock }: { dash: Dash; updated: string | nul
               </BarChart>
             </ResponsiveContainer>
           </div>
-          <p className="text-[11px] text-[#8a5a7a]">Number of people in each phase; the tooltip shows the monthly salaries involved.</p>
+          <p className="text-[11px] text-[#a1a1aa]">Number of people in each phase; the tooltip shows the monthly salaries involved.</p>
         </div>
       </section>
 
@@ -837,7 +840,7 @@ function Insights({ dash, updated, onLock }: { dash: Dash; updated: string | nul
             [
               ["team", `Team (${active.length})`],
               ["stars", `Hidden stars (${stars.length})`],
-              ["renewals", `Contracts & renewals (${contracts60.length + rowsOf(dash.renewals).filter((r) => inProj(r.project)).length})`],
+              ["renewals", `Contracts & renewals (${contracts90.length + rowsOf(dash.renewals).filter((r) => inProj(r.project)).length})`],
               ["increments", `Increments (${increments.length})`],
               ["leaving", `Phase 9 list (${leaving.length})`],
             ] as const
@@ -847,7 +850,7 @@ function Insights({ dash, updated, onLock }: { dash: Dash; updated: string | nul
               type="button"
               onClick={() => setTab(k)}
               className={`rounded-full px-4 py-2 text-[13px] font-bold transition ${
-                tab === k ? "bg-gradient-to-r from-[#e8507f] to-[#b45ad6] text-white shadow-md" : "bg-[#fdeef4] text-[#8a3b68] hover:bg-[#fbdbe8]"
+                tab === k ? "bg-gradient-to-r from-[#f36f24] to-[#ff8a3d] text-white shadow-md" : "bg-[#1f1f24] text-[#d4d4d8] hover:bg-[#34343c]"
               }`}
             >
               {label}
@@ -868,10 +871,26 @@ function Insights({ dash, updated, onLock }: { dash: Dash; updated: string | nul
           )}
           {tab === "renewals" && (
             <>
+              <div className="mb-4 flex flex-wrap items-center gap-2">
+                <span className="text-[12px] font-bold uppercase tracking-wider text-[#a1a1aa]">Contracts ending within</span>
+                {[1, 2, 3, 4, 5, 6, 9, 12, 0].map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => setEndWin(m)}
+                    className={`rounded-full border px-3.5 py-1.5 text-[12px] font-bold transition ${
+                      endWin === m ? "border-[#f36f24] bg-[#f36f24] text-white" : "border-[#34343c] bg-[#1d1d22] text-[#d4d4d8] hover:border-[#f36f24]"
+                    }`}
+                  >
+                    {m === 0 ? "All" : m === 12 ? "1 year" : `${m} month${m > 1 ? "s" : ""}`}
+                  </button>
+                ))}
+              </div>
               <SimpleTable
-                note="Contracts ending within 60 days (from the team list)."
+                note={`Contracts ending ${endWin === 0 ? "at any date" : `within ${endWin} month${endWin > 1 ? "s" : ""}`}, expired ones included (from the team list).`}
                 cols={["Name", "Project", "Title", "Grade", "Salary", "Contract ends", "Days"]}
-                rows={contracts60
+                rows={active
+                  .filter((p) => endWithin(p.contractEnd))
                   .sort((a, b) => (daysTo(a.contractEnd) ?? 0) - (daysTo(b.contractEnd) ?? 0))
                   .map((p) => [p.name, p.project, p.title, <GradePill key="g" g={p.grade} />, SAR(p.salary), fmtDate(p.contractEnd), <Days key="d" d={daysTo(p.contractEnd)} />])}
               />
@@ -879,7 +898,7 @@ function Insights({ dash, updated, onLock }: { dash: Dash; updated: string | nul
               <SimpleTable
                 note="Contract renewal sheet — evaluations still to be filled."
                 cols={["Name", "Project", "Title", "Sponsor", "Salary", "Ends", "Manager", "Soheb", "Rabih"]}
-                rows={rowsOf(dash.renewals).filter((r) => inProj(r.project)).map((r) => [
+                rows={rowsOf(dash.renewals).filter((r) => inProj(r.project) && endWithin((r.end as string) ?? null)).map((r) => [
                   String(r.name),
                   String(r.project),
                   String(r.title),
@@ -910,15 +929,15 @@ function Insights({ dash, updated, onLock }: { dash: Dash; updated: string | nul
               {rowsOf(dash.hsemIncrements).length > 0 && (
                 <div className="mt-6 grid gap-3 md:grid-cols-2">
                   {rowsOf(dash.hsemIncrements).map((r, i) => (
-                    <div key={i} className="rounded-2xl border border-[#f7dbe6] bg-[#fff7fa] p-4 text-[13px]">
-                      <p className="font-extrabold text-[#6b2d5c]">
+                    <div key={i} className="rounded-2xl border border-[#2e2e35] bg-[#17171b] p-4 text-[13px]">
+                      <p className="font-extrabold text-[#f4f4f5]">
                         {String(r.name)} · {String(r.project)}
                       </p>
-                      <p className="mt-1 font-semibold text-[#e8507f]">
+                      <p className="mt-1 font-semibold text-[#f36f24]">
                         {SAR(Number(r.salary))} → {SAR(Number(r.recommended))} · recommended by {String(r.by)}
                       </p>
-                      <p className="mt-2 leading-relaxed text-[#5b3a50]">{String(r.why ?? "")}</p>
-                      {r.note ? <p className="mt-2 text-[12px] italic text-[#8a5a7a]">{String(r.note)}</p> : null}
+                      <p className="mt-2 leading-relaxed text-[#d4d4d8]">{String(r.why ?? "")}</p>
+                      {r.note ? <p className="mt-2 text-[12px] italic text-[#a1a1aa]">{String(r.note)}</p> : null}
                     </div>
                   ))}
                 </div>
@@ -935,7 +954,6 @@ function Insights({ dash, updated, onLock }: { dash: Dash; updated: string | nul
         </div>
       </section>
 
-      <p className={`${dancingScript.className} relative z-10 mt-8 text-center text-2xl text-[#e8507f]`}>Made with care, just for you ✿</p>
     </div>
   );
 }
@@ -954,23 +972,23 @@ function Kpi({ icon: Icon, label, value, sub, tint, ring }: { icon: LucideIcon; 
         </span>
         {ring !== undefined && (
           <svg viewBox="0 0 36 36" className="h-10 w-10 -rotate-90">
-            <circle cx="18" cy="18" r="15" fill="none" stroke="#f6e3ec" strokeWidth="4" />
+            <circle cx="18" cy="18" r="15" fill="none" stroke="#2a2a30" strokeWidth="4" />
             <circle cx="18" cy="18" r="15" fill="none" stroke={tint} strokeWidth="4" strokeLinecap="round" strokeDasharray={`${Math.min(1, ring) * 94.2} 94.2`} />
           </svg>
         )}
       </div>
-      <p className="mt-3 text-[28px] font-black leading-none text-[#3b1f33]">{value}</p>
-      <p className="mt-1.5 text-[12px] font-bold uppercase tracking-wide text-[#a0306a]">{label}</p>
-      <p className="text-[12px] text-[#8a5a7a]">{sub}</p>
+      <p className="mt-3 text-[28px] font-black leading-none text-[#f4f4f5]">{value}</p>
+      <p className="mt-1.5 text-[12px] font-bold uppercase tracking-wide text-[#ff8a3d]">{label}</p>
+      <p className="text-[12px] text-[#a1a1aa]">{sub}</p>
     </div>
   );
 }
 
 function Mini({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-2xl bg-[#fdf0f5] px-2 py-3">
-      <p className="text-xl font-black text-[#6b2d5c]">{value}</p>
-      <p className="text-[11px] font-semibold text-[#8a5a7a]">{label}</p>
+    <div className="rounded-2xl bg-[#1a1a1e] px-2 py-3">
+      <p className="text-xl font-black text-[#f4f4f5]">{value}</p>
+      <p className="text-[11px] font-semibold text-[#a1a1aa]">{label}</p>
     </div>
   );
 }
@@ -992,7 +1010,7 @@ function Legend({ items }: { items: [string, string][] }) {
 function Tip({ active, payload, render }: { active?: boolean; payload?: any[]; render: (d: any) => string }) {
   if (!active || !payload?.length) return null;
   return (
-    <div className="rounded-xl border border-[#f6c6d8] bg-white px-3 py-2 text-[12px] font-semibold text-[#3b1f33] shadow-lg">{render(payload[0].payload)}</div>
+    <div className="rounded-xl border border-[#34343c] bg-[#1d1d22] px-3 py-2 text-[12px] font-semibold text-[#f4f4f5] shadow-lg">{render(payload[0].payload)}</div>
   );
 }
 
@@ -1006,7 +1024,7 @@ function GradePill({ g }: { g: string }) {
 
 function Days({ d }: { d: number | null }) {
   if (d === null) return <>—</>;
-  const c = d < 0 ? ROSE : d <= 30 ? "#f97316" : "#8a5a7a";
+  const c = d < 0 ? ROSE : d <= 30 ? "#f97316" : "#a1a1aa";
   return <b style={{ color: c }}>{d < 0 ? `${-d} days ago` : `${d} days`}</b>;
 }
 
@@ -1046,20 +1064,20 @@ function SimpleTable({ cols, rows, note }: { cols: string[]; rows: React.ReactNo
     );
   const more = keep.length - shown;
   const fsel =
-    "w-full min-w-[90px] rounded-full border border-[#f6c6d8] bg-white px-2.5 py-1 text-[11px] font-semibold normal-case tracking-normal text-[#6b2d5c] outline-none focus:ring-2 focus:ring-[#f9a8c4]";
+    "w-full min-w-[90px] rounded-full border border-[#34343c] bg-[#1d1d22] px-2.5 py-1 text-[11px] font-semibold normal-case tracking-normal text-[#f4f4f5] outline-none focus:ring-2 focus:ring-[#ffb27a]";
   return (
     <div>
       <div className="mb-3 flex flex-wrap items-center gap-3">
-        {note && <p className="text-[12px] font-semibold text-[#8a5a7a]">{note}</p>}
+        {note && <p className="text-[12px] font-semibold text-[#a1a1aa]">{note}</p>}
         {active.length > 0 && (
-          <button type="button" onClick={() => setFilters({})} className="ml-auto rounded-full bg-[#fdeef4] px-3 py-1 text-[12px] font-bold text-[#a0306a]">
+          <button type="button" onClick={() => setFilters({})} className="ml-auto rounded-full bg-[#1f1f24] px-3 py-1 text-[12px] font-bold text-[#ff8a3d]">
             Clear filters · {keep.length} of {rows.length}
           </button>
         )}
       </div>
-      <div className="overflow-x-auto rounded-2xl border border-[#f6dbe6]">
+      <div className="overflow-x-auto rounded-2xl border border-[#2e2e35]">
         <table className="w-full whitespace-nowrap text-left text-[13px]">
-          <thead className="bg-[#fdeef4] text-[11px] uppercase tracking-wide text-[#8a3b68]">
+          <thead className="bg-[#1f1f24] text-[11px] uppercase tracking-wide text-[#d4d4d8]">
             <tr>
               {cols.map((c) => (
                 <th key={c} className="px-4 pt-3 pb-1.5 font-extrabold">
@@ -1089,13 +1107,13 @@ function SimpleTable({ cols, rows, note }: { cols: string[]; rows: React.ReactNo
           <tbody>
             {keep.length === 0 && (
               <tr>
-                <td colSpan={cols.length} className="px-4 py-6 text-center text-[#8a5a7a]">
+                <td colSpan={cols.length} className="px-4 py-6 text-center text-[#a1a1aa]">
                   Nothing here.
                 </td>
               </tr>
             )}
             {keep.slice(0, shown).map(({ r }, i) => (
-              <tr key={i} className="border-t border-[#f8e6ee] odd:bg-white even:bg-[#fffafc] hover:bg-[#fff0f6]">
+              <tr key={i} className="border-t border-[#26262c] odd:bg-[#141417] even:bg-[#17171b] hover:bg-[#26262d]">
                 {r.map((c, j) => (
                   <td key={j} className="px-4 py-2.5">
                     {c}
@@ -1111,7 +1129,7 @@ function SimpleTable({ cols, rows, note }: { cols: string[]; rows: React.ReactNo
           <button
             type="button"
             onClick={() => setShown((n) => n + 30)}
-            className="rounded-full bg-gradient-to-r from-[#f9a8c4] to-[#d8b4fe] px-5 py-2 text-[13px] font-bold text-[#4a1f3d] shadow-sm"
+            className="rounded-full bg-gradient-to-r from-[#f36f24] to-[#ff8a3d] px-5 py-2 text-[13px] font-bold text-white shadow-sm"
           >
             Show more ({more} left)
           </button>
@@ -1134,12 +1152,12 @@ function TeamTable({ people }: { people: Person[] }) {
     .sort((a, b) =>
       sort === "salary" ? b.salary - a.salary : sort === "name" ? a.name.localeCompare(b.name) : (daysTo(a.contractEnd) ?? 1e9) - (daysTo(b.contractEnd) ?? 1e9),
     );
-  const sel = "rounded-full border border-[#f6c6d8] bg-white px-3 py-2 text-[13px] font-semibold text-[#6b2d5c] outline-none focus:ring-2 focus:ring-[#f9a8c4]";
+  const sel = "rounded-full border border-[#34343c] bg-[#1d1d22] px-3 py-2 text-[13px] font-semibold text-[#f4f4f5] outline-none focus:ring-2 focus:ring-[#ffb27a]";
   return (
     <div>
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <label className="flex items-center gap-2 rounded-full border border-[#f6c6d8] bg-white px-3 py-2">
-          <Search className="h-4 w-4 text-[#e8507f]" />
+        <label className="flex items-center gap-2 rounded-full border border-[#34343c] bg-[#1d1d22] px-3 py-2">
+          <Search className="h-4 w-4 text-[#f36f24]" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, ID, title…" className="w-52 bg-transparent text-[13px] outline-none" />
         </label>
         <select value={project} onChange={(e) => setProject(e.target.value)} className={sel}>
@@ -1159,7 +1177,7 @@ function TeamTable({ people }: { people: Person[] }) {
           <option value="contract">Contract ending first</option>
           <option value="name">Name A–Z</option>
         </select>
-        <span className="ml-auto text-[12px] font-semibold text-[#8a5a7a]">
+        <span className="ml-auto text-[12px] font-semibold text-[#a1a1aa]">
           {list.length} people · {SAR(list.reduce((s, p) => s + p.salary, 0))} / month
         </span>
       </div>
@@ -1184,28 +1202,3 @@ function TeamTable({ people }: { people: Person[] }) {
   );
 }
 
-/** Soft floating petals behind the page. */
-function Petals() {
-  const petals = Array.from({ length: 14 }, (_, i) => i);
-  return (
-    <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden" aria-hidden>
-      {petals.map((i) => (
-        <svg
-          key={i}
-          viewBox="0 0 20 20"
-          className="absolute"
-          style={{
-            left: `${(i * 73) % 100}%`,
-            top: `${-10 - ((i * 29) % 30)}%`,
-            width: 14 + ((i * 7) % 14),
-            opacity: 0.35,
-            animation: `ti-fall ${18 + ((i * 5) % 14)}s linear ${-(i * 3.1)}s infinite`,
-          }}
-        >
-          <path d="M10 0 C16 4 16 14 10 20 C4 14 4 4 10 0Z" fill={i % 3 === 0 ? "#f9a8c4" : i % 3 === 1 ? "#d8b4fe" : "#fecdd3"} />
-        </svg>
-      ))}
-      <style>{`@keyframes ti-fall { from { transform: translateY(0) rotate(0deg); } to { transform: translateY(140vh) rotate(360deg); } }`}</style>
-    </div>
-  );
-}
