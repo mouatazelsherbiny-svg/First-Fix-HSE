@@ -54,7 +54,7 @@ export function ProjectFilterProvider({ children }: { children: React.ReactNode 
 
   // Everyone except admins and people allowed to see all projects is held to their own project.
   const { user } = useAuth();
-  const lockedTo = user && !user.canViewAll ? projectName(user.project) || user.project || "—" : null;
+  const lockedTo = user && !user.canViewAll && section !== "hse-passport" ? projectName(user.project) || user.project || "—" : null;
   const project = lockedTo ?? bySection[section] ?? "";
 
   const setProject = useCallback(
