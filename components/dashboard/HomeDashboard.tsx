@@ -49,6 +49,7 @@ import { GOOD_PRACTICE_POSTS, NEWS_POSTS, type GoodPracticePost, type NewsPost }
 import { useDashboardPosts } from "@/lib/dashboardPosts";
 import { useAuth } from "@/context/AuthContext";
 import { supabase } from "@/lib/supabaseClient";
+import { compressImage } from "@/lib/compressImage";
 import SlideModal, { type SlideItem } from "@/components/dashboard/SlideModal";
 
 const HERO_IMAGE = "/brand/dashboard-hero.jpg";
@@ -765,15 +766,80 @@ const TRAINING_TIPS: { topic: string; title: string; tip: string; checks: string
   },
 ];
 
+type Tip = { id?: string; topic: string; title: string; tip: string; checks: string[]; image: string };
+const BUILT_IN_TIPS: Tip[] = TRAINING_TIPS.map((t) => ({ ...t, image: `/brand/tips/${t.image}.jpg` }));
+
 function TipsOfTheDay() {
+  const { user } = useAuth();
+  const [tips, setTips] = useState<Tip[]>(BUILT_IN_TIPS);
+  const [canEdit, setCanEdit] = useState(false);
+  const [editing, setEditing] = useState<Tip | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [err, setErr] = useState("");
   const [offset, setOffset] = useState(0);
+
+  async function load() {
+    const [t, e] = await Promise.all([
+      supabase.from("training_tips").select("id,topic,title,tip,checks,image").order("sort_order").order("updated_at"),
+      supabase.rpc("is_tips_editor"),
+    ]);
+    if (t.data?.length) setTips(t.data as Tip[]);
+    setCanEdit(e.data === true);
+  }
+  useEffect(() => {
+    if (user?.id) void load();
+  }, [user?.id]);
+
   const dayOfYear = useMemo(
     () => Math.floor((Date.now() - new Date(new Date().getFullYear(), 0, 0).getTime()) / 86_400_000),
     []
   );
-  const n = TRAINING_TIPS.length;
+  const n = tips.length;
   const idx = (((dayOfYear + offset) % n) + n) % n;
-  const tip = TRAINING_TIPS[idx];
+  const tip = tips[idx];
+
+  async function upload(file: File) {
+    setErr("");
+    try {
+      const blob = await (await fetch(await compressImage(file, 1600, 0.82))).blob();
+      const path = `tips/${crypto.randomUUID()}.jpg`;
+      const { error } = await supabase.storage.from("dashboard-media").upload(path, blob, { contentType: "image/jpeg", cacheControl: "31536000" });
+      if (error) throw new Error(error.message);
+      const url = supabase.storage.from("dashboard-media").getPublicUrl(path).data.publicUrl;
+      setEditing((x) => (x ? { ...x, image: url } : x));
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+  }
+  async function save() {
+    if (!editing) return;
+    setSaving(true);
+    setErr("");
+    const row = {
+      topic: editing.topic.trim(),
+      title: editing.title.trim(),
+      tip: editing.tip.trim(),
+      checks: editing.checks.map((c) => c.trim()).filter(Boolean),
+      image: editing.image,
+      updated_at: new Date().toISOString(),
+    };
+    const { error } = editing.id
+      ? await supabase.from("training_tips").update(row).eq("id", editing.id)
+      : await supabase.from("training_tips").insert({ ...row, sort_order: tips.length });
+    setSaving(false);
+    if (error) return setErr(error.message);
+    setEditing(null);
+    await load();
+  }
+  async function remove() {
+    if (!editing?.id || !confirm("Delete this tip?")) return;
+    const { error } = await supabase.from("training_tips").delete().eq("id", editing.id);
+    if (error) return setErr(error.message);
+    setEditing(null);
+    setOffset(0);
+    setTips(BUILT_IN_TIPS);
+    await load();
+  }
 
   return (
     <Panel
@@ -781,12 +847,57 @@ function TipsOfTheDay() {
       icon={<Lightbulb className="h-5 w-5 text-brand-orange" />}
       href="/hse-passport/training"
       linkLabel="Training"
-      className="h-full"
+      className="relative h-full"
     >
+      {canEdit && (
+        <div className="absolute right-28 top-4 z-20 flex gap-2 sm:right-32 sm:top-5">
+          <button type="button" onClick={() => { setErr(""); setEditing({ ...tip }); }} className="rounded-full border border-white/15 bg-white/[0.06] px-3 py-1 text-xs font-semibold text-white/80 transition hover:border-brand-orange hover:text-[#ff8a3d]">Edit this tip</button>
+          <button type="button" onClick={() => { setErr(""); setEditing({ topic: "", title: "", tip: "", checks: ["", "", ""], image: "" }); }} className="rounded-full border border-white/15 bg-white/[0.06] px-3 py-1 text-xs font-semibold text-white/80 transition hover:border-brand-orange hover:text-[#ff8a3d]">+ New tip</button>
+        </div>
+      )}
+      {editing && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/70 p-4" onClick={() => setEditing(null)}>
+          <div className="w-full max-w-lg space-y-3 rounded-2xl border border-white/10 bg-[#18181b] p-5" onClick={(e) => e.stopPropagation()}>
+            <h3 className="text-base font-bold text-white">{editing.id ? "Edit tip" : "New tip"}</h3>
+            <div className="flex items-center gap-3">
+              <div className="h-20 w-32 shrink-0 overflow-hidden rounded-lg border border-white/10 bg-black/40">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                {editing.image && <img src={editing.image} alt="" className="h-full w-full object-cover" />}
+              </div>
+              <label className="cursor-pointer rounded-lg border border-white/15 bg-white/[0.06] px-3 py-2 text-sm font-semibold text-white/85 hover:border-brand-orange">
+                Change photo
+                <input type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files?.[0] && void upload(e.target.files[0])} />
+              </label>
+            </div>
+            {(["topic", "title"] as const).map((k) => (
+              <label key={k} className="block text-xs font-semibold capitalize text-white/60">
+                {k}
+                <input value={editing[k]} onChange={(e) => setEditing({ ...editing, [k]: e.target.value })} className="mt-1 w-full rounded-lg border border-white/10 bg-black/40 px-3 py-2 text-sm text-white outline-none focus:border-brand-orange" />
+              </label>
+            ))}
+            <label className="block text-xs font-semibold text-white/60">
+              Description
+              <textarea rows={3} value={editing.tip} onChange={(e) => setEditing({ ...editing, tip: e.target.value })} className="mt-1 w-full rounded-lg border border-white/10 bg-black/40 px-3 py-2 text-sm text-white outline-none focus:border-brand-orange" />
+            </label>
+            <label className="block text-xs font-semibold text-white/60">
+              Checks (one per line)
+              <textarea rows={4} value={editing.checks.join("\n")} onChange={(e) => setEditing({ ...editing, checks: e.target.value.split("\n") })} className="mt-1 w-full rounded-lg border border-white/10 bg-black/40 px-3 py-2 text-sm text-white outline-none focus:border-brand-orange" />
+            </label>
+            {err && <p className="text-xs text-red-400">{err}</p>}
+            <div className="flex items-center justify-between gap-2">
+              {editing.id ? <button type="button" onClick={remove} className="rounded-lg px-3 py-2 text-sm text-red-400 hover:bg-red-500/10">Delete</button> : <span />}
+              <div className="flex gap-2">
+                <button type="button" onClick={() => setEditing(null)} className="rounded-lg px-4 py-2 text-sm text-white/70 hover:bg-white/10">Cancel</button>
+                <button type="button" onClick={save} disabled={saving || !editing.title.trim() || !editing.image} className="rounded-lg bg-brand-orange px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{saving ? "Saving…" : "Save"}</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
       <div key={tip.image} className="grid flex-1 overflow-hidden rounded-xl border border-white/[0.08] bg-white/[0.03] md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <div className="relative min-h-[220px] overflow-hidden">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={`/brand/tips/${tip.image}.jpg`} alt={tip.topic} className="absolute inset-0 h-full w-full object-cover [animation:tipIn_.6s_ease-out]" />
+          <img src={tip.image} alt={tip.topic} className="absolute inset-0 h-full w-full object-cover [animation:tipIn_.6s_ease-out]" />
           <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent" />
           <span className="absolute left-4 top-4 inline-flex items-center gap-1.5 rounded-full bg-brand-orange px-3 py-1 text-[11px] font-bold uppercase tracking-[0.12em] text-white shadow-lg">
             <GraduationCap className="h-3.5 w-3.5" />
@@ -818,9 +929,9 @@ function TipsOfTheDay() {
               <ChevronLeft className="h-4 w-4 rtl:rotate-180" />
             </button>
             <div className="flex items-center gap-1.5">
-              {TRAINING_TIPS.map((t, k) => (
+              {tips.map((t, k) => (
                 <button
-                  key={t.image}
+                  key={t.id ?? t.image}
                   type="button"
                   onClick={() => setOffset((o) => o + (k - idx))}
                   aria-label={`Tip ${k + 1}`}
