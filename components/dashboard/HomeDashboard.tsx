@@ -48,6 +48,7 @@ import PageTitle from "@/components/PageTitle";
 import { GOOD_PRACTICE_POSTS, NEWS_POSTS, type GoodPracticePost, type NewsPost } from "@/lib/dashboardContent";
 import { useDashboardPosts } from "@/lib/dashboardPosts";
 import { useAuth } from "@/context/AuthContext";
+import { supabase } from "@/lib/supabaseClient";
 import SlideModal, { type SlideItem } from "@/components/dashboard/SlideModal";
 
 const HERO_IMAGE = "/brand/dashboard-hero.jpg";
@@ -862,15 +863,84 @@ const LEADERSHIP: { id: string; name: string; title: string; focus: string; abou
   { id: "khalid", name: "Khalid Turki M Alharthi", title: "Security & Compliance Manager", focus: "Compliance", about: "Oversees site security and regulatory compliance, making sure every project meets legal and client requirements." },
 ];
 
+type Leader = (typeof LEADERSHIP)[number];
+
 function Leadership() {
+  const { user } = useAuth();
+  const [people, setPeople] = useState<Leader[]>(LEADERSHIP);
+  const [canEdit, setCanEdit] = useState(false);
+  const [editing, setEditing] = useState<Leader | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [err, setErr] = useState("");
+  useEffect(() => {
+    if (!user?.id) return;
+    let live = true;
+    (async () => {
+      const [m, e] = await Promise.all([
+        supabase.from("leadership_members").select("id,name,title,focus,about"),
+        supabase.from("leadership_editors").select("user_id").eq("user_id", user.id).maybeSingle(),
+      ]);
+      if (!live) return;
+      if (m.data?.length) setPeople(LEADERSHIP.map((d) => (m.data as Leader[]).find((r) => r.id === d.id) ?? d));
+      setCanEdit(!!e.data);
+    })();
+    return () => {
+      live = false;
+    };
+  }, [user?.id]);
+  async function save() {
+    if (!editing) return;
+    setSaving(true);
+    setErr("");
+    const { id, ...fields } = editing;
+    const { error } = await supabase.from("leadership_members").update({ ...fields, updated_at: new Date().toISOString() }).eq("id", id);
+    setSaving(false);
+    if (error) return setErr(error.message);
+    setPeople((ps) => ps.map((x) => (x.id === id ? editing : x)));
+    setEditing(null);
+  }
   // The Director stands in the middle, the team around him: nearest beside him, then outwards.
-  const by = (id: string) => LEADERSHIP.find((p) => p.id === id)!;
+  const by = (id: string) => people.find((p) => p.id === id)!;
   const lineup = ["arshad", "rasha", "soheb", "rabih", "moataz", "robert", "khalid"].map(by);
   // Distance from the centre: 0 = Director, 1 = beside him, 3 = the ends.
   const step = (i: number) => Math.abs(i - 3);
   const heights = [330, 292, 264, 240];
   return (
-    <Panel title="HSE Leadership" icon={<HardHat className="h-5 w-5 text-brand-orange" />} className="h-full">
+    <Panel title="HSE Leadership" icon={<HardHat className="h-5 w-5 text-brand-orange" />} className="relative h-full">
+      {canEdit && (
+        <details className="absolute right-4 top-4 z-30 text-xs sm:right-5 sm:top-5">
+          <summary className="cursor-pointer list-none rounded-full border border-white/15 bg-white/[0.06] px-3 py-1 font-semibold text-white/80 transition hover:border-brand-orange hover:text-[#ff8a3d]">Edit</summary>
+          <div className="mt-2 w-56 rounded-xl border border-white/10 bg-[#18181b] p-1 shadow-xl">
+            {people.map((p) => (
+              <button key={p.id} onClick={(ev) => { ev.currentTarget.closest("details")?.removeAttribute("open"); setErr(""); setEditing(p); }} className="block w-full rounded-lg px-3 py-1.5 text-left text-white/80 transition hover:bg-white/10">
+                {p.name}
+              </button>
+            ))}
+          </div>
+        </details>
+      )}
+      {editing && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" onClick={() => setEditing(null)}>
+          <div className="w-full max-w-md space-y-3 rounded-2xl border border-white/10 bg-[#18181b] p-5" onClick={(e) => e.stopPropagation()}>
+            <h3 className="text-base font-bold text-white">Edit {editing.name}</h3>
+            {(["name", "title", "focus"] as const).map((k) => (
+              <label key={k} className="block text-xs font-semibold capitalize text-white/60">
+                {k}
+                <input value={editing[k]} onChange={(e) => setEditing({ ...editing, [k]: e.target.value })} className="mt-1 w-full rounded-lg border border-white/10 bg-black/40 px-3 py-2 text-sm text-white outline-none focus:border-brand-orange" />
+              </label>
+            ))}
+            <label className="block text-xs font-semibold text-white/60">
+              About
+              <textarea rows={4} value={editing.about} onChange={(e) => setEditing({ ...editing, about: e.target.value })} className="mt-1 w-full rounded-lg border border-white/10 bg-black/40 px-3 py-2 text-sm text-white outline-none focus:border-brand-orange" />
+            </label>
+            {err && <p className="text-xs text-red-400">{err}</p>}
+            <div className="flex justify-end gap-2">
+              <button onClick={() => setEditing(null)} className="rounded-lg px-4 py-2 text-sm text-white/70 hover:bg-white/10">Cancel</button>
+              <button onClick={save} disabled={saving || !editing.name.trim()} className="rounded-lg bg-brand-orange px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{saving ? "Saving…" : "Save"}</button>
+            </div>
+          </div>
+        </div>
+      )}
       <div
         className="relative overflow-hidden rounded-xl border border-white/[0.06] px-3 pb-6 pt-6 sm:px-5"
         style={{ background: "radial-gradient(60% 70% at 50% 40%, rgba(243,111,36,0.18), transparent 70%), linear-gradient(180deg, rgba(255,255,255,0.02), rgba(0,0,0,0.25))" }}
@@ -984,15 +1054,15 @@ export default function HomeDashboard({ data, project }: { data: HomeDashboardDa
         <div className="flex min-w-0 lg:col-span-3 [&>section]:flex-1">
           <SiteWeather project={project} />
         </div>
-        <div className="min-w-0 lg:col-span-8">
+        {/* Left: Good Practices with the Tips below it; right: the incidents list, as tall as that stack. */}
+        <div className="flex min-w-0 flex-col gap-6 lg:col-span-8 [&>section:last-child]:flex-1">
           <GoodPractices posts={homePosts.good} />
-        </div>
-        <div className="flex min-w-0 lg:col-span-4 [&>section]:flex-1">
-          <LatestIncidents items={data.latestIncidents} />
-        </div>
-
-        <div className="flex min-w-0 lg:col-span-12 [&>section]:flex-1">
           <TipsOfTheDay />
+        </div>
+        <div className="relative min-w-0 lg:col-span-4">
+          <div className="lg:absolute lg:inset-0 [&>section]:h-full lg:[&>section]:overflow-y-auto">
+            <LatestIncidents items={data.latestIncidents} />
+          </div>
         </div>
 
         <div className="flex min-w-0 lg:col-span-12 [&>section]:flex-1">
