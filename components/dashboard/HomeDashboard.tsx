@@ -1053,42 +1053,53 @@ function Leadership() {
         </div>
       )}
       <div
-        className="relative overflow-hidden rounded-xl border border-white/[0.06] px-3 pb-6 pt-6 sm:px-5"
-        style={{ background: "radial-gradient(60% 70% at 50% 40%, rgba(243,111,36,0.18), transparent 70%), linear-gradient(180deg, rgba(255,255,255,0.02), rgba(0,0,0,0.25))" }}
+        className="relative overflow-hidden rounded-xl border border-white/[0.06] px-3 pb-8 pt-6 sm:px-5"
+        style={{ background: "radial-gradient(55% 60% at 50% 25%, rgba(243,111,36,0.20), transparent 70%), linear-gradient(180deg, rgba(255,255,255,0.03), rgba(0,0,0,0.3))" }}
       >
-        <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-[1fr_1fr_1fr_1.35fr_1fr_1fr_1fr] lg:gap-x-2">
+        {/* The curved orange line that links the team to the Director (wide screens only). */}
+        <svg className="pointer-events-none absolute inset-x-0 top-6 hidden h-[260px] w-full lg:block" viewBox="0 0 1000 260" preserveAspectRatio="none" aria-hidden>
+          <defs>
+            <linearGradient id="arcLine" x1="0" x2="1">
+              <stop offset="0" stopColor="#f36f24" stopOpacity="0.9" />
+              <stop offset="0.5" stopColor="#ff8a3d" />
+              <stop offset="1" stopColor="#f36f24" stopOpacity="0.9" />
+            </linearGradient>
+          </defs>
+          <path d="M68 190 C 120 150, 170 110, 235 100 S 340 88, 400 70 S 470 50, 500 50 S 600 60, 660 78 S 780 100, 840 108 S 910 150, 935 190" fill="none" stroke="url(#arcLine)" strokeWidth="2" vectorEffect="non-scaling-stroke" />
+          {[[68, 190], [235, 100], [370, 78], [500, 50], [632, 70], [765, 98], [935, 190]].map(([x, y]) => (
+            <circle key={x} cx={x} cy={y} r="4.5" fill="#ff8a3d" vectorEffect="non-scaling-stroke" />
+          ))}
+        </svg>
+        <div className="relative grid grid-cols-2 gap-x-3 gap-y-8 sm:grid-cols-3 lg:grid-cols-[1fr_1fr_1fr_1.35fr_1fr_1fr_1fr] lg:gap-x-3 lg:gap-y-0">
           {lineup.map((p, i) => {
             const lead = step(i) === 0;
-            const h = heights[step(i)];
+            const drop = [0, 78, 108, 170][step(i)];
+            const d = lead ? 200 : 128;
             return (
               <article
                 key={p.id}
                 className={`group flex flex-col items-center text-center ${lead ? "order-first col-span-2 sm:col-span-3 lg:order-none lg:col-span-1" : ""}`}
                 style={{ zIndex: 10 - step(i) }}
               >
-                {/* Standing figure: no frame, everyone on the same floor, the nearest to the Director in front. */}
-                <div className="relative w-full" style={{ height: 330 }}>
-                  <div className="pointer-events-none absolute bottom-0 left-1/2 h-4 -translate-x-1/2 rounded-[50%] bg-black/60 blur-md" style={{ width: lead ? 220 : 150 }} />
-                  {lead && <div className="pointer-events-none absolute bottom-0 left-1/2 h-40 w-56 -translate-x-1/2 rounded-full bg-brand-orange/25 blur-3xl" />}
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={`/brand/leaders/${p.id}.png`}
-                    alt={p.name}
-                    className="absolute bottom-0 left-1/2 w-auto max-w-none -translate-x-1/2 object-contain transition duration-300 group-hover:-translate-y-1 group-hover:[filter:drop-shadow(0_0_14px_rgba(243,111,36,0.6))]"
-                    style={{ height: lead ? 330 : h * 0.86, filter: "drop-shadow(0 12px 14px rgba(0,0,0,0.55))", WebkitMaskImage: "linear-gradient(to bottom, #000 78%, transparent 100%)", maskImage: "linear-gradient(to bottom, #000 78%, transparent 100%)" }}
-                  />
-                </div>
-                <span
-                  className={`-mt-1 rounded-full px-2.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.12em] ${
-                    lead ? "bg-brand-orange text-white" : "bg-white/[0.07] text-[#ff8a3d]"
-                  }`}
+                <div className="hidden lg:block" style={{ height: drop }} />
+                <div
+                  className="relative shrink-0 rounded-full p-[5px] shadow-[0_18px_40px_-12px_rgba(243,111,36,0.55)] transition duration-300 group-hover:-translate-y-1"
+                  style={{ width: d + 10, height: d + 10, background: "conic-gradient(from 210deg, #f36f24, #ffb27a, #f36f24 40%, rgba(255,255,255,0.35) 60%, #f36f24)" }}
                 >
-                  {p.focus}
-                </span>
-                <div className={`mt-2 ${lead ? "max-w-[260px]" : "max-w-[190px]"}`}>
-                  <h3 className={`font-extrabold leading-tight text-white ${lead ? "text-lg" : "text-[13.5px]"}`}>{p.name}</h3>
-                  <p className={`mt-0.5 font-semibold text-[#ff8a3d] ${lead ? "text-sm" : "text-[11.5px]"}`}>{p.title}</p>
-                  <p className={`mt-1.5 leading-relaxed text-white/65 ${lead ? "text-[13px]" : "text-[11.5px]"}`}>{p.about}</p>
+                  <div className="relative h-full w-full overflow-hidden rounded-full border-[3px] border-[#101012]" style={{ background: "radial-gradient(circle at 50% 30%, #4a4a54 0%, #1a1a1e 75%)" }}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={`/brand/leaders/${p.id}.png`} alt={p.name} className="absolute inset-0 h-full w-full object-cover object-top" />
+                  </div>
+                </div>
+                <div
+                  className={`relative -mt-9 w-full rounded-2xl border border-white/10 px-3 pb-4 pt-6 shadow-[0_18px_30px_-16px_rgba(0,0,0,0.9)] transition group-hover:border-brand-orange/60 ${lead ? "max-w-[280px]" : "max-w-[190px]"}`}
+                  style={{ background: "linear-gradient(180deg, #232327 0%, #121214 100%)", boxShadow: "0 1px 0 rgba(243,111,36,0.7) inset, 0 -3px 0 rgba(243,111,36,0.55) inset, 0 18px 30px -16px rgba(0,0,0,0.9)" }}
+                >
+                  <span className="absolute -top-3.5 left-1/2 w-max max-w-[94%] -translate-x-1/2 rounded-lg bg-gradient-to-r from-[#f36f24] to-[#ff8a3d] px-2.5 py-1 text-center text-[10.5px] font-extrabold leading-tight text-white shadow-md">
+                    {p.title}
+                  </span>
+                  <h3 className={`mt-1 font-extrabold leading-tight text-white ${lead ? "text-lg" : "text-[13.5px]"}`}>{p.name}</h3>
+                  <p className={`mt-1.5 leading-snug text-white/70 ${lead ? "text-[13px]" : "text-[11.5px]"}`}>{p.about}</p>
                 </div>
               </article>
             );
