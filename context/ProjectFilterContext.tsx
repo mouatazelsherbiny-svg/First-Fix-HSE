@@ -54,7 +54,10 @@ export function ProjectFilterProvider({ children }: { children: React.ReactNode 
 
   // Everyone except admins and people allowed to see all projects is held to their own project.
   const { user } = useAuth();
-  const lockedTo = user && !user.canViewAll && section !== "hse-passport" ? projectName(user.project) || user.project || "—" : null;
+  const own = user ? projectName(user.project) || user.project || "—" : "";
+  const mine = user ? [own, ...(user.extraProjects ?? []).map((x) => projectName(x) || x)].filter((x, i, a) => x && a.indexOf(x) === i) : [];
+  const several = mine.length > 1;
+  const lockedTo = user && !user.canViewAll && section !== "hse-passport" && !several ? own : null;
   const project = lockedTo ?? bySection[section] ?? "";
 
   const setProject = useCallback(
@@ -90,7 +93,10 @@ export function ProjectFilterProvider({ children }: { children: React.ReactNode 
     });
   }, []);
 
-  const projects = useMemo(() => (lockedTo ? [lockedTo] : Array.from(known).sort((a, b) => a.localeCompare(b))), [known, lockedTo]);
+  const projects = useMemo(
+    () => (lockedTo ? [lockedTo] : user && !user.canViewAll && several ? mine : Array.from(known).sort((a, b) => a.localeCompare(b))),
+    [known, lockedTo, several, mine.join("|"), user?.canViewAll]
+  );
 
   const value = useMemo(
     () => ({ project, setProject, projects, addProjects, locked: !!lockedTo }),
