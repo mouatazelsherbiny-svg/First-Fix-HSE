@@ -30,8 +30,16 @@ import {
   CloudMoonRain,
   CloudMoon,
   Moon,
+  BarChart3,
+  ClipboardCheck,
+  Flag,
+  Globe2,
   GraduationCap,
   HardHat,
+  Target,
+  Users,
+  User,
+  CircleCheck,
   Lightbulb,
   MapPin,
   Pause,
@@ -1010,12 +1018,28 @@ function Leadership() {
     setPeople((ps) => ps.map((x) => (x.id === id ? editing : x)));
     setEditing(null);
   }
-  // The Director stands in the middle, the team around him: nearest beside him, then outwards.
   const by = (id: string) => people.find((p) => p.id === id)!;
-  const lineup = ["arshad", "rasha", "soheb", "rabih", "moataz", "robert", "khalid"].map(by);
-  // Distance from the centre: 0 = Director, 1 = beside him, 3 = the ends.
-  const step = (i: number) => Math.abs(i - 3);
-  const heights = [330, 292, 264, 240];
+  const director = by("rabih");
+  const team: { p: Leader; Icon: LucideIcon }[] = [
+    { p: by("arshad"), Icon: GraduationCap },
+    { p: by("rasha"), Icon: ClipboardCheck },
+    { p: by("soheb"), Icon: Globe2 },
+    { p: by("moataz"), Icon: BarChart3 },
+    { p: by("robert"), Icon: Users },
+    { p: by("khalid"), Icon: ShieldCheck },
+  ];
+  const composition: { n: number; label: string; Icon: LucideIcon }[] = [
+    { n: 1, label: "Director", Icon: User },
+    { n: 3, label: "Managers", Icon: HardHat },
+    { n: 2, label: "Coordinators / Team Leaders", Icon: Users },
+    { n: 1, label: "Security & Compliance Manager", Icon: ShieldCheck },
+  ];
+  const photo = (id: string, alt: string) => (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={`/brand/leaders/${id}.png`} alt={alt} className="absolute inset-0 h-full w-full object-cover object-top" />
+  );
+  const frame = "border border-brand-orange/60 shadow-[0_0_22px_-6px_rgba(243,111,36,0.55)]";
+  const glass = "rounded-2xl border border-white/10 bg-white/[0.04] p-4";
   return (
     <Panel title="HSE Leadership" icon={<HardHat className="h-5 w-5 text-brand-orange" />} className="relative h-full">
       {canEdit && (
@@ -1053,57 +1077,71 @@ function Leadership() {
         </div>
       )}
       <div
-        className="relative overflow-hidden rounded-xl border border-white/[0.06] px-3 pb-8 pt-6 sm:px-5"
-        style={{ background: "radial-gradient(55% 60% at 50% 25%, rgba(243,111,36,0.20), transparent 70%), linear-gradient(180deg, rgba(255,255,255,0.03), rgba(0,0,0,0.3))" }}
+        className="relative overflow-hidden rounded-xl border border-white/[0.06] px-3 pb-5 pt-6 sm:px-5"
+        style={{ background: "radial-gradient(55% 45% at 50% 0%, rgba(243,111,36,0.18), transparent 70%), linear-gradient(180deg, rgba(255,255,255,0.03), rgba(0,0,0,0.3))" }}
       >
-        {/* The curved orange line that links the team to the Director (wide screens only). */}
-        <svg className="pointer-events-none absolute inset-x-0 top-6 hidden h-[260px] w-full lg:block" viewBox="0 0 1000 260" preserveAspectRatio="none" aria-hidden>
-          <defs>
-            <linearGradient id="arcLine" x1="0" x2="1">
-              <stop offset="0" stopColor="#f36f24" stopOpacity="0.9" />
-              <stop offset="0.5" stopColor="#ff8a3d" />
-              <stop offset="1" stopColor="#f36f24" stopOpacity="0.9" />
-            </linearGradient>
-          </defs>
-          <path d="M68 190 C 120 150, 170 110, 235 100 S 340 88, 400 70 S 470 50, 500 50 S 600 60, 660 78 S 780 100, 840 108 S 910 150, 935 190" fill="none" stroke="url(#arcLine)" strokeWidth="2" vectorEffect="non-scaling-stroke" />
-          {[[68, 190], [235, 100], [370, 78], [500, 50], [632, 70], [765, 98], [935, 190]].map(([x, y]) => (
-            <circle key={x} cx={x} cy={y} r="4.5" fill="#ff8a3d" vectorEffect="non-scaling-stroke" />
+        {/* Director */}
+        <div className="flex justify-center">
+          <div className={`flex w-full max-w-[560px] overflow-hidden rounded-2xl bg-[#17171b] ${frame}`}>
+            <div className="relative w-[38%] min-w-[130px] bg-[radial-gradient(circle_at_50%_30%,#4a4a54,#1a1a1e_75%)]">
+              {photo(director.id, director.name)}
+              <div className="pb-[95%]" />
+            </div>
+            <div className="relative flex flex-1 flex-col justify-center px-5 py-4" style={{ background: "linear-gradient(135deg, #1d1d22, #121214)" }}>
+              <h3 className="text-xl font-extrabold leading-tight text-white sm:text-2xl">{director.name}</h3>
+              <p className="mt-1 text-base font-semibold text-[#ff8a3d] sm:text-lg">{director.title}</p>
+              <p className="mt-2 hidden text-[12.5px] leading-snug text-white/65 sm:block">{director.about}</p>
+              <span className="absolute bottom-0 right-0 flex h-11 w-14 items-center justify-center rounded-tl-2xl bg-gradient-to-br from-[#ff8a3d] to-[#f36f24]"><HardHat className="h-5 w-5 text-white" /></span>
+            </div>
+          </div>
+        </div>
+        {/* Reporting lines */}
+        <div className="mx-auto hidden h-7 w-px bg-white/40 lg:block" />
+        <div className="mt-6 grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 lg:mt-0 lg:grid-cols-6 lg:gap-x-4">
+          {team.map(({ p, Icon }, i) => (
+            <article key={p.id} className="group relative flex flex-col lg:pt-6" title={p.about}>
+              <span className={`pointer-events-none absolute top-0 hidden h-6 w-px bg-white/40 lg:block left-1/2`} />
+              <span className={`pointer-events-none absolute top-0 hidden h-px bg-white/40 lg:block ${i === 0 ? "left-1/2 right-[-0.5rem]" : i === 5 ? "left-[-0.5rem] right-1/2" : "left-[-0.5rem] right-[-0.5rem]"}`} />
+              <div className={`relative flex flex-1 flex-col overflow-hidden rounded-2xl bg-[#17171b] transition duration-300 group-hover:-translate-y-1 ${frame}`}>
+                <div className="relative bg-[radial-gradient(circle_at_50%_30%,#4a4a54,#1a1a1e_75%)]">
+                  {photo(p.id, p.name)}
+                  <div className="pb-[100%]" />
+                </div>
+                <div className="flex flex-1 flex-col items-center px-2 pb-8 pt-2.5 text-center">
+                  <h4 className="text-[13px] font-extrabold leading-tight text-white">{p.name}</h4>
+                  <p className="mt-0.5 text-[11.5px] font-semibold leading-tight text-[#ff8a3d]">{p.title}</p>
+                </div>
+                <span className="absolute bottom-0 left-1/2 flex h-7 w-14 -translate-x-1/2 items-center justify-center rounded-t-2xl bg-gradient-to-br from-[#ff8a3d] to-[#f36f24]"><Icon className="h-4 w-4 text-white" /></span>
+              </div>
+            </article>
           ))}
-        </svg>
-        <div className="relative grid grid-cols-2 gap-x-3 gap-y-8 sm:grid-cols-3 lg:grid-cols-[1fr_1fr_1fr_1.35fr_1fr_1fr_1fr] lg:gap-x-3 lg:gap-y-0">
-          {lineup.map((p, i) => {
-            const lead = step(i) === 0;
-            const drop = [0, 78, 108, 170][step(i)];
-            const d = lead ? 200 : 128;
-            return (
-              <article
-                key={p.id}
-                className={`group flex flex-col items-center text-center ${lead ? "order-first col-span-2 sm:col-span-3 lg:order-none lg:col-span-1" : ""}`}
-                style={{ zIndex: 10 - step(i) }}
-              >
-                <div className="hidden lg:block" style={{ height: drop }} />
-                <div
-                  className="relative shrink-0 rounded-full p-[5px] shadow-[0_18px_40px_-12px_rgba(243,111,36,0.55)] transition duration-300 group-hover:-translate-y-1"
-                  style={{ width: d + 10, height: d + 10, background: "conic-gradient(from 210deg, #f36f24, #ffb27a, #f36f24 40%, rgba(255,255,255,0.35) 60%, #f36f24)" }}
-                >
-                  <div className="relative h-full w-full overflow-hidden rounded-full border-[3px] border-[#101012]" style={{ background: "radial-gradient(circle at 50% 30%, #4a4a54 0%, #1a1a1e 75%)" }}>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={`/brand/leaders/${p.id}.png`} alt={p.name} className="absolute inset-0 h-full w-full object-cover object-top" />
-                  </div>
+        </div>
+        {/* Summary */}
+        <div className="mt-6 grid gap-4 lg:grid-cols-[1.05fr_1.35fr_0.8fr]">
+          <div className={glass}>
+            <h4 className="flex items-center gap-2 text-base font-bold text-white"><Target className="h-5 w-5 text-brand-orange" />Key Responsibilities</h4>
+            <ul className="mt-3 space-y-1.5">
+              {["HSE Strategy & Governance", "Risk Management & Incident Control", "Training & Competency Development", "Compliance & Security", "HSE Performance & Data Analytics", "Project HSE Support"].map((t) => (
+                <li key={t} className="flex items-center gap-2 text-[13px] text-white/80"><CircleCheck className="h-4 w-4 shrink-0 text-brand-orange" />{t}</li>
+              ))}
+            </ul>
+          </div>
+          <div className={glass}>
+            <h4 className="flex items-center gap-2 text-base font-bold text-white"><Users className="h-5 w-5 text-brand-orange" />Department Composition</h4>
+            <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {composition.map(({ n, label, Icon }) => (
+                <div key={label} className="flex flex-col items-center rounded-xl border border-brand-orange/50 bg-black/20 px-2 py-3 text-center">
+                  <Icon className="h-5 w-5 text-white/85" />
+                  <span className="mt-1 text-2xl font-extrabold text-white">{n}</span>
+                  <span className="text-[11px] leading-tight text-white/70">{label}</span>
                 </div>
-                <div
-                  className={`relative -mt-9 w-full rounded-2xl border border-white/10 px-3 pb-4 pt-6 shadow-[0_18px_30px_-16px_rgba(0,0,0,0.9)] transition group-hover:border-brand-orange/60 ${lead ? "max-w-[280px]" : "max-w-[190px]"}`}
-                  style={{ background: "linear-gradient(180deg, #232327 0%, #121214 100%)", boxShadow: "0 1px 0 rgba(243,111,36,0.7) inset, 0 -3px 0 rgba(243,111,36,0.55) inset, 0 18px 30px -16px rgba(0,0,0,0.9)" }}
-                >
-                  <span className="absolute -top-3.5 left-1/2 w-max max-w-[94%] -translate-x-1/2 rounded-lg bg-gradient-to-r from-[#f36f24] to-[#ff8a3d] px-2.5 py-1 text-center text-[10.5px] font-extrabold leading-tight text-white shadow-md">
-                    {p.title}
-                  </span>
-                  <h3 className={`mt-1 font-extrabold leading-tight text-white ${lead ? "text-lg" : "text-[13.5px]"}`}>{p.name}</h3>
-                  <p className={`mt-1.5 leading-snug text-white/70 ${lead ? "text-[13px]" : "text-[11.5px]"}`}>{p.about}</p>
-                </div>
-              </article>
-            );
-          })}
+              ))}
+            </div>
+          </div>
+          <div className={glass}>
+            <h4 className="flex items-center gap-2 text-base font-bold text-white"><Flag className="h-5 w-5 text-brand-orange" />Our Goal</h4>
+            <p className="mt-3 text-[17px] font-semibold leading-snug text-white/90">A Safe, Compliant, and Sustainable Work Environment for All Projects</p>
+          </div>
         </div>
       </div>
     </Panel>
