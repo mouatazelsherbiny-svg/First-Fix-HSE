@@ -1054,15 +1054,18 @@ export default function HomeDashboard({ data, project }: { data: HomeDashboardDa
         <div className="flex min-w-0 lg:col-span-3 [&>section]:flex-1">
           <SiteWeather project={project} />
         </div>
-        {/* Left: Good Practices with the Tips below it; right: the incidents list, as tall as that stack. */}
-        <div className="flex min-w-0 flex-col gap-6 lg:col-span-8 [&>section:last-child]:flex-1">
+        {/* Incidents list is exactly as tall as Good Practices (scrolls inside if longer). */}
+        <div className="min-w-0 lg:col-span-8">
           <GoodPractices posts={homePosts.good} />
-          <TipsOfTheDay />
         </div>
         <div className="relative min-w-0 lg:col-span-4">
           <div className="lg:absolute lg:inset-0 [&>section]:h-full lg:[&>section]:overflow-y-auto">
             <LatestIncidents items={data.latestIncidents} />
           </div>
+        </div>
+
+        <div className="flex min-w-0 lg:col-span-12 [&>section]:flex-1">
+          <TipsOfTheDay />
         </div>
 
         <div className="flex min-w-0 lg:col-span-12 [&>section]:flex-1">
