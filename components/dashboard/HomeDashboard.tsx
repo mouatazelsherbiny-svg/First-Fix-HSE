@@ -32,6 +32,9 @@ import {
   Moon,
   BarChart3,
   ClipboardCheck,
+  ClipboardList,
+  Leaf,
+  Layers,
   Flag,
   Globe2,
   GraduationCap,
@@ -974,7 +977,7 @@ function TipsOfTheDay() {
 
 const LEADERSHIP: { id: string; name: string; title: string; focus: string; about: string }[] = [
   { id: "rabih", name: "Rabih El Chaar", title: "HSSE Director", focus: "Strategy & Leadership", about: "Leads the HSSE strategy across every region and sets the standard that everyone goes home safe, every day." },
-  { id: "soheb", name: "Soheb Fessl Alhassan", title: "Regional HSE Manager", focus: "Performance", about: "Drives HSE performance across all projects, aligning every site team with one standard and clear targets." },
+  { id: "soheb", name: "Soheb Fessl Alhassan", title: "Regional HSE Manager", focus: "Performance", about: "Leads HSE across all regions and projects, aligning every site team with one standard, clear targets and consistent compliance." },
   { id: "rasha", name: "Rasha Issam Al Souki", title: "HSE Coordinator", focus: "Documentation", about: "Keeps HSE records, reports and documents accurate and on time, so every decision rests on reliable information." },
   { id: "moataz", name: "Moataz Ahmed Elsherbiny", title: "HSE Data Analysis Manager", focus: "Data & Digital", about: "Builds the department's digital HSE systems and turns site data into dashboards and insights that guide action." },
   { id: "arshad", name: "Arshad Hussain Pathan", title: "HSE Training Manager", focus: "Training", about: "Plans and delivers HSE training on every site — from induction to specialist certification — building a competent workforce." },
@@ -1028,18 +1031,11 @@ function Leadership() {
     { p: by("robert"), Icon: Users },
     { p: by("khalid"), Icon: ShieldCheck },
   ];
-  const composition: { n: number; label: string; Icon: LucideIcon }[] = [
-    { n: 1, label: "Director", Icon: User },
-    { n: 3, label: "Managers", Icon: HardHat },
-    { n: 2, label: "Coordinators / Team Leaders", Icon: Users },
-    { n: 1, label: "Security & Compliance Manager", Icon: ShieldCheck },
-  ];
   const photo = (id: string, alt: string) => (
     // eslint-disable-next-line @next/next/no-img-element
     <img src={`/brand/leaders/${id}.png`} alt={alt} className="absolute inset-0 h-full w-full object-cover object-top" />
   );
   const frame = "border border-brand-orange/60 shadow-[0_0_22px_-6px_rgba(243,111,36,0.55)]";
-  const glass = "rounded-2xl border border-white/10 bg-white/[0.04] p-4";
   return (
     <Panel title="HSE Leadership" icon={<HardHat className="h-5 w-5 text-brand-orange" />} className="relative h-full">
       {canEdit && (
@@ -1078,69 +1074,84 @@ function Leadership() {
       )}
       <div
         className="relative overflow-hidden rounded-xl border border-white/[0.06] px-3 pb-5 pt-6 sm:px-5"
-        style={{ background: "radial-gradient(55% 45% at 50% 0%, rgba(243,111,36,0.18), transparent 70%), linear-gradient(180deg, rgba(255,255,255,0.03), rgba(0,0,0,0.3))" }}
+        style={{ background: "radial-gradient(55% 45% at 40% 0%, rgba(243,111,36,0.18), transparent 70%), linear-gradient(180deg, rgba(255,255,255,0.03), rgba(0,0,0,0.3))" }}
       >
-        {/* Director */}
-        <div className="flex justify-center">
-          <div className={`flex w-full max-w-[560px] overflow-hidden rounded-2xl bg-[#17171b] ${frame}`}>
-            <div className="relative w-[38%] min-w-[130px] bg-[radial-gradient(circle_at_50%_30%,#4a4a54,#1a1a1e_75%)]">
-              {photo(director.id, director.name)}
-              <div className="pb-[95%]" />
+        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_250px]">
+          <div className="min-w-0">
+            {/* Director */}
+            <div className="flex justify-center">
+              <div className={`flex w-full max-w-[600px] overflow-hidden rounded-2xl ${frame}`} style={{ background: "linear-gradient(135deg, #1d1d22, #101012)" }}>
+                <div className="relative w-[34%] min-w-[120px]">
+                  {photo(director.id, director.name)}
+                  <div className="pb-[105%]" />
+                </div>
+                <div className="flex flex-1 flex-col justify-center px-5 py-4">
+                  <span className="w-max rounded-md bg-gradient-to-r from-[#f36f24] to-[#ff8a3d] px-3 py-1 text-sm font-extrabold text-white">{director.title}</span>
+                  <h3 className="mt-2 text-2xl font-extrabold leading-tight text-white">{director.name}</h3>
+                  <p className="mt-1.5 text-[13px] leading-snug text-white/70">{director.about}</p>
+                </div>
+              </div>
             </div>
-            <div className="relative flex flex-1 flex-col justify-center px-5 py-4" style={{ background: "linear-gradient(135deg, #1d1d22, #121214)" }}>
-              <h3 className="text-xl font-extrabold leading-tight text-white sm:text-2xl">{director.name}</h3>
-              <p className="mt-1 text-base font-semibold text-[#ff8a3d] sm:text-lg">{director.title}</p>
-              <p className="mt-2 hidden text-[12.5px] leading-snug text-white/65 sm:block">{director.about}</p>
-              <span className="absolute bottom-0 right-0 flex h-11 w-14 items-center justify-center rounded-tl-2xl bg-gradient-to-br from-[#ff8a3d] to-[#f36f24]"><HardHat className="h-5 w-5 text-white" /></span>
+            {/* Reporting lines */}
+            <div className="mx-auto hidden h-7 w-0.5 bg-brand-orange/70 lg:block" />
+            <div className="mt-6 grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 lg:mt-0 lg:grid-cols-6 lg:gap-x-3">
+              {team.map(({ p, Icon }, i) => (
+                <article key={p.id} className="group relative flex flex-col lg:pt-6">
+                  <span className="pointer-events-none absolute left-1/2 top-0 hidden h-6 w-0.5 bg-brand-orange/70 lg:block" />
+                  <span className={`pointer-events-none absolute top-0 hidden h-0.5 bg-brand-orange/70 lg:block ${i === 0 ? "left-1/2 right-[-0.375rem]" : i === 5 ? "left-[-0.375rem] right-1/2" : "left-[-0.375rem] right-[-0.375rem]"}`} />
+                  <div className="relative flex flex-1 flex-col overflow-hidden rounded-2xl border border-white/15 transition duration-300 group-hover:-translate-y-1 group-hover:border-brand-orange/70" style={{ background: "linear-gradient(180deg, #202025 0%, #111113 100%)" }}>
+                    <div className="relative">
+                      {photo(p.id, p.name)}
+                      <div className="pb-[92%]" />
+                    </div>
+                    <div className="flex flex-1 flex-col items-center border-t border-white/10 px-2 pb-3 pt-2.5 text-center">
+                      <h4 className="text-[13px] font-extrabold leading-tight text-white">{p.name}</h4>
+                      <span className="mt-1.5 rounded-md bg-gradient-to-r from-[#f36f24] to-[#ff8a3d] px-2 py-1 text-[10.5px] font-extrabold leading-tight text-white">{p.title}</span>
+                      <Icon className="mt-2.5 h-5 w-5 text-brand-orange" />
+                      <p className="mt-1.5 text-[11.5px] leading-snug text-white/70">{p.about}</p>
+                    </div>
+                  </div>
+                </article>
+              ))}
             </div>
           </div>
-        </div>
-        {/* Reporting lines */}
-        <div className="mx-auto hidden h-7 w-px bg-white/40 lg:block" />
-        <div className="mt-6 grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 lg:mt-0 lg:grid-cols-6 lg:gap-x-4">
-          {team.map(({ p, Icon }, i) => (
-            <article key={p.id} className="group relative flex flex-col lg:pt-6" title={p.about}>
-              <span className={`pointer-events-none absolute top-0 hidden h-6 w-px bg-white/40 lg:block left-1/2`} />
-              <span className={`pointer-events-none absolute top-0 hidden h-px bg-white/40 lg:block ${i === 0 ? "left-1/2 right-[-0.5rem]" : i === 5 ? "left-[-0.5rem] right-1/2" : "left-[-0.5rem] right-[-0.5rem]"}`} />
-              <div className={`relative flex flex-1 flex-col overflow-hidden rounded-2xl bg-[#17171b] transition duration-300 group-hover:-translate-y-1 ${frame}`}>
-                <div className="relative bg-[radial-gradient(circle_at_50%_30%,#4a4a54,#1a1a1e_75%)]">
-                  {photo(p.id, p.name)}
-                  <div className="pb-[100%]" />
-                </div>
-                <div className="flex flex-1 flex-col items-center px-2 pb-8 pt-2.5 text-center">
-                  <h4 className="text-[13px] font-extrabold leading-tight text-white">{p.name}</h4>
-                  <p className="mt-0.5 text-[11.5px] font-semibold leading-tight text-[#ff8a3d]">{p.title}</p>
-                </div>
-                <span className="absolute bottom-0 left-1/2 flex h-7 w-14 -translate-x-1/2 items-center justify-center rounded-t-2xl bg-gradient-to-br from-[#ff8a3d] to-[#f36f24]"><Icon className="h-4 w-4 text-white" /></span>
-              </div>
-            </article>
-          ))}
-        </div>
-        {/* Summary */}
-        <div className="mt-6 grid gap-4 lg:grid-cols-[1.05fr_1.35fr_0.8fr]">
-          <div className={glass}>
-            <h4 className="flex items-center gap-2 text-base font-bold text-white"><Target className="h-5 w-5 text-brand-orange" />Key Responsibilities</h4>
-            <ul className="mt-3 space-y-1.5">
-              {["HSE Strategy & Governance", "Risk Management & Incident Control", "Training & Competency Development", "Compliance & Security", "HSE Performance & Data Analytics", "Project HSE Support"].map((t) => (
-                <li key={t} className="flex items-center gap-2 text-[13px] text-white/80"><CircleCheck className="h-4 w-4 shrink-0 text-brand-orange" />{t}</li>
+          {/* Key functions */}
+          <aside className="rounded-2xl border border-brand-orange/50 p-4 shadow-[0_0_22px_-8px_rgba(243,111,36,0.5)]" style={{ background: "linear-gradient(180deg, #1d1d22, #111113)" }}>
+            <h4 className="text-lg font-extrabold leading-tight text-[#ff8a3d]">HSE Department<br />Key Functions</h4>
+            <ul className="mt-3 divide-y divide-white/10 rounded-xl border border-white/10 bg-black/20 px-3">
+              {([
+                [ShieldCheck, "HSE Compliance & Governance"],
+                [HardHat, "Risk Management & Site Safety"],
+                [BarChart3, "HSE Data & KPI Reporting"],
+                [Layers, "Training & Competency Development"],
+                [ClipboardList, "Inspections, Audits & H&S Checklists"],
+                [Users, "Security & Access Control"],
+              ] as [LucideIcon, string][]).map(([I, t]) => (
+                <li key={t} className="flex items-center gap-3 py-3 text-[13px] leading-tight text-white/85"><I className="h-6 w-6 shrink-0 text-brand-orange" />{t}</li>
               ))}
             </ul>
+          </aside>
+        </div>
+        {/* Objective */}
+        <div className="mt-6 flex flex-col gap-4 rounded-2xl border border-white/10 bg-white/[0.04] p-4 lg:flex-row lg:items-center lg:gap-6">
+          <div className="flex items-center gap-3 lg:w-[46%]">
+            <Target className="h-11 w-11 shrink-0 text-brand-orange" />
+            <h4 className="shrink-0 whitespace-nowrap text-xl font-extrabold text-white">Our Objective</h4>
+            <p className="border-l border-white/15 pl-4 text-[13.5px] leading-snug text-white/80">To provide a safe, healthy, and compliant working environment and drive a strong HSE culture across all First Fix projects.</p>
           </div>
-          <div className={glass}>
-            <h4 className="flex items-center gap-2 text-base font-bold text-white"><Users className="h-5 w-5 text-brand-orange" />Department Composition</h4>
-            <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
-              {composition.map(({ n, label, Icon }) => (
-                <div key={label} className="flex flex-col items-center rounded-xl border border-brand-orange/50 bg-black/20 px-2 py-3 text-center">
-                  <Icon className="h-5 w-5 text-white/85" />
-                  <span className="mt-1 text-2xl font-extrabold text-white">{n}</span>
-                  <span className="text-[11px] leading-tight text-white/70">{label}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-          <div className={glass}>
-            <h4 className="flex items-center gap-2 text-base font-bold text-white"><Flag className="h-5 w-5 text-brand-orange" />Our Goal</h4>
-            <p className="mt-3 text-[17px] font-semibold leading-snug text-white/90">A Safe, Compliant, and Sustainable Work Environment for All Projects</p>
+          <div className="grid flex-1 grid-cols-2 gap-2 rounded-xl border border-white/10 bg-black/20 p-2 sm:grid-cols-5">
+            {([
+              [HardHat, "Safe Workplaces"],
+              [Leaf, "People Wellbeing"],
+              [BarChart3, "HSE Performance"],
+              [Users, "Compliance"],
+              [ShieldCheck, "Business Continuity"],
+            ] as [LucideIcon, string][]).map(([I, t]) => (
+              <div key={t} className="flex flex-col items-center gap-1 px-1 py-2 text-center">
+                <I className="h-6 w-6 text-brand-orange" />
+                <span className="text-[11.5px] font-bold leading-tight text-white/90">{t}</span>
+              </div>
+            ))}
           </div>
         </div>
       </div>
