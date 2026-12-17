@@ -804,8 +804,8 @@ function Insights({ dash: dash0, updated, pw, onLock }: { dash: Dash; updated: s
       </section>
 
       {/* ---- Payroll journey + projects ---- */}
-      <section className="relative z-10 mt-6 grid items-start gap-6 lg:grid-cols-2">
-        <div className="space-y-6">
+      <section className="relative z-10 mt-6 grid gap-6 lg:grid-cols-2">
+        <div className="flex flex-col gap-6 [&>*:last-child]:flex-1">
         <div className={`p-6 ${CARD}`}>
           <h2 className={H2}>
             <TrendingDown className="h-5 w-5 text-[#34d399]" /> Payroll journey (per month{proj ? " · all projects" : ""})
@@ -894,6 +894,37 @@ function Insights({ dash: dash0, updated, pw, onLock }: { dash: Dash; updated: s
           </div>
           <Legend items={[["A-rated", MINT], ["B-rated", LILAC], ["C / D", PEACH]]} />
         </div>
+        <div className={`p-6 ${CARD}`}>
+          <h2 className={H2}>
+            <Flower2 className="h-5 w-5 text-[#f36f24]" /> Nationalities
+          </h2>
+          <div className="relative mt-2 h-[230px]">
+            <ResponsiveContainer>
+              <PieChart>
+                <Pie data={byNationality} dataKey="value" nameKey="name" innerRadius={62} outerRadius={95} paddingAngle={3} cornerRadius={8} stroke="none">
+                  {byNationality.map((_, i) => (
+                    <Cell key={i} fill={PALETTE[i % PALETTE.length]} />
+                  ))}
+                </Pie>
+                <Tooltip content={<Tip render={(d) => `${d.name}: ${d.value}`} />} />
+              </PieChart>
+            </ResponsiveContainer>
+            <div className="pointer-events-none absolute inset-0 grid place-items-center text-center">
+              <div>
+                <p className="text-3xl font-black text-[#f4f4f5]">{active.length}</p>
+                <p className="text-[11px] font-semibold text-[#a1a1aa]">people</p>
+              </div>
+            </div>
+          </div>
+          <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[12px]">
+            {byNationality.slice(0, 8).map((n, i) => (
+              <span key={n.name} className="flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-full" style={{ background: PALETTE[i % PALETTE.length] }} />
+                {n.name} <b>{n.value}</b>
+              </span>
+            ))}
+          </div>
+        </div>
         </div>
 
         <div className={`p-6 ${CARD}`}>
@@ -938,39 +969,7 @@ function Insights({ dash: dash0, updated, pw, onLock }: { dash: Dash; updated: s
       </section>
 
       {/* ---- People ---- */}
-      <section className="relative z-10 mt-6 grid gap-6 lg:grid-cols-3">
-        <div className={`p-6 ${CARD}`}>
-          <h2 className={H2}>
-            <Flower2 className="h-5 w-5 text-[#f36f24]" /> Nationalities
-          </h2>
-          <div className="relative mt-2 h-[230px]">
-            <ResponsiveContainer>
-              <PieChart>
-                <Pie data={byNationality} dataKey="value" nameKey="name" innerRadius={62} outerRadius={95} paddingAngle={3} cornerRadius={8} stroke="none">
-                  {byNationality.map((_, i) => (
-                    <Cell key={i} fill={PALETTE[i % PALETTE.length]} />
-                  ))}
-                </Pie>
-                <Tooltip content={<Tip render={(d) => `${d.name}: ${d.value}`} />} />
-              </PieChart>
-            </ResponsiveContainer>
-            <div className="pointer-events-none absolute inset-0 grid place-items-center text-center">
-              <div>
-                <p className="text-3xl font-black text-[#f4f4f5]">{active.length}</p>
-                <p className="text-[11px] font-semibold text-[#a1a1aa]">people</p>
-              </div>
-            </div>
-          </div>
-          <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[12px]">
-            {byNationality.slice(0, 8).map((n, i) => (
-              <span key={n.name} className="flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-full" style={{ background: PALETTE[i % PALETTE.length] }} />
-                {n.name} <b>{n.value}</b>
-              </span>
-            ))}
-          </div>
-        </div>
-
+      <section className="relative z-10 mt-6 grid gap-6 lg:grid-cols-2">
         <div className={`p-6 ${CARD}`}>
           <h2 className={H2}>
             <Crown className="h-5 w-5 text-[#d9a441]" /> Evaluation &amp; average salary
