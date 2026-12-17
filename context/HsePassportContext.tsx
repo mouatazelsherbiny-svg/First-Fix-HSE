@@ -76,7 +76,29 @@ function mapDisciplinary(row: any): DisciplinaryRecord {
     details: row.details ?? "",
     attachments: row.attachments ?? [],
     createdAt: row.created_at,
+    employeeName: row.employees?.name ?? undefined,
+    employeeCode: row.employees?.employee_code ?? undefined,
+    employeeProject: row.employees?.project ? projectName(row.employees.project) : undefined,
+    employeeDepartment: row.employees?.department ?? undefined,
   };
+}
+
+/** All disciplinary records, page by page (the server returns at most 1000 rows a call). */
+async function fetchAllDisciplinary() {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const all: any[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await supabase
+      .from("disciplinary_records")
+      .select("*, employees(name, employee_code, project, department)")
+      .order("date", { ascending: false })
+      .order("id")
+      .range(from, from + 999);
+    if (error || !data) return { data: all.length ? all : null, error };
+    all.push(...data);
+    if (data.length < 1000) break;
+  }
+  return { data: all, error: null };
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -144,10 +166,7 @@ export function HsePassportProvider({ children }: { children: ReactNode }) {
     setIsLoading(true);
     Promise.all([
       supabase.from("employees").select("*").order("name"),
-      supabase
-        .from("disciplinary_records")
-        .select("*")
-        .order("created_at", { ascending: false }),
+      fetchAllDisciplinary(),
       supabase
         .from("ppe_records")
         .select("*")

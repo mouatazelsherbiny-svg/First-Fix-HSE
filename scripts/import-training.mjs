@@ -3,6 +3,7 @@
 //
 //   node scripts/import-training.mjs --dry-run   # counts only, no writes
 //   node scripts/import-training.mjs             # import
+//   node scripts/import-training.mjs training_import_2026-12-03.json   # another file from "Claude outputs"
 //
 // 1. Adds every person in the file who is not in the employees table yet
 //    (matched by employee_code; existing employees are never changed).
@@ -17,7 +18,8 @@ import { join } from "node:path";
 import { createClient } from "@supabase/supabase-js";
 
 const ROOT = new URL("..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1");
-const DATA_PATH = join(ROOT, "Claude outputs", "training_import.json");
+const FILE_ARG = process.argv.find((a) => a.endsWith(".json"));
+const DATA_PATH = join(ROOT, "Claude outputs", FILE_ARG ?? "training_import.json");
 const DRY_RUN = process.argv.includes("--dry-run");
 const BATCH = 1000;
 

@@ -69,9 +69,14 @@ function DisciplinaryActionContent() {
   const [showAddForm, setShowAddForm] = useState(false);
 
   const departments = useMemo(
-    () => Array.from(new Set(employees.map((e) => e.department))),
-    [employees]
+    () => Array.from(new Set([...employees.map((e) => e.department), ...disciplinaryRecords.map((r) => r.employeeDepartment ?? "")])).filter(Boolean).sort(),
+    [employees, disciplinaryRecords]
   );
+  const projectOptions = useMemo(
+    () => Array.from(new Set([...PROJECTS, ...disciplinaryRecords.map((r) => r.employeeProject ?? "")])).filter(Boolean).sort(),
+    [disciplinaryRecords]
+  );
+  const [shown, setShown] = useState(200);
 
   // Debounced, server-side search — the employees table holds the
   // company's full real roster (thousands of rows), so this never filters
@@ -104,9 +109,13 @@ function DisciplinaryActionContent() {
     );
   }, [selectedEmployee, project, department, employees]);
 
-  const scopeIds = new Set(scopeEmployees.map((e) => e.id));
-  const scopedRecords = disciplinaryRecords.filter((r) => scopeIds.has(r.employeeId));
-  const hasSelection = scopeEmployees.length > 0;
+  // Records carry their employee, so the view never depends on the (partial) employee list in memory.
+  const scopedRecords = disciplinaryRecords.filter((r) =>
+    selectedEmployee
+      ? r.employeeId === selectedEmployee.id
+      : (!project || r.employeeProject === project) && (!department || r.employeeDepartment === department)
+  );
+  const hasSelection = scopeEmployees.length > 0 || disciplinaryRecords.length > 0;
 
   const viewTitle = selectedEmployee
     ? selectedEmployee.name
@@ -254,7 +263,7 @@ function DisciplinaryActionContent() {
                 className="input-field"
               >
                 <option value="">{t.hse.disciplinary.allProjects}</option>
-                {PROJECTS.map((p) => (
+                {projectOptions.map((p) => (
                   <option key={p} value={p}>
                     {p}
                   </option>
@@ -344,10 +353,11 @@ function DisciplinaryActionContent() {
           {/* Records list */}
           {scopedRecords.length > 0 && (
             <div className="card overflow-x-auto !p-0">
-              <table className="w-full min-w-[560px] text-start text-sm">
+              <table className="w-full min-w-[760px] text-start text-sm">
                 <thead>
                   <tr className="border-b border-brand-border bg-brand-grayLight/50 text-xs font-semibold tracking-wide text-brand-gray">
                     <th className="px-4 py-3 text-start sm:px-6">{t.hse.date}</th>
+                    <th className="px-4 py-3 text-start sm:px-6">Employee</th>
                     <th className="px-4 py-3 text-start sm:px-6">{t.hse.disciplinary.type}</th>
                     <th className="px-4 py-3 text-start sm:px-6">
                       {t.hse.disciplinary.violationCategory}
@@ -356,18 +366,29 @@ function DisciplinaryActionContent() {
                   </tr>
                 </thead>
                 <tbody>
-                  {scopedRecords.map((r) => (
+                  {scopedRecords.slice(0, shown).map((r) => (
                     <tr key={r.id} className="border-b border-brand-border last:border-0">
                       <td className="px-4 py-3 text-brand-grayDark sm:px-6">{r.date}</td>
+                      <td className="px-4 py-3 sm:px-6">
+                        <p className="font-semibold text-brand-black">{r.employeeName ?? selectedEmployee?.name ?? "—"}</p>
+                        <p className="text-xs text-brand-gray">{[r.employeeCode, r.employeeProject].filter(Boolean).join(" · ")}</p>
+                      </td>
                       <td className="px-4 py-3 font-medium text-brand-black sm:px-6">{r.type}</td>
                       <td className="px-4 py-3 text-brand-grayDark sm:px-6">
                         {r.violationCategory ?? "—"}
                       </td>
-                      <td className="px-4 py-3 text-brand-grayDark sm:px-6">{r.details}</td>
+                      <td className="whitespace-pre-line px-4 py-3 text-brand-grayDark sm:px-6">{r.details}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
+              {scopedRecords.length > shown && (
+                <div className="p-4 text-center">
+                  <button type="button" onClick={() => setShown((n) => n + 300)} className="btn-secondary !px-5 !py-2 text-xs">
+                    Show more ({scopedRecords.length - shown} left)
+                  </button>
+                </div>
+              )}
             </div>
           )}
 

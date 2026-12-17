@@ -34,6 +34,7 @@ export default function TeamInsightsPage() {
 // ---------------------------------------------------------------------------
 
 type Table = { cols: string[]; rows: unknown[][] };
+type Unlocked = { dash: Dash; updated: string | null; pw: string };
 type Dash = {
   roster: Table;
   saudization: { directSaudi: number; directNonSaudi: number; directTotal: number; target: number; allSaudi: number; allNonSaudi: number; allTotal: number };
@@ -129,7 +130,7 @@ type LockInfo = { has_password: boolean };
 function Gate() {
   const allowed = usePrivatePage(PAGE);
   const [info, setInfo] = useState<LockInfo | null>(null);
-  const [unlocked, setUnlocked] = useState<{ dash: Dash; updated: string | null } | null>(null);
+  const [unlocked, setUnlocked] = useState<Unlocked | null>(null);
   const [lockedByIdle, setLockedByIdle] = useState(false);
 
   const loadInfo = () =>
@@ -184,22 +185,33 @@ function Gate() {
       />
     );
   }
-  return <Insights dash={unlocked.dash} updated={unlocked.updated} onLock={() => setUnlocked(null)} />;
+  return <Insights dash={unlocked.dash} updated={unlocked.updated} pw={unlocked.pw} onLock={() => setUnlocked(null)} />;
 }
 
 /** The page data: the database returns it only with the right password. */
-async function readData(pw: string): Promise<{ dash: Dash; updated: string | null }> {
+async function readData(pw: string): Promise<Unlocked> {
   const { data, error } = await supabase.rpc("read_page_data", { p: PAGE, pw });
   if (error) throw new Error("load");
-  const r = data as { data?: Dash; updated_at?: string; error?: string; left?: number; until?: string };
+  const r = data as { data?: Dash; updated_at?: string; error?: string; left?: number; until?: string; edits?: Record<string, Record<string, unknown>> };
   if (r?.error === "wrong") throw new Error(r.left ? `That password isn’t right (${r.left} tries left).` : "That password isn’t right. The page is now locked for 15 minutes.");
   if (r?.error === "locked") throw new Error("Too many wrong tries — the page is locked for a few minutes.");
   if (r?.error === "empty") throw new Error("The data isn’t loaded yet.");
   if (!r?.data) throw new Error("Something went wrong — please try again.");
-  return { dash: r.data, updated: r.updated_at ?? null };
+  // Changes made on the page are applied on top of the file's roster.
+  const dash = r.data;
+  const edits = r.edits ?? {};
+  const cols = dash.roster.cols;
+  dash.roster = {
+    ...dash.roster,
+    rows: dash.roster.rows.map((row) => {
+      const e = edits[String(row[0])];
+      return e ? row.map((v, i) => (cols[i] in e ? e[cols[i]] : v)) : row;
+    }),
+  };
+  return { dash, updated: r.updated_at ?? null, pw };
 }
 
-function LockScreen({ info, idle, onOpen }: { info: LockInfo; idle: boolean; onOpen: (v: { dash: Dash; updated: string | null }) => void }) {
+function LockScreen({ info, idle, onOpen }: { info: LockInfo; idle: boolean; onOpen: (v: Unlocked) => void }) {
   const { user } = useAuth();
   const first = (user?.name ?? "").split(/\s+/)[0];
   const creating = !info.has_password;
@@ -282,7 +294,15 @@ function LockScreen({ info, idle, onOpen }: { info: LockInfo; idle: boolean; onO
 // The page
 // ---------------------------------------------------------------------------
 
-function Insights({ dash, updated, onLock }: { dash: Dash; updated: string | null; onLock: () => void }) {
+function Insights({ dash: dash0, updated, pw, onLock }: { dash: Dash; updated: string | null; pw: string; onLock: () => void }) {
+  const [dash, setDash] = useState(dash0);
+  /** Saves one person's changes in the database, then shows them on the page. */
+  async function savePerson(id: number, f: Record<string, unknown>) {
+    const { data, error } = await supabase.rpc("edit_page_person", { p: PAGE, pw, pid: String(id), f });
+    if (error || (data as { ok?: boolean } | null)?.ok !== true) throw new Error("Couldn’t save — please try again.");
+    const cols = dash.roster.cols;
+    setDash({ ...dash, roster: { ...dash.roster, rows: dash.roster.rows.map((row) => (row[0] === id ? row.map((v, i) => (cols[i] in f ? f[cols[i]] : v)) : row)) } });
+  }
   const { user } = useAuth();
   const first = (user?.name ?? "").split(/\s+/)[0] || "there";
 
@@ -858,7 +878,7 @@ function Insights({ dash, updated, onLock }: { dash: Dash; updated: string | nul
           ))}
         </div>
         <div className="mt-5">
-          {tab === "team" && <TeamTable people={active} />}
+          {tab === "team" && <TeamTable people={active} onSave={savePerson} />}
           {tab === "stars" && (
             <SimpleTable
               note="A / A+ rated, paid at least 15% below the median salary of the same job title."
@@ -1139,7 +1159,8 @@ function SimpleTable({ cols, rows, note }: { cols: string[]; rows: React.ReactNo
   );
 }
 
-function TeamTable({ people }: { people: Person[] }) {
+function TeamTable({ people, onSave }: { people: Person[]; onSave: (id: number, f: Record<string, unknown>) => Promise<void> }) {
+  const [editing, setEditing] = useState<Person | null>(null);
   const [q, setQ] = useState("");
   const [project, setProject] = useState("");
   const [grade, setGrade] = useState("");
@@ -1182,8 +1203,9 @@ function TeamTable({ people }: { people: Person[] }) {
         </span>
       </div>
       <SimpleTable
-        cols={["ID", "Name", "Project", "Title", "Nationality", "Sponsor", "Grade", "Salary", "Contract ends", "Iqama"]}
+        cols={["", "ID", "Name", "Project", "Title", "Nationality", "Sponsor", "Grade", "Salary", "Contract ends", "Iqama"]}
         rows={list.map((p) => [
+          <button key="e" type="button" onClick={() => setEditing(p)} className="rounded-full border border-[#34343c] px-2.5 py-0.5 text-[11px] font-bold text-[#ff8a3d] hover:border-[#f36f24]">Edit</button>,
           p.id,
           <b key="n">{p.name}</b>,
           p.project,
@@ -1198,7 +1220,66 @@ function TeamTable({ people }: { people: Person[] }) {
           <span key="i">{p.iqamaEnd ? <Days d={daysTo(p.iqamaEnd)} /> : "—"}</span>,
         ])}
       />
+      {editing && <EditPerson person={editing} onClose={() => setEditing(null)} onSave={async (f) => { await onSave(editing.id, f); setEditing(null); }} />}
     </div>
   );
 }
 
+
+const EDIT_FIELDS: { k: keyof Person; label: string; type?: "text" | "number" | "date" }[] = [
+  { k: "name", label: "Name" },
+  { k: "project", label: "Project" },
+  { k: "title", label: "Title" },
+  { k: "occupancy", label: "Team (Occupancy)" },
+  { k: "nationality", label: "Nationality" },
+  { k: "sponsor", label: "Sponsor" },
+  { k: "grade", label: "Grade" },
+  { k: "salary", label: "Salary (SAR / month)", type: "number" },
+  { k: "contractEnd", label: "Contract ends", type: "date" },
+  { k: "iqamaEnd", label: "Iqama ends", type: "date" },
+];
+
+function EditPerson({ person, onClose, onSave }: { person: Person; onClose: () => void; onSave: (f: Record<string, unknown>) => Promise<void> }) {
+  const [v, setV] = useState<Record<string, string>>(() => Object.fromEntries(EDIT_FIELDS.map((f) => [f.k, person[f.k] == null ? "" : String(person[f.k])])));
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  async function save() {
+    setBusy(true);
+    setErr("");
+    const f: Record<string, unknown> = {};
+    for (const x of EDIT_FIELDS) {
+      const raw = v[x.k].trim();
+      const was = person[x.k] == null ? "" : String(person[x.k]);
+      if (raw === was) continue;
+      f[x.k] = x.type === "number" ? Number(raw) || 0 : raw === "" ? null : raw;
+    }
+    try {
+      if (Object.keys(f).length) await onSave(f);
+      else onClose();
+    } catch (e) {
+      setErr((e as Error).message);
+      setBusy(false);
+    }
+  }
+  const input = "mt-1 w-full rounded-lg border border-[#34343c] bg-[#101012] px-3 py-2 text-sm text-[#f4f4f5] outline-none focus:border-[#f36f24]";
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/70 p-4" onClick={onClose}>
+      <div className="w-full max-w-xl rounded-2xl border border-[#34343c] bg-[#17171b] p-5" onClick={(e) => e.stopPropagation()}>
+        <h3 className="text-base font-bold text-white">Edit · {person.name} <span className="text-xs font-semibold text-[#a1a1aa]">#{person.id}</span></h3>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          {EDIT_FIELDS.map((f) => (
+            <label key={f.k} className="block text-xs font-semibold text-[#a1a1aa]">
+              {f.label}
+              <input type={f.type ?? "text"} value={v[f.k]} onChange={(e) => setV({ ...v, [f.k]: e.target.value })} className={input} />
+            </label>
+          ))}
+        </div>
+        {err && <p className="mt-3 text-xs text-red-400">{err}</p>}
+        <div className="mt-4 flex justify-end gap-2">
+          <button type="button" onClick={onClose} className="rounded-lg px-4 py-2 text-sm text-[#d4d4d8] hover:bg-white/10">Cancel</button>
+          <button type="button" onClick={save} disabled={busy} className="rounded-lg bg-[#f36f24] px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{busy ? "Saving…" : "Save"}</button>
+        </div>
+      </div>
+    </div>
+  );
+}

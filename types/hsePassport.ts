@@ -15,6 +15,11 @@ export interface DisciplinaryRecord {
   details: string;
   attachments: UploadedFile[];
   createdAt: string;
+  /** The offender, as the register shows them (filled when records are read with their employee). */
+  employeeName?: string;
+  employeeCode?: string;
+  employeeProject?: string;
+  employeeDepartment?: string;
 }
 
 export type PPECondition = "Good" | "Damaged" | "Lost" | "N/A";

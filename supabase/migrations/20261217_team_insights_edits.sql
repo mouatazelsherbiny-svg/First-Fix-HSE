@@ -1,0 +1,4 @@
+-- Team Insights: editable roster rows (applied via SQL editor on 2026-12-17)
+-- table private_page_edits(page, person_id, fields jsonb, updated_at, updated_by) with RLS and no policies;
+-- function edit_page_person(p, pw, pid, f jsonb) (definer, checks can_open_page + password);
+-- read_page_data(p, pw) also returns 'edits'. See the live database for the full definitions.
