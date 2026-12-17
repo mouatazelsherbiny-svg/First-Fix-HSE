@@ -699,7 +699,7 @@ function Insights({ dash: dash0, updated, pw, onLock }: { dash: Dash; updated: s
         <Kpi icon={Sparkles} label="Financial Impact (Fired – Hired)" value={K(fiNet)} sub="SAR / month · fired minus hired" tint={PEACH} />
       </section>
       <section className="relative z-10 mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Kpi icon={Users} label="Active Members" value={String(active.length)} sub={`${leaving.length} on the phase 9 list`} tint={ROSE} />
+        <Kpi icon={Users} label="Active Members" value={String(shown.length)} sub={`includes ${leaving.length} still to leave (phase 9 list)`} tint={ROSE} />
         <Kpi
           icon={Flower2}
           label="Saudization %"
