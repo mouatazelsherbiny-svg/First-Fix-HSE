@@ -60,7 +60,7 @@ const rowsOf = (t?: Table): Row[] => (t ? t.rows.map((r) => Object.fromEntries(t
 
 type Person = {
   id: number; name: string; project: string; title: string; occupancy: string; hired: string | null; contractEnd: string | null;
-  iqamaEnd: string | null; sponsor: string; nationality: string; salary: number; grade: string; status: string | null;
+  iqamaEnd: string | null; sponsor: string; nationality: string; salary: number; grade: string; status: string | null; promo: boolean;
 };
 
 // ---------------------------------------------------------------------------
@@ -208,6 +208,12 @@ async function readData(pw: string): Promise<Unlocked> {
       return e ? row.map((v, i) => (cols[i] in e ? e[cols[i]] : v)) : row;
     }),
   };
+  // "Eligible for promotion" is a tick box on the page (kept with the edits), added as one more column.
+  dash.roster = {
+    ...dash.roster,
+    cols: [...dash.roster.cols, "promo"],
+    rows: dash.roster.rows.map((row) => [...row, edits[String(row[0])]?.promo ? 1 : 0]),
+  };
   return { dash, updated: r.updated_at ?? null, pw };
 }
 
@@ -322,6 +328,7 @@ function Insights({ dash: dash0, updated, pw, onLock }: { dash: Dash; updated: s
         salary: Number(r.salary ?? 0),
         grade: String(r.grade ?? "Not rated"),
         status: (r.status as string) ?? null,
+        promo: Boolean(r.promo),
       })),
     [dash],
   );
@@ -350,6 +357,12 @@ function Insights({ dash: dash0, updated, pw, onLock }: { dash: Dash; updated: s
     const d = daysTo(p.contractEnd);
     return d !== null && d <= 90;
   });
+  const contracts61to90 = active.filter((p) => {
+    const d = daysTo(p.contractEnd);
+    return d !== null && d >= 61 && d <= 90;
+  });
+  // Financial impact from the file (fired − hired, per month).
+  const fiNet = dash.financialImpact.find(([k]) => /financial impact/i.test(k))?.[1] ?? 0;
   const endWithin = (iso: string | null) => {
     const d = daysTo(iso);
     return d !== null && (endWin === 0 || d <= endWin * 30);
@@ -457,11 +470,77 @@ function Insights({ dash: dash0, updated, pw, onLock }: { dash: Dash; updated: s
     return [...m.entries()].map(([phase, v]) => ({ phase: phase.replace("Security OU Transfer", "Security transfer"), ...v }));
   }, [dash]);
 
+  // Financial impact per phase (SAR / month): terminated (red), hired (green), termination list = Phase 9 (brown).
+  const impact = useMemo(() => {
+    const hired = new Map<string, number>();
+    let cur = "";
+    for (const [ph, label, v] of dash.journey) {
+      if (ph) cur = ph;
+      if (/recruit/i.test(label)) hired.set(cur, (hired.get(cur) ?? 0) + v);
+    }
+    return phases.map((p) => {
+      const list = p.phase === "Phase 9";
+      const sec = /Security/.test(p.phase);
+      return {
+        phase: p.phase,
+        n: p.n,
+        terminated: !list && !sec ? p.pay : undefined,
+        list: list ? p.pay : undefined,
+        security: sec ? p.pay : undefined,
+        hired: hired.get(p.phase),
+      };
+    });
+  }, [phases, dash]);
   const increments = rowsOf(dash.increments).filter((r) => inProj(r.project));
   const incCost = increments.reduce((s, r) => s + (Number(r.recommended) - Number(r.salary)), 0);
   const incPct = increments.length ? increments.reduce((s, r) => s + (Number(r.recommended) / Number(r.salary) - 1), 0) / increments.length : 0;
   const leavingSaving = leaving.reduce((s, p) => s + p.salary, 0);
   const upcomingHires = dash.upcomingHires.reduce((s, r) => s + r[1], 0);
+
+  // ---- Headcount + KPI overview (everyone on the list, leaving included) ----
+  const tally = (key: (p: Person) => string, first: string[] = []) => {
+    const m = new Map<string, number>(first.map((k) => [k, 0]));
+    for (const p of shown) m.set(key(p), (m.get(key(p)) ?? 0) + 1);
+    const head = first.map((k) => [k, m.get(k) ?? 0] as [string, number]);
+    const rest = [...m.entries()].filter(([k]) => !first.includes(k)).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    return [...head, ...rest];
+  };
+  const POSITIONS = ["Director", "HSE Regional Manager", "HSE Project Manager", "HSE Site Manager", "HSE Deputy Manager", "HSE Assistant Manager", "HSE Team Leader", "HSE Supervisor"];
+  const posOf = (t: string) =>
+    /director/i.test(t) ? "Director"
+    : /^regional hse manager/i.test(t) ? "HSE Regional Manager"
+    : /^project manager/i.test(t) ? "HSE Project Manager"
+    : /^manager site/i.test(t) ? "HSE Site Manager"
+    : /^deputy manager/i.test(t) ? "HSE Deputy Manager"
+    : /^assistant manager/i.test(t) ? "HSE Assistant Manager"
+    : /^team leader/i.test(t) ? "HSE Team Leader"
+    : /^supervisor/i.test(t) ? "HSE Supervisor"
+    : t;
+  const sponsorOf = (t: string) => (/^mahara/i.test(t) ? "Mahara" : /^jay/i.test(t) ? "Jay" : /first fix\s*[–-]\s*saudi$/i.test(t) ? "First Fix Saudi" : t);
+  const headPos = tally((p) => posOf(p.title), POSITIONS);
+  const headNat = tally((p) => p.nationality);
+  const headSpon = tally((p) => sponsorOf(p.sponsor), ["First Fix", "First Fix Saudi", "Mahara", "Jay"]);
+  const gradeCount = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const p of shown) m.set(p.grade, (m.get(p.grade) ?? 0) + 1);
+    return [...m.entries()].map(([grade, n]) => ({ grade, n })).sort((a, b) => (GRADE_ORDER.indexOf(a.grade) + 99) % 99 - (GRADE_ORDER.indexOf(b.grade) + 99) % 99);
+  }, [shown]);
+  const incIds = new Set([...rowsOf(dash.increments), ...rowsOf(dash.hsemIncrements)].map((r) => Number(r.id)));
+  const career = {
+    promo: shown.filter((p) => p.promo && !incIds.has(p.id)).length,
+    inc: shown.filter((p) => !p.promo && incIds.has(p.id)).length,
+    both: shown.filter((p) => p.promo && incIds.has(p.id)).length,
+    term: leaving.length,
+  };
+
+  // The file's journey stops at Phase 2; phases 3–8 are added from the terminations list (terminations only — no hires are recorded for them).
+  const journeyShown: [string | null, string, number][] = [
+    ...journey,
+    ...phases
+      .filter((p) => /^Phase [3-8]$/.test(p.phase))
+      .sort((a, b) => a.phase.localeCompare(b.phase))
+      .map((p): [string | null, string, number] => [p.phase, `Terminations (${p.n})`, p.pay]),
+  ];
 
   const topProject = byProject[0];
   const saudiNow = Math.round((sz.directSaudi / sz.directTotal) * 100);
@@ -612,20 +691,23 @@ function Insights({ dash: dash0, updated, pw, onLock }: { dash: Dash; updated: s
       </header>
 
       {/* ---- Headline cards ---- */}
-      <section className="relative z-10 mt-6 grid grid-cols-2 gap-4 lg:grid-cols-6">
-        <Kpi icon={Users} label="Team members" value={String(active.length)} sub={`${leaving.length} on the phase 9 list`} tint={ROSE} />
-        <Kpi icon={Wallet} label="Monthly payroll" value={K(payroll)} sub={`avg ${K(avg)} SAR / person`} tint={LILAC} />
-        <Kpi icon={TrendingDown} label="Saved per month" value={K(saved)} sub={`${Math.round((saved / start) * 100)}% since 2025${proj ? " · all projects" : ""}`} tint={MINT} />
+      <section className="relative z-10 mt-6 grid gap-4 sm:grid-cols-3">
+        <Kpi icon={Wallet} label="Current Payroll" value={K(payroll)} sub={`SAR / month · avg ${K(avg)} per person`} tint={LILAC} />
+        <Kpi icon={TrendingDown} label="Total Saved" value={K(saved)} sub={`${Math.round((saved / start) * 100)}% since 2025 · SAR / month${proj ? " · all projects" : ""}`} tint={MINT} />
+        <Kpi icon={Sparkles} label="Financial Impact (Fired – Hired)" value={K(fiNet)} sub="SAR / month · fired minus hired" tint={PEACH} />
+      </section>
+      <section className="relative z-10 mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <Kpi icon={Users} label="Active Members" value={String(active.length)} sub={`${leaving.length} on the phase 9 list`} tint={ROSE} />
         <Kpi
           icon={Flower2}
-          label="Saudization"
+          label="Saudization %"
           value={`${saudiNow}%`}
           sub={proj ? `${sz.directSaudi} of ${active.length} in ${proj}` : `${sz.directSaudi} / ${sz.target} target`}
           tint={GOLD}
           ring={proj ? sz.directSaudi / sz.directTotal : sz.directSaudi / sz.target}
         />
-        <Kpi icon={CalendarClock} label="Contracts ≤ 90 days" value={String(contracts90.length)} sub="need a decision" tint={PEACH} />
-        <Kpi icon={IdCard} label="Iqama ≤ 30 days" value={String(iqamaDue.length)} sub="expired or due" tint="#60a5fa" />
+        <Kpi icon={IdCard} label="Iqamas" value={String(iqamaDue.length)} sub="expired or due within 30 days" tint="#60a5fa" />
+        <Kpi icon={CalendarClock} label="Contracts ending within 90 to 61 days" value={String(contracts61to90.length)} sub="need a decision" tint={PEACH} />
       </section>
 
       {/* ---- Insights ---- */}
@@ -645,6 +727,80 @@ function Insights({ dash: dash0, updated, pw, onLock }: { dash: Dash; updated: s
         </div>
       </section>
 
+      {/* ---- Headcount + KPI overview ---- */}
+      <section className="relative z-10 mt-6 grid gap-6 lg:grid-cols-3">
+        {[
+          ["Headcount per position", "Position", headPos],
+          ["Headcount per nationality", "Nationality", headNat],
+          ["Headcount per sponsorship", "Sponsorship", headSpon],
+        ].map(([title, col, rows]) => (
+          <div key={title as string} className={`p-6 ${CARD}`}>
+            <h2 className={H2}>{title as string}</h2>
+            <table className="mt-3 w-full text-[13px]">
+              <thead>
+                <tr className="text-start text-[11px] font-bold uppercase tracking-wider text-[#a1a1aa]">
+                  <th className="pb-2 text-start">{col as string}</th>
+                  <th className="pb-2 text-end">Number</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(rows as [string, number][]).map(([k, n]) => (
+                  <tr key={k} className="border-t border-[#2e2e35]">
+                    <td className="py-1.5 font-semibold text-[#f4f4f5]">{k}</td>
+                    <td className={`py-1.5 text-end font-extrabold tabular-nums ${n ? "text-[#f4f4f5]" : "text-[#52525b]"}`}>{n}</td>
+                  </tr>
+                ))}
+                <tr className="border-t-2 border-[#f36f24]/60">
+                  <td className="py-1.5 font-bold text-[#ff8a3d]">Total</td>
+                  <td className="py-1.5 text-end font-extrabold tabular-nums text-[#ff8a3d]">{shown.length}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        ))}
+      </section>
+
+      <h2 className="relative z-10 mt-8 text-center text-2xl font-extrabold tracking-tight text-white">KPI Overview</h2>
+      <section className="relative z-10 mt-4 grid gap-6 lg:grid-cols-2">
+        <div className={`p-6 ${CARD}`}>
+          <h2 className={H2}>
+            <Crown className="h-5 w-5 text-[#d9a441]" /> Team Evaluation
+          </h2>
+          <div className="mt-4 space-y-2">
+            {gradeCount.map((g) => (
+              <div key={g.grade} className="grid grid-cols-[86px_1fr_40px] items-center gap-2 text-[13px]">
+                <span className="font-bold">{g.grade}</span>
+                <span className="h-3 overflow-hidden rounded-full bg-[#1f1f24]">
+                  <span className="block h-full rounded-full" style={{ width: `${(g.n / Math.max(...gradeCount.map((x) => x.n))) * 100}%`, background: gradeColor(g.grade) }} />
+                </span>
+                <b className="text-right tabular-nums text-[#f4f4f5]">{g.n}</b>
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className={`p-6 ${CARD}`}>
+          <h2 className={H2}>
+            <Users className="h-5 w-5 text-[#60a5fa]" /> Employee Career &amp; Status Review
+          </h2>
+          <table className="mt-3 w-full text-[14px]">
+            <tbody>
+              {[
+                ["Eligible for Promotion", career.promo],
+                ["Eligible for Increment", career.inc],
+                ["Eligible for Promotion and Increment", career.both],
+                ["On Termination List", career.term],
+              ].map(([k, n]) => (
+                <tr key={k as string} className="border-t border-[#2e2e35] first:border-t-0">
+                  <td className="py-3 font-semibold text-[#f4f4f5]">{k}</td>
+                  <td className="py-3 text-end text-xl font-extrabold tabular-nums text-[#ff8a3d]">{n}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="mt-2 text-[11px] text-[#a1a1aa]">Increment = on the recommended-increments list. Promotion = ticked in a person’s Edit window (Team tab).</p>
+        </div>
+      </section>
+
       {/* ---- Payroll journey + projects ---- */}
       <section className="relative z-10 mt-6 grid gap-6 lg:grid-cols-2">
         <div className={`p-6 ${CARD}`}>
@@ -652,7 +808,7 @@ function Insights({ dash: dash0, updated, pw, onLock }: { dash: Dash; updated: s
             <TrendingDown className="h-5 w-5 text-[#34d399]" /> Payroll journey (per month{proj ? " · all projects" : ""})
           </h2>
           <div className="mt-4 space-y-2.5">
-            {journey.map(([phase, label, v], i) => {
+            {journeyShown.map(([phase, label, v], i) => {
               const kind = /payroll/i.test(label) ? "total" : /termin/i.test(label) ? "out" : "in";
               const col = kind === "total" ? PLUM : kind === "out" ? MINT : PEACH;
               return (
@@ -688,7 +844,7 @@ function Insights({ dash: dash0, updated, pw, onLock }: { dash: Dash; updated: s
             <Wallet className="h-5 w-5 text-[#60a5fa]" /> Payroll by project &amp; team
           </h2>
           <Legend items={OCCUPANCIES.filter((o) => byProject.some((p) => p.parts[o.key])).map((o) => [o.label, o.color])} />
-          <div className="mt-3 max-h-[440px] space-y-3 overflow-y-auto pr-1">
+          <div className="mt-3 space-y-3">
             {byProject.map((p) => {
               const max = byProject[0]?.pay || 1;
               return (
@@ -832,24 +988,37 @@ function Insights({ dash: dash0, updated, pw, onLock }: { dash: Dash; updated: s
 
         <div className={`p-6 ${CARD}`}>
           <h2 className={H2}>
-            <Heart className="h-5 w-5 text-[#60a5fa]" /> Changes by phase{proj ? " · all projects" : ""}
+            <Heart className="h-5 w-5 text-[#60a5fa]" /> Financial impact per phase{proj ? " · all projects" : ""}
           </h2>
+          <Legend items={[["Terminated", "#ef4444"], ["Hired", "#22c55e"], ["Termination list", "#c2410c"], ["Moved to Security", LILAC]]} />
           <div className="mt-3 h-[250px]">
             <ResponsiveContainer>
-              <BarChart data={phases}>
+              <BarChart data={impact} barGap={2} barCategoryGap="18%">
                 <CartesianGrid vertical={false} stroke="#2e2e35" />
                 <XAxis dataKey="phase" tick={{ fill: "#a1a1aa", fontSize: 10 }} axisLine={false} tickLine={false} interval={0} tickFormatter={(v) => String(v).replace("Phase ", "P").replace("Security transfer", "Security")} />
-                <YAxis allowDecimals={false} tick={{ fill: "#a1a1aa", fontSize: 11 }} axisLine={false} tickLine={false} width={28} />
-                <Tooltip content={<Tip render={(d) => `${d.phase}: ${d.n} people · ${SAR(d.pay)} / month`} />} cursor={{ fill: "#1f1f24" }} />
-                <Bar dataKey="n" radius={[10, 10, 0, 0]}>
-                  {phases.map((p, i) => (
-                    <Cell key={i} fill={/Security/.test(p.phase) ? LILAC : PALETTE[i % 4 === 1 ? 4 : 0]} />
-                  ))}
-                </Bar>
+                <YAxis tick={{ fill: "#a1a1aa", fontSize: 11 }} axisLine={false} tickLine={false} width={40} tickFormatter={(v) => K(Number(v))} />
+                <Tooltip
+                  content={
+                    <Tip
+                      render={(d) =>
+                        `${d.phase}: ${d.n} people out` +
+                        (d.terminated ? ` · terminated ${SAR(d.terminated)}` : "") +
+                        (d.list ? ` · termination list ${SAR(d.list)}` : "") +
+                        (d.security ? ` · moved to Security ${SAR(d.security)}` : "") +
+                        (d.hired ? ` · hired ${SAR(d.hired)}` : "")
+                      }
+                    />
+                  }
+                  cursor={{ fill: "#1f1f24" }}
+                />
+                <Bar dataKey="terminated" stackId="out" fill="#ef4444" radius={[6, 6, 0, 0]} />
+                <Bar dataKey="hired" fill="#22c55e" radius={[6, 6, 0, 0]} />
+                <Bar dataKey="list" stackId="out" fill="#c2410c" radius={[6, 6, 0, 0]} />
+                <Bar dataKey="security" stackId="out" fill={LILAC} radius={[6, 6, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
-          <p className="text-[11px] text-[#a1a1aa]">Number of people in each phase; the tooltip shows the monthly salaries involved.</p>
+          <p className="text-[11px] text-[#a1a1aa]">Monthly salaries per phase. Hires are only recorded against Phase 1 and Phase 2 in the file.</p>
         </div>
       </section>
 
@@ -1241,6 +1410,7 @@ const EDIT_FIELDS: { k: keyof Person; label: string; type?: "text" | "number" | 
 
 function EditPerson({ person, onClose, onSave }: { person: Person; onClose: () => void; onSave: (f: Record<string, unknown>) => Promise<void> }) {
   const [v, setV] = useState<Record<string, string>>(() => Object.fromEntries(EDIT_FIELDS.map((f) => [f.k, person[f.k] == null ? "" : String(person[f.k])])));
+  const [promo, setPromo] = useState(person.promo);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   async function save() {
@@ -1253,6 +1423,7 @@ function EditPerson({ person, onClose, onSave }: { person: Person; onClose: () =
       if (raw === was) continue;
       f[x.k] = x.type === "number" ? Number(raw) || 0 : raw === "" ? null : raw;
     }
+    if (promo !== person.promo) f.promo = promo ? 1 : 0;
     try {
       if (Object.keys(f).length) await onSave(f);
       else onClose();
@@ -1274,6 +1445,10 @@ function EditPerson({ person, onClose, onSave }: { person: Person; onClose: () =
             </label>
           ))}
         </div>
+        <label className="mt-3 flex items-center gap-2 text-sm font-semibold text-[#f4f4f5]">
+          <input type="checkbox" checked={promo} onChange={(e) => setPromo(e.target.checked)} className="h-4 w-4 accent-[#f36f24]" />
+          Eligible for promotion
+        </label>
         {err && <p className="mt-3 text-xs text-red-400">{err}</p>}
         <div className="mt-4 flex justify-end gap-2">
           <button type="button" onClick={onClose} className="rounded-lg px-4 py-2 text-sm text-[#d4d4d8] hover:bg-white/10">Cancel</button>
