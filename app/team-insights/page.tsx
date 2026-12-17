@@ -535,14 +535,17 @@ function Insights({ dash: dash0, updated, pw, onLock }: { dash: Dash; updated: s
     term: leaving.length,
   };
 
-  // The file's journey stops at Phase 2; phases 3–8 are added from the terminations list (terminations only — no hires are recorded for them).
-  const journeyShown: [string | null, string, number][] = [
-    ...journey,
-    ...phases
-      .filter((p) => /^Phase [3-8]$/.test(p.phase))
-      .sort((a, b) => a.phase.localeCompare(b.phase))
-      .map((p): [string | null, string, number] => [p.phase, `Terminations (${p.n})`, p.pay]),
-  ];
+  // One row per phase: terminated (red), hired (green), termination list (brown), Security (blue) + payroll left after the phase.
+  const journeyRows = useMemo(() => {
+    const post = new Map<string, number>();
+    let cur = "";
+    for (const [ph, label, v] of dash.journey) {
+      if (ph) cur = ph;
+      if (/post-phase/i.test(label)) post.set(cur, v);
+    }
+    const order = (x: string) => (/Security/.test(x) ? 99 : Number(x.replace(/\D/g, "")) || 98);
+    return [...impact].sort((a, b) => order(a.phase) - order(b.phase)).map((r) => ({ ...r, post: post.get(r.phase) }));
+  }, [impact, dash]);
 
   const topProject = byProject[0];
   const saudiNow = Math.round((sz.directSaudi / sz.directTotal) * 100);
@@ -810,23 +813,56 @@ function Insights({ dash: dash0, updated, pw, onLock }: { dash: Dash; updated: s
           <h2 className={H2}>
             <TrendingDown className="h-5 w-5 text-[#34d399]" /> Payroll journey (per month{proj ? " · all projects" : ""})
           </h2>
-          <div className="mt-4 space-y-2.5">
-            {journeyShown.map(([phase, label, v], i) => {
-              const kind = /payroll/i.test(label) ? "total" : /termin/i.test(label) ? "out" : "in";
-              const col = kind === "total" ? PLUM : kind === "out" ? MINT : PEACH;
+          <div className="mt-4 space-y-3">
+            <div className="grid grid-cols-[1fr_70px] items-center gap-3 text-[13px]">
+              <div>
+                <p className="font-bold text-[#f4f4f5]">Payroll 2025</p>
+                <span className="mt-1 block h-3.5 overflow-hidden rounded-full bg-[#1f1f24]">
+                  <span className="block h-full rounded-full" style={{ width: "100%", background: PLUM }} />
+                </span>
+              </div>
+              <span className="text-right font-bold tabular-nums">{K(start)}</span>
+            </div>
+            {journeyRows.map((r) => {
+              const w = (v?: number) => `${Math.min(100, ((v ?? 0) / start) * 100)}%`;
+              const net = (r.hired ?? 0) - (r.terminated ?? 0) - (r.list ?? 0) - (r.security ?? 0);
               return (
-                <div key={i} className="grid grid-cols-[190px_1fr_70px] items-center gap-3 text-[13px]">
-                  <span className="truncate font-semibold text-[#f4f4f5]">
-                    {phase ? <span className="mr-1 text-[#f36f24]">{phase.replace("FF Employees", "")}</span> : null}
-                    {label.replace(/\s+/g, " ").replace("HSE Payroll 2025", "Payroll 2025")}
-                  </span>
-                  <span className="h-3.5 overflow-hidden rounded-full bg-[#1f1f24]">
-                    <span className="block h-full rounded-full" style={{ width: `${(v / start) * 100}%`, background: col }} />
-                  </span>
-                  <span className="text-right font-bold tabular-nums">
-                    {kind === "out" ? "−" : kind === "in" ? "+" : ""}
-                    {K(v)}
-                  </span>
+                <div key={r.phase}>
+                  <div className="grid grid-cols-[1fr_70px] items-center gap-3 text-[13px]">
+                    <div>
+                      <p className="font-bold text-[#f4f4f5]">
+                        {r.phase.replace("Security transfer", "Moved to Security")}
+                        <span className="font-semibold text-[#a1a1aa]"> · {r.n} {r.n === 1 ? "person" : "people"}{r.phase === "Phase 9" ? " (termination list)" : ""}</span>
+                      </p>
+                      <span className="mt-1 flex h-3.5 overflow-hidden rounded-full bg-[#1f1f24]">
+                        {r.terminated ? <span className="h-full" style={{ width: w(r.terminated), background: "#ef4444" }} /> : null}
+                        {r.list ? <span className="h-full" style={{ width: w(r.list), background: "#c2410c" }} /> : null}
+                        {r.security ? <span className="h-full" style={{ width: w(r.security), background: LILAC }} /> : null}
+                        {r.hired ? <span className="h-full" style={{ width: w(r.hired), background: "#22c55e" }} /> : null}
+                      </span>
+                    </div>
+                    <span className="text-right font-bold tabular-nums">
+                      {net > 0 ? "+" : "−"}
+                      {K(Math.abs(net))}
+                    </span>
+                  </div>
+                  <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-[#a1a1aa]">
+                    {r.terminated ? <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-[#ef4444]" />Terminated <b className="text-[#f4f4f5]">{SAR(r.terminated)}</b></span> : null}
+                    {r.list ? <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-[#c2410c]" />Termination list <b className="text-[#f4f4f5]">{SAR(r.list)}</b></span> : null}
+                    {r.security ? <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full" style={{ background: LILAC }} />Security <b className="text-[#f4f4f5]">{SAR(r.security)}</b></span> : null}
+                    {r.hired ? <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-[#22c55e]" />Hired <b className="text-[#f4f4f5]">{SAR(r.hired)}</b></span> : null}
+                  </div>
+                  {r.post ? (
+                    <div className="mt-2 grid grid-cols-[1fr_70px] items-center gap-3 text-[12px]">
+                      <div>
+                        <p className="font-semibold text-[#d4d4d8]">Post-{r.phase} payroll</p>
+                        <span className="mt-1 block h-2.5 overflow-hidden rounded-full bg-[#1f1f24]">
+                          <span className="block h-full rounded-full" style={{ width: w(r.post), background: PLUM }} />
+                        </span>
+                      </div>
+                      <span className="text-right font-bold tabular-nums">{K(r.post)}</span>
+                    </div>
+                  ) : null}
                 </div>
               );
             })}
@@ -840,40 +876,6 @@ function Insights({ dash: dash0, updated, pw, onLock }: { dash: Dash; updated: s
               </>
             )}
           </div>
-        </div>
-        <div className={`p-6 ${CARD}`}>
-          <h2 className={H2}>
-            <Heart className="h-5 w-5 text-[#60a5fa]" /> Financial impact per phase{proj ? " · all projects" : ""}
-          </h2>
-          <Legend items={[["Terminated", "#ef4444"], ["Hired", "#22c55e"], ["Termination list", "#c2410c"], ["Moved to Security", LILAC]]} />
-          <div className="mt-3 h-[250px]">
-            <ResponsiveContainer>
-              <BarChart data={impact} barGap={2} barCategoryGap="18%">
-                <CartesianGrid vertical={false} stroke="#2e2e35" />
-                <XAxis dataKey="phase" tick={{ fill: "#a1a1aa", fontSize: 10 }} axisLine={false} tickLine={false} interval={0} tickFormatter={(v) => String(v).replace("Phase ", "P").replace("Security transfer", "Security")} />
-                <YAxis tick={{ fill: "#a1a1aa", fontSize: 11 }} axisLine={false} tickLine={false} width={40} tickFormatter={(v) => K(Number(v))} />
-                <Tooltip
-                  content={
-                    <Tip
-                      render={(d) =>
-                        `${d.phase}: ${d.n} people out` +
-                        (d.terminated ? ` · terminated ${SAR(d.terminated)}` : "") +
-                        (d.list ? ` · termination list ${SAR(d.list)}` : "") +
-                        (d.security ? ` · moved to Security ${SAR(d.security)}` : "") +
-                        (d.hired ? ` · hired ${SAR(d.hired)}` : "")
-                      }
-                    />
-                  }
-                  cursor={{ fill: "#1f1f24" }}
-                />
-                <Bar dataKey="terminated" stackId="out" fill="#ef4444" radius={[6, 6, 0, 0]} />
-                <Bar dataKey="hired" fill="#22c55e" radius={[6, 6, 0, 0]} />
-                <Bar dataKey="list" stackId="out" fill="#c2410c" radius={[6, 6, 0, 0]} />
-                <Bar dataKey="security" stackId="out" fill={LILAC} radius={[6, 6, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-          <p className="text-[11px] text-[#a1a1aa]">Monthly salaries per phase. Hires are only recorded against Phase 1 and Phase 2 in the file.</p>
         </div>
         <div className={`p-6 ${CARD}`}>
           <h2 className={H2}>
