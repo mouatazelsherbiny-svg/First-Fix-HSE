@@ -361,6 +361,8 @@ function Insights({ dash: dash0, updated, pw, onLock }: { dash: Dash; updated: s
     const d = daysTo(p.contractEnd);
     return d !== null && d >= 61 && d <= 90;
   });
+  // Total reductions: every termination phase (Phase 1–9) plus the salaries moved to Security.
+  const reductions = rowsOf(dash.terminations).reduce((t, x) => t + Number(x.salary ?? 0), 0);
   // Financial impact from the file (fired − hired, per month).
   const fiNet = dash.financialImpact.find(([k]) => /financial impact/i.test(k))?.[1] ?? 0;
   const endWithin = (iso: string | null) => {
@@ -693,7 +695,7 @@ function Insights({ dash: dash0, updated, pw, onLock }: { dash: Dash; updated: s
       {/* ---- Headline cards ---- */}
       <section className="relative z-10 mt-6 grid gap-4 sm:grid-cols-3">
         <Kpi icon={Wallet} label="Current Payroll" value={K(payroll)} sub={`SAR / month · avg ${K(avg)} per person`} tint={LILAC} />
-        <Kpi icon={TrendingDown} label="Total Saved" value={K(saved)} sub={`${Math.round((saved / start) * 100)}% since 2025 · SAR / month${proj ? " · all projects" : ""}`} tint={MINT} />
+        <Kpi icon={TrendingDown} label="Total Reductions" value={K(reductions)} sub={`all terminations + Security · SAR / month${proj ? " · all projects" : ""}`} tint={MINT} />
         <Kpi icon={Sparkles} label="Financial Impact (Fired – Hired)" value={K(fiNet)} sub="SAR / month · fired minus hired" tint={PEACH} />
       </section>
       <section className="relative z-10 mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
