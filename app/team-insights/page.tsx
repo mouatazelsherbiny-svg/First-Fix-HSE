@@ -804,7 +804,8 @@ function Insights({ dash: dash0, updated, pw, onLock }: { dash: Dash; updated: s
       </section>
 
       {/* ---- Payroll journey + projects ---- */}
-      <section className="relative z-10 mt-6 grid gap-6 lg:grid-cols-2">
+      <section className="relative z-10 mt-6 grid items-start gap-6 lg:grid-cols-2">
+        <div className="space-y-6">
         <div className={`p-6 ${CARD}`}>
           <h2 className={H2}>
             <TrendingDown className="h-5 w-5 text-[#34d399]" /> Payroll journey (per month{proj ? " · all projects" : ""})
@@ -839,6 +840,60 @@ function Insights({ dash: dash0, updated, pw, onLock }: { dash: Dash; updated: s
               </>
             )}
           </div>
+        </div>
+        <div className={`p-6 ${CARD}`}>
+          <h2 className={H2}>
+            <Heart className="h-5 w-5 text-[#60a5fa]" /> Financial impact per phase{proj ? " · all projects" : ""}
+          </h2>
+          <Legend items={[["Terminated", "#ef4444"], ["Hired", "#22c55e"], ["Termination list", "#c2410c"], ["Moved to Security", LILAC]]} />
+          <div className="mt-3 h-[250px]">
+            <ResponsiveContainer>
+              <BarChart data={impact} barGap={2} barCategoryGap="18%">
+                <CartesianGrid vertical={false} stroke="#2e2e35" />
+                <XAxis dataKey="phase" tick={{ fill: "#a1a1aa", fontSize: 10 }} axisLine={false} tickLine={false} interval={0} tickFormatter={(v) => String(v).replace("Phase ", "P").replace("Security transfer", "Security")} />
+                <YAxis tick={{ fill: "#a1a1aa", fontSize: 11 }} axisLine={false} tickLine={false} width={40} tickFormatter={(v) => K(Number(v))} />
+                <Tooltip
+                  content={
+                    <Tip
+                      render={(d) =>
+                        `${d.phase}: ${d.n} people out` +
+                        (d.terminated ? ` · terminated ${SAR(d.terminated)}` : "") +
+                        (d.list ? ` · termination list ${SAR(d.list)}` : "") +
+                        (d.security ? ` · moved to Security ${SAR(d.security)}` : "") +
+                        (d.hired ? ` · hired ${SAR(d.hired)}` : "")
+                      }
+                    />
+                  }
+                  cursor={{ fill: "#1f1f24" }}
+                />
+                <Bar dataKey="terminated" stackId="out" fill="#ef4444" radius={[6, 6, 0, 0]} />
+                <Bar dataKey="hired" fill="#22c55e" radius={[6, 6, 0, 0]} />
+                <Bar dataKey="list" stackId="out" fill="#c2410c" radius={[6, 6, 0, 0]} />
+                <Bar dataKey="security" stackId="out" fill={LILAC} radius={[6, 6, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+          <p className="text-[11px] text-[#a1a1aa]">Monthly salaries per phase. Hires are only recorded against Phase 1 and Phase 2 in the file.</p>
+        </div>
+        <div className={`p-6 ${CARD}`}>
+          <h2 className={H2}>
+            <CalendarClock className="h-5 w-5 text-[#fbbf24]" /> Contracts ending — next 12 months
+          </h2>
+          <div className="mt-3 h-[250px]">
+            <ResponsiveContainer>
+              <BarChart data={contractMonths}>
+                <CartesianGrid vertical={false} stroke="#2e2e35" />
+                <XAxis dataKey="m" tick={{ fill: "#a1a1aa", fontSize: 11 }} axisLine={false} tickLine={false} />
+                <YAxis allowDecimals={false} tick={{ fill: "#a1a1aa", fontSize: 11 }} axisLine={false} tickLine={false} width={28} />
+                <Tooltip content={<Tip render={(d) => `${d.m}: ${d.top} A-rated · ${d.mid} B-rated · ${d.low} C/D`} />} cursor={{ fill: "#1f1f24" }} />
+                <Bar dataKey="top" stackId="a" fill={MINT} />
+                <Bar dataKey="mid" stackId="a" fill={LILAC} />
+                <Bar dataKey="low" stackId="a" fill={PEACH} radius={[8, 8, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+          <Legend items={[["A-rated", MINT], ["B-rated", LILAC], ["C / D", PEACH]]} />
+        </div>
         </div>
 
         <div className={`p-6 ${CARD}`}>
@@ -963,64 +1018,6 @@ function Insights({ dash: dash0, updated, pw, onLock }: { dash: Dash; updated: s
             </ResponsiveContainer>
           </div>
           <p className="text-[11px] text-[#a1a1aa]">Each dot is one person (the director is left out so the scale stays readable).</p>
-        </div>
-      </section>
-
-      {/* ---- Contracts + phases ---- */}
-      <section className="relative z-10 mt-6 grid gap-6 lg:grid-cols-2">
-        <div className={`p-6 ${CARD}`}>
-          <h2 className={H2}>
-            <CalendarClock className="h-5 w-5 text-[#fbbf24]" /> Contracts ending — next 12 months
-          </h2>
-          <div className="mt-3 h-[250px]">
-            <ResponsiveContainer>
-              <BarChart data={contractMonths}>
-                <CartesianGrid vertical={false} stroke="#2e2e35" />
-                <XAxis dataKey="m" tick={{ fill: "#a1a1aa", fontSize: 11 }} axisLine={false} tickLine={false} />
-                <YAxis allowDecimals={false} tick={{ fill: "#a1a1aa", fontSize: 11 }} axisLine={false} tickLine={false} width={28} />
-                <Tooltip content={<Tip render={(d) => `${d.m}: ${d.top} A-rated · ${d.mid} B-rated · ${d.low} C/D`} />} cursor={{ fill: "#1f1f24" }} />
-                <Bar dataKey="top" stackId="a" fill={MINT} />
-                <Bar dataKey="mid" stackId="a" fill={LILAC} />
-                <Bar dataKey="low" stackId="a" fill={PEACH} radius={[8, 8, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-          <Legend items={[["A-rated", MINT], ["B-rated", LILAC], ["C / D", PEACH]]} />
-        </div>
-
-        <div className={`p-6 ${CARD}`}>
-          <h2 className={H2}>
-            <Heart className="h-5 w-5 text-[#60a5fa]" /> Financial impact per phase{proj ? " · all projects" : ""}
-          </h2>
-          <Legend items={[["Terminated", "#ef4444"], ["Hired", "#22c55e"], ["Termination list", "#c2410c"], ["Moved to Security", LILAC]]} />
-          <div className="mt-3 h-[250px]">
-            <ResponsiveContainer>
-              <BarChart data={impact} barGap={2} barCategoryGap="18%">
-                <CartesianGrid vertical={false} stroke="#2e2e35" />
-                <XAxis dataKey="phase" tick={{ fill: "#a1a1aa", fontSize: 10 }} axisLine={false} tickLine={false} interval={0} tickFormatter={(v) => String(v).replace("Phase ", "P").replace("Security transfer", "Security")} />
-                <YAxis tick={{ fill: "#a1a1aa", fontSize: 11 }} axisLine={false} tickLine={false} width={40} tickFormatter={(v) => K(Number(v))} />
-                <Tooltip
-                  content={
-                    <Tip
-                      render={(d) =>
-                        `${d.phase}: ${d.n} people out` +
-                        (d.terminated ? ` · terminated ${SAR(d.terminated)}` : "") +
-                        (d.list ? ` · termination list ${SAR(d.list)}` : "") +
-                        (d.security ? ` · moved to Security ${SAR(d.security)}` : "") +
-                        (d.hired ? ` · hired ${SAR(d.hired)}` : "")
-                      }
-                    />
-                  }
-                  cursor={{ fill: "#1f1f24" }}
-                />
-                <Bar dataKey="terminated" stackId="out" fill="#ef4444" radius={[6, 6, 0, 0]} />
-                <Bar dataKey="hired" fill="#22c55e" radius={[6, 6, 0, 0]} />
-                <Bar dataKey="list" stackId="out" fill="#c2410c" radius={[6, 6, 0, 0]} />
-                <Bar dataKey="security" stackId="out" fill={LILAC} radius={[6, 6, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-          <p className="text-[11px] text-[#a1a1aa]">Monthly salaries per phase. Hires are only recorded against Phase 1 and Phase 2 in the file.</p>
         </div>
       </section>
 
