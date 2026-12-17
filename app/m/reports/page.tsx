@@ -49,7 +49,7 @@ function MobileHome() {
   const [sheet, setSheet] = useState<"" | "projects" | "profile">("");
 
   return (
-    <div className="text-white">
+    <div className="flex flex-col text-white" style={{ minHeight: "calc(var(--mvh, 1dvh) * 100 - env(safe-area-inset-top) - 0.75rem - 8rem)" }}>
       {/* Header */}
       <div className="flex items-center gap-3 pt-2">
         <button type="button" onClick={() => setDrawer(true)} aria-label="Menu" className="-ms-1 flex h-12 w-10 items-center justify-center text-white">
@@ -91,7 +91,7 @@ function MobileHome() {
 
       {/* Site card */}
       <section
-        className="relative mt-4 overflow-hidden rounded-[28px] border-2 bg-[#0c0c0c]"
+        className="relative mt-4 flex flex-[1.4] flex-col justify-end overflow-hidden rounded-[28px] border-2 bg-[#0c0c0c]"
         style={{ borderColor: "rgba(255,106,19,0.7)", boxShadow: "0 0 24px rgba(255,106,19,0.25)" }}
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -138,7 +138,7 @@ function MobileHome() {
       </section>
 
       {/* Latest HSE update */}
-      <section className="relative mt-6 overflow-hidden rounded-[26px] border border-white/25 bg-gradient-to-r from-[#1a1a1a] via-[#161616] to-[#2a2622]">
+      <section className="relative mt-6 flex min-h-[110px] flex-1 flex-col justify-center overflow-hidden rounded-[26px] border border-white/25 bg-gradient-to-r from-[#1a1a1a] via-[#161616] to-[#2a2622]">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src="/brand/m-helmet.webp"
