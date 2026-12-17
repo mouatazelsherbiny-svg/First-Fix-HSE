@@ -19,6 +19,7 @@ import { useLiveCity, type LiveEvent, type LiveProject } from "@/lib/useLiveCity
 const SPOT_MS = 12_000;
 const BREAKING_MS = 12_000;
 const BUBBLE_MS = 9_000;
+const LIVE_MS = 30_000;
 const TONE: Record<LiveEvent["tone"], string> = { good: "#22c55e", info: "#38bdf8", warn: "#f59e0b", alert: "#ef4444" };
 
 function ksaNow(now: Date) {
@@ -42,6 +43,8 @@ export default function LiveScreen() {
   const [now, setNow] = useState(() => new Date());
   const [bubbles, setBubbles] = useState<Bubble[]>([]);
   const [breaking, setBreaking] = useState<LiveEvent[]>([]);
+  /** Projects that uploaded something just now — their building lights up for a while. */
+  const [liveNow, setLiveNow] = useState<string[]>([]);
   const [spot, setSpot] = useState(0);
   const [pinned, setPinned] = useState<string | null>(null);
   const [fs, setFs] = useState(false);
@@ -174,6 +177,9 @@ export default function LiveScreen() {
     const alerts = city.fresh.filter((e) => e.tone === "alert");
     if (alerts.length) setBreaking((b) => [...b, ...alerts]);
     setPinned(city.fresh[0].project);
+    const names = [...new Set(city.fresh.map((e) => e.project))];
+    setLiveNow((l) => [...new Set([...l, ...names])]);
+    setTimeout(() => setLiveNow((l) => l.filter((n) => !names.includes(n))), LIVE_MS);
     const t = setTimeout(() => setBubbles((b) => b.filter((x) => !pops.includes(x))), BUBBLE_MS + 500);
     return () => clearTimeout(t);
   }, [city.fresh]);
@@ -304,7 +310,7 @@ export default function LiveScreen() {
                 opacity: office ? 0 : 1,
               }}
             >
-              <CityScene projects={projects} bubbles={bubbles} spotlight={spotlight?.name ?? null} night={night} onOpen={enter} />
+              <CityScene projects={projects} bubbles={bubbles} spotlight={spotlight?.name ?? null} liveNow={liveNow} night={night} onOpen={enter} />
             </div>
           </div>
         )}

@@ -100,7 +100,7 @@ function roofY(q: Placed, maxReports: number) {
   return q.gy - floorsOf(q.p, maxReports) * FH - BD;
 }
 
-function Building({ q, maxReports, night, spot, part, onOpen }: { q: Placed; maxReports: number; night: boolean; spot: boolean; part: "body" | "label"; onOpen?: OpenFn }) {
+function Building({ q, maxReports, night, spot, live, part, onOpen }: { q: Placed; maxReports: number; night: boolean; spot: boolean; live: boolean; part: "body" | "label"; onOpen?: OpenFn }) {
   const { p, cx, gy } = q;
   const floors = floorsOf(p, maxReports);
   const h = floors * FH;
@@ -152,8 +152,8 @@ function Building({ q, maxReports, night, spot, part, onOpen }: { q: Placed; max
           y={gy - (f + 1) * FH + 3}
           width={(BW - 20) / 4 - 6}
           height={FH - 6}
-          fill={night ? (lit ? "#ffd27a" : "#1e293b") : "#7cc4f0"}
-          opacity={night ? (lit ? 0.95 : 0.7) : 0.8}
+          fill={live ? "#fde047" : night ? (lit ? "#ffd27a" : "#1e293b") : "#7cc4f0"}
+          opacity={live ? 1 : night ? (lit ? 0.95 : 0.7) : 0.8}
         />
       );
     }
@@ -172,6 +172,13 @@ function Building({ q, maxReports, night, spot, part, onOpen }: { q: Placed; max
       {[0, 1, 2, 3, 4, 5].map((i) => (
         <rect key={i} x={cx - 40 + i * 14} y={gy + 22} width={8} height={18} fill="#e5e7eb" opacity={0.75} />
       ))}
+      {live && (
+        <>
+          <ellipse cx={cx} cy={gy - BD / 2} rx={GX * 0.5} ry={BD + 14} fill="#22d3ee" opacity={0.16} className="lc-blink-fast" />
+          <ellipse cx={cx} cy={gy - BD / 2} rx={GX * 0.5} ry={BD + 14} fill="none" stroke="#22d3ee" strokeWidth={6} className="lc-pulse-fast" style={{ filter: "drop-shadow(0 0 14px #22d3ee)" }} />
+          <ellipse cx={cx} cy={gy - BD / 2} rx={GX * 0.5} ry={BD + 14} fill="none" stroke="#fde047" strokeWidth={3} className="lc-pulse" style={{ animationDelay: ".5s" }} />
+        </>
+      )}
       {(alert || spot) && (
         <ellipse cx={cx} cy={gy - BD / 2} rx={GX * 0.46} ry={BD + 10} fill="none" stroke={alert ? "#ef4444" : "#f36f24"} strokeWidth={4} className={alert ? "lc-pulse-fast" : "lc-pulse"} />
       )}
@@ -327,7 +334,7 @@ const Streets = memo(function Streets({ box, night }: { box: { x0: number; x1: n
   );
 });
 
-function CityScene({ projects, bubbles, spotlight, night, onOpen }: { projects: LiveProject[]; bubbles: Bubble[]; spotlight: string | null; night: boolean; onOpen?: OpenFn }) {
+function CityScene({ projects, bubbles, spotlight, liveNow = [], night, onOpen }: { projects: LiveProject[]; bubbles: Bubble[]; spotlight: string | null; liveNow?: string[]; night: boolean; onOpen?: OpenFn }) {
   const { placed, plates } = useMemo(() => layout(projects), [projects]);
   const maxReports = Math.max(0, ...projects.map((p) => p.reportsThisMonth));
 
@@ -416,7 +423,7 @@ function CityScene({ projects, bubbles, spotlight, night, onOpen }: { projects: 
       })}
 
       {(["body", "label"] as const).map((part) =>
-        order.map((q) => <Building key={part + q.p.name} q={q} part={part} maxReports={maxReports} night={night} spot={spotlight === q.p.name} onOpen={onOpen} />)
+        order.map((q) => <Building key={part + q.p.name} q={q} part={part} maxReports={maxReports} night={night} spot={spotlight === q.p.name} live={liveNow.includes(q.p.name)} onOpen={onOpen} />)
       )}
 
       {plates.map((pl) => {
