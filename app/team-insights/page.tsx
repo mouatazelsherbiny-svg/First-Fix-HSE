@@ -858,7 +858,7 @@ function Insights({ dash: dash0, updated, pw, onLock }: { dash: Dash; updated: s
         <div className="flex flex-wrap gap-2">
           {(
             [
-              ["team", `Team (${active.length})`],
+              ["team", `Team (${shown.length})`],
               ["stars", `Hidden stars (${stars.length})`],
               ["renewals", `Contracts & renewals (${contracts90.length + rowsOf(dash.renewals).filter((r) => inProj(r.project)).length})`],
               ["increments", `Increments (${increments.length})`],
@@ -878,7 +878,7 @@ function Insights({ dash: dash0, updated, pw, onLock }: { dash: Dash; updated: s
           ))}
         </div>
         <div className="mt-5">
-          {tab === "team" && <TeamTable people={active} onSave={savePerson} />}
+          {tab === "team" && <TeamTable people={shown} onSave={savePerson} />}
           {tab === "stars" && (
             <SimpleTable
               note="A / A+ rated, paid at least 15% below the median salary of the same job title."
@@ -1207,7 +1207,7 @@ function TeamTable({ people, onSave }: { people: Person[]; onSave: (id: number, 
         rows={list.map((p) => [
           <button key="e" type="button" onClick={() => setEditing(p)} className="rounded-full border border-[#34343c] px-2.5 py-0.5 text-[11px] font-bold text-[#ff8a3d] hover:border-[#f36f24]">Edit</button>,
           p.id,
-          <b key="n">{p.name}</b>,
+          <span key="n"><b>{p.name}</b>{p.status ? <span className="ms-2 rounded-full border border-[#f36f24]/60 bg-[#f36f24]/15 px-2 py-0.5 text-[10px] font-bold text-[#ff8a3d]">{p.status.replace(/^Termination /, "")}</span> : null}</span>,
           p.project,
           p.title,
           p.nationality,
