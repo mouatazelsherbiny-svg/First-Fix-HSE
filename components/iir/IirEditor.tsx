@@ -33,7 +33,7 @@ export default function IirEditor({
 }: {
   /** Existing report to edit; none = a new one. */
   id?: string;
-  variant: "admin" | "mobile";
+  variant: "admin" | "mobile" | "modal";
   /** Called after a new report is saved the first time. */
   onSaved?: (id: string) => void;
 }) {
@@ -132,7 +132,7 @@ export default function IirEditor({
         )}
       </div>
 
-      {variant === "mobile" ? (
+      {variant !== "admin" ? (
         // Phone app: field-by-field form (like Daily Observation); Word / PDF still use the company form.
         <IirMobileForm report={report} onChange={setReport} />
       ) : (

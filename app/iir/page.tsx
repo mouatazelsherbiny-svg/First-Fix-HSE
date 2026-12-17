@@ -4,9 +4,9 @@
 
 import { useMonthScoped } from "@/components/table/PageMonth";
 import { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FileDown, FileText, Loader2, Plus, Search, Trash2 } from "lucide-react";
+import { createPortal } from "react-dom";
+import { FileDown, FileText, Loader2, Plus, Search, Trash2, X } from "lucide-react";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import PageTitle from "@/components/PageTitle";
 import BackToReports, { useFromReports } from "@/components/reports/BackToReports";
@@ -17,6 +17,7 @@ import { useProjectScoped } from "@/context/ProjectFilterContext";
 import { supabase } from "@/lib/supabaseClient";
 import { fmtDate, IIR_LIST_COLUMNS, mapIir, tlpTone, type IirReport } from "@/lib/iir";
 import { exportIirWord } from "@/lib/iirWord";
+import IirEditor from "@/components/iir/IirEditor";
 
 export default function IirListPage() {
   return (
@@ -37,6 +38,7 @@ function IirList() {
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState("");
+  const [adding, setAdding] = useState(false);
 
   const load = () =>
     supabase
@@ -79,11 +81,12 @@ function IirList() {
 
   return (
     <div>
+      {adding && <NewIirModal onClose={() => setAdding(false)} onSaved={load} />}
       <BackToReports />
       <PageTitle section="IIR" title="Incident Investigation Report">
-        <Link href="/iir/new" className="btn-primary gap-2">
+        <button type="button" onClick={() => setAdding(true)} className="btn-primary gap-2">
           <Plus className="h-4 w-4" /> New IIR
-        </Link>
+        </button>
       </PageTitle>
       {fromReports && <ReportTabs active="incident" />}
       <DarkPanel>
@@ -169,5 +172,32 @@ function IirList() {
         </div>
       </DarkPanel>
     </div>
+  );
+}
+
+/** New IIR pop-up — same look as "Add Record — Observation": field-by-field form in a modal. */
+function NewIirModal({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  if (!mounted) return null;
+  return createPortal(
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm" onClick={onClose}>
+      <div className="card !bg-brand-surface max-h-[90vh] w-full max-w-3xl overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+        <div className="mb-5 flex items-start justify-between gap-4">
+          <h2 className="text-lg font-bold text-brand-black">Add Record — New IIR</h2>
+          <button type="button" onClick={onClose} aria-label="Close" className="shrink-0 text-brand-gray transition hover:text-brand-black">
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+        <IirEditor
+          variant="modal"
+          onSaved={() => {
+            onSaved();
+            setTimeout(onClose, 900);
+          }}
+        />
+      </div>
+    </div>,
+    document.body
   );
 }
