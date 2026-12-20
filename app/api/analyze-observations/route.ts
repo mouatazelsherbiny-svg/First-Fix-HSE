@@ -44,28 +44,43 @@ export async function POST(req: Request) {
   const token = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
   if (!token || !(await isAdmin(token))) return NextResponse.json({ error: "Not allowed" }, { status: 403 });
 
-  const apiKey = process.env.ANTHROPIC_API_KEY;
-  if (!apiKey) return NextResponse.json({ error: "ANTHROPIC_API_KEY is not set on the server (Vercel > Settings > Environment Variables)." }, { status: 500 });
+  const geminiKey = process.env.GEMINI_API_KEY;
+  const claudeKey = process.env.ANTHROPIC_API_KEY;
+  if (!geminiKey && !claudeKey) return NextResponse.json({ error: "No AI key on the server: add GEMINI_API_KEY (free) in Vercel > Settings > Environment Variables, then Redeploy." }, { status: 500 });
 
   const { image } = (await req.json()) as { image?: string };
   const m = /^data:(image\/(?:jpeg|png|webp|gif));base64,(.+)$/.exec(image ?? "");
   if (!m) return NextResponse.json({ error: "Send a JPEG/PNG image." }, { status: 400 });
 
-  const r = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: { "x-api-key": apiKey, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-    body: JSON.stringify({
-      model: process.env.ANTHROPIC_MODEL || "claude-sonnet-4-5",
-      max_tokens: 2000,
-      messages: [
-        { role: "user", content: [{ type: "image", source: { type: "base64", media_type: m[1], data: m[2] } }, { type: "text", text: PROMPT }] },
-      ],
-    }),
-  });
-  const data = await r.json().catch(() => ({}));
-  if (!r.ok) return NextResponse.json({ error: data?.error?.message ?? `AI error ${r.status}` }, { status: 502 });
-
-  const text: string = (data.content ?? []).map((c: { text?: string }) => c.text ?? "").join("");
+  let text = "";
+  if (geminiKey) {
+    // Free option: Google Gemini (key from aistudio.google.com).
+    const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+      method: "POST",
+      headers: { "x-goog-api-key": geminiKey, "content-type": "application/json" },
+      body: JSON.stringify({
+        contents: [{ parts: [{ inline_data: { mime_type: m[1], data: m[2] } }, { text: PROMPT }] }],
+        generationConfig: { responseMimeType: "application/json" },
+      }),
+    });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) return NextResponse.json({ error: data?.error?.message ?? `AI error ${r.status}` }, { status: 502 });
+    text = (data.candidates?.[0]?.content?.parts ?? []).map((c: { text?: string }) => c.text ?? "").join("");
+  } else {
+    const r = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "x-api-key": claudeKey!, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+      body: JSON.stringify({
+        model: process.env.ANTHROPIC_MODEL || "claude-sonnet-4-5",
+        max_tokens: 2000,
+        messages: [{ role: "user", content: [{ type: "image", source: { type: "base64", media_type: m[1], data: m[2] } }, { type: "text", text: PROMPT }] }],
+      }),
+    });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) return NextResponse.json({ error: data?.error?.message ?? `AI error ${r.status}` }, { status: 502 });
+    text = (data.content ?? []).map((c: { text?: string }) => c.text ?? "").join("");
+  }
   const arr = /\[[\s\S]*\]/.exec(text)?.[0];
   let items: unknown[] = [];
   try {
