@@ -8,7 +8,7 @@
  * 10 minutes without activity.
  */
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Bar, BarChart, CartesianGrid, Cell, LabelList, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from "recharts";
@@ -77,7 +77,7 @@ const GOLD = "#d9a441";
 const INK = "#f4f4f5";
 const PALETTE = [ROSE, LILAC, PEACH, MINT, "#60a5fa", "#94a3b8", GOLD, "#93c5fd", "#2dd4bf", "#86efac", "#fcd34d", "#fb7185"];
 
-const CARD = "rounded-[26px] border border-[#2e2e35] bg-[#17171b] shadow-[0_18px_40px_-22px_rgba(0,0,0,0.7)] backdrop-blur";
+const CARD = "print-avoid-break rounded-[26px] border border-[#2e2e35] bg-[#17171b] shadow-[0_18px_40px_-22px_rgba(0,0,0,0.7)] backdrop-blur";
 const H2 = "flex items-center gap-2 text-[15px] font-extrabold tracking-wide text-[#f4f4f5]";
 
 const SAR = (n: number) => `${Math.round(n).toLocaleString("en-US")} SAR`;
@@ -685,19 +685,14 @@ function Insights({ dash: dash0, updated, pw, onLock }: { dash: Dash; updated: s
 
   const [endWin, setEndWin] = useState(3); // months; 0 = every contract with a date
   const [tab, setTab] = useState<"team" | "stars" | "renewals" | "increments" | "leaving">("team");
-  const pageRef = useRef<HTMLDivElement>(null);
 
-  /** Print the whole page (everything above the lists / Excel table) without the sidebar / top bar. */
+  /** Print the whole page (everything above the lists / Excel table) on A4 portrait, without the sidebar / top bar.
+   *  one column, text only slightly reduced, and cards are not cut between pages. */
   const printScreen = () => {
     const root = document.documentElement;
-    const el = pageRef.current;
-    const content = el ? el.scrollWidth : 1300;
-    // Chrome lays a printed page out at 3/4 of its size in px, so ask for 4/3 of the screen width.
-    const w = Math.ceil((Math.max(1360, content) * 4) / 3);
-    const h = Math.round((w * 210) / 297);
     root.classList.add("print-screen");
     const page = document.createElement("style");
-    page.textContent = `@page { size: ${w}px ${h}px; margin: 24px; }`;
+    page.textContent = "@page { size: A4 portrait; margin: 8mm; }";
     document.head.appendChild(page);
     const done = () => {
       root.classList.remove("print-screen");
@@ -705,13 +700,12 @@ function Insights({ dash: dash0, updated, pw, onLock }: { dash: Dash; updated: s
       window.removeEventListener("afterprint", done);
     };
     window.addEventListener("afterprint", done);
-    setTimeout(() => window.print(), 150);
+    setTimeout(() => window.print(), 250);
   };
 
   return (
     <div
-      ref={pageRef}
-      className={`${montserrat.className} relative -m-4 min-h-screen overflow-hidden p-4 sm:-m-6 sm:p-8`}
+      className={`print-root ${montserrat.className} relative -m-4 min-h-screen overflow-hidden p-4 sm:-m-6 sm:p-8`}
       style={{
         color: INK,
         background:
@@ -827,7 +821,7 @@ function Insights({ dash: dash0, updated, pw, onLock }: { dash: Dash; updated: s
           return (
             <>
               {table("Headcount per position", "Position", headPos)}
-              <div className="flex flex-col gap-6 [&>*:last-child]:flex-1">
+              <div className="flex flex-col gap-6 [&>*:last-child]:flex-1 print:block print:space-y-6">
                 {table("Headcount per sponsorship", "Sponsorship", headSpon)}
                 <div className={`flex flex-col p-6 ${CARD}`}>
                   <h2 className={H2}>
@@ -856,7 +850,7 @@ function Insights({ dash: dash0, updated, pw, onLock }: { dash: Dash; updated: s
 
       {/* ---- Payroll journey + projects ---- */}
       <section className="relative z-10 mt-6 grid gap-6 lg:grid-cols-2">
-        <div className="flex flex-col gap-6 [&>*:last-child]:flex-1">
+        <div className="flex flex-col gap-6 [&>*:last-child]:flex-1 print:block print:space-y-6">
         <div className={`p-6 ${CARD}`}>
           <h2 className={H2}>
             <TrendingDown className="h-5 w-5 text-[#34d399]" /> Payroll journey (per month{proj ? " · all projects" : ""})
@@ -929,7 +923,7 @@ function Insights({ dash: dash0, updated, pw, onLock }: { dash: Dash; updated: s
           <h2 className={H2}>
             <CalendarClock className="h-5 w-5 text-[#fbbf24]" /> Contracts ending — next 12 months
           </h2>
-          <div className="mt-3 min-h-[250px] flex-1">
+          <div className="mt-3 min-h-[250px] flex-1 print:h-[300px] print:flex-none">
             <ResponsiveContainer>
               <BarChart data={contractMonths}>
                 <CartesianGrid vertical={false} stroke="#2e2e35" />
@@ -975,8 +969,8 @@ function Insights({ dash: dash0, updated, pw, onLock }: { dash: Dash; updated: s
         </div>
         </div>
 
-        <div className="flex flex-col gap-6 [&>*:last-child]:flex-1">
-          <div className={`p-6 ${CARD}`}>
+        <div className="flex flex-col gap-6 [&>*:last-child]:flex-1 print:block print:space-y-6">
+          <div className={`p-6 print:![break-inside:auto] ${CARD}`}>
             <h2 className={H2}>
               <Wallet className="h-5 w-5 text-[#60a5fa]" /> Payroll by project &amp; team
             </h2>

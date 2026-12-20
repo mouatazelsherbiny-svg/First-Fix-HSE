@@ -579,6 +579,12 @@ html.m-app .iir.edit .iir-cb .g {
   html.print-screen .print-avoid-break {
     break-inside: avoid;
   }
+  html.print-screen .print-root {
+    overflow: visible !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    zoom: 0.9;
+  }
   /* keep the desktop layout on paper whatever width the printer reports */
   html.print-screen [class*="xl:grid-cols-6"] {
     grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
