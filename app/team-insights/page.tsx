@@ -538,7 +538,7 @@ function Insights({ dash: dash0, updated, pw, onLock }: { dash: Dash; updated: s
     const rest = [...m.entries()].filter(([k]) => !first.includes(k)).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
     return [...head, ...rest];
   };
-  const POSITIONS = ["Director", "HSE Regional Manager", "HSE Project Manager", "HSE Site Manager", "HSE Deputy Manager", "HSE Assistant Manager", "HSE Team Leader", "HSE Supervisor"];
+  const POSITIONS = ["Director", "HSE Regional Manager", "HSE Project Manager", "HSE Site Manager", "HSE Deputy Manager", "HSE Assistant Manager", "HSE Team Leader", "HSE Supervisor", "Nurse Supervisor"];
   const posOf = (t: string) =>
     /director/i.test(t) ? "Director"
     : /^regional hse manager/i.test(t) ? "HSE Regional Manager"
@@ -547,6 +547,7 @@ function Insights({ dash: dash0, updated, pw, onLock }: { dash: Dash; updated: s
     : /^deputy manager/i.test(t) ? "HSE Deputy Manager"
     : /^assistant manager/i.test(t) ? "HSE Assistant Manager"
     : /^team leader/i.test(t) ? "HSE Team Leader"
+    : /^supervisor\s*[–-]\s*nurse/i.test(t) ? "Nurse Supervisor"
     : /^supervisor/i.test(t) ? "HSE Supervisor"
     : t;
   const sponsorOf = (t: string) => (/^mahara/i.test(t) ? "Mahara" : /^jay/i.test(t) ? "Jay" : /first fix\s*[–-]\s*saudi$/i.test(t) ? "First Fix Saudi" : t);
