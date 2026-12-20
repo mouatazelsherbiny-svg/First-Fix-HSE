@@ -19,6 +19,7 @@ import {
   IMPACT_ENERGY,
   IMPACT_TYPE,
   INCIDENT_CATEGORIES,
+  CLASSIFICATION_OPTIONS,
   LIFE_SAVING_RULES,
   OBJECT_CAUSE,
   PROCESS_CAUSE,
@@ -104,16 +105,7 @@ export default function IirMobileForm({
             label="Incident Category *"
             options={INCIDENT_CATEGORIES}
           />
-          <Checks
-            label="Classification"
-            items={[
-              ["cls_injury", "Injury/Illness"],
-              ["cls_env", "Environmental"],
-              ["cls_nearMiss", "Near Miss"],
-              ["cls_lsr", "Life Saving Rules"],
-              ["cls_property", "Property Damage"],
-            ]}
-          />
+          <ClassificationPick />
           <PhotoPick
             label="Cover photo"
             src={report.coverPhoto}
@@ -782,6 +774,22 @@ function Section({
         </div>
       )}
     </section>
+  );
+}
+
+function ClassificationPick() {
+  const { d, setData } = useContext(FormCtx)!;
+  const cur = d.classifications ?? [];
+  const toggle = (o: string) => setData({ classifications: cur.includes(o) ? cur.filter((x) => x !== o) : [...cur, o] });
+  return (
+    <div>
+      <label className="label-field">Classification (you can choose more than one)</label>
+      <div className="flex flex-wrap gap-2">
+        {CLASSIFICATION_OPTIONS.map((o) => (
+          <Chip key={o} on={cur.includes(o)} label={o} onClick={() => toggle(o)} />
+        ))}
+      </div>
+    </div>
   );
 }
 

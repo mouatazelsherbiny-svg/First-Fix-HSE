@@ -14,7 +14,7 @@ import IirSheet from "@/components/iir/IirSheet";
 import IirMobileForm from "@/components/iir/IirMobileForm";
 import { useAuth } from "@/context/AuthContext";
 import { supabase } from "@/lib/supabaseClient";
-import { emptyIir, emptyPhoto, mapIir, toIirRow, type IirReport } from "@/lib/iir";
+import { emptyIir, emptyPhoto, mapIir, matchClassification, toIirRow, type IirReport } from "@/lib/iir";
 import { exportIirWord } from "@/lib/iirWord";
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -85,6 +85,8 @@ export default function IirEditor({
         ({ Altercation: "Physical Altercation", Fire: "Fire Incident", Environmental: "Environmental Incident", "Recordable Injury": "Lost Time Injury (LTI)" } as Record<string, string>)[inc.incident_category ?? ""] ??
         inc.incident_category ?? "";
       r.data.cls_lsr = /LSR/i.test(inc.incident_category ?? "");
+      const cm = matchClassification(inc.classification) || matchClassification(inc.incident_category);
+      r.data.classifications = cm ? [cm] : [];
       r.data.project = inc.project_name ?? "";
       r.data.location = inc.incident_location ?? "";
       r.data.summary = inc.incident_description ?? "";

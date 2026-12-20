@@ -157,6 +157,46 @@ export const INCIDENT_CATEGORIES = [
   "Other",
 ];
 
+/** Classification choices (same list as the FICC / incident log). */
+export const CLASSIFICATION_OPTIONS = [
+  "Fatality",
+  "Lost Time Incident",
+  "Restricted Work Case",
+  "Medical Treatment Case",
+  "First Aid Case",
+  "Environmental Incident",
+  "Property Damage",
+  "Utility Hit",
+  "Near miss",
+  "Road Traffic Accident",
+  "Dangerous Occurrence",
+  "Fire Incident",
+  "Non-Occupational Illness",
+  "Theft",
+  "LSR 01 - Work at Height",
+  "LSR 02 - Dropped Objects",
+  "LSR 03 - Confined Space",
+  "LSR 04 - Energy Isolation",
+  "LSR 05 - Barricades and Signs",
+  "LSR 06 - Excavation",
+  "LSR 07 - Lifting Operations",
+  "LSR 08 - Safety Controls",
+  "LSR 09 - Permit to Work",
+  "LSR 10 - Mobile Equipment & Personnel Interface (MEPI)",
+  "Others",
+];
+
+/** Best match in CLASSIFICATION_OPTIONS for a FICC classification text ("" if none). */
+export function matchClassification(raw: string | null | undefined): string {
+  const t = (raw ?? "").trim();
+  if (!t) return "";
+  const exact = CLASSIFICATION_OPTIONS.find((o) => o.toLowerCase() === t.toLowerCase());
+  if (exact) return exact;
+  const lsr = /LSR\s*#?\s*0?(\d{1,2})/i.exec(t);
+  if (lsr) return CLASSIFICATION_OPTIONS.find((o) => o.startsWith(`LSR ${lsr[1].padStart(2, "0")} `)) ?? "";
+  return "";
+}
+
 /** Total Loss Potential = Severity Level × Risk Probability (1-4 LOW, 5-9 MEDIUM, 10+ HIGH). */
 export function totalLossPotential(severity: string, probability: string): string {
   const s = parseInt(severity, 10);
@@ -195,7 +235,8 @@ export interface IirPhoto {
 export interface IirData {
   // cover
   coverCategory: string;
-  // classification
+  // classification (one choice from CLASSIFICATION_OPTIONS)
+  classifications: string[];
   cls_injury: boolean;
   cls_env: boolean;
   cls_nearMiss: boolean;
@@ -330,6 +371,7 @@ export const emptyPhoto = (): IirPhoto => ({ image: "", no: "", date: "", time: 
 export function emptyIir(): IirData {
   return {
     coverCategory: "",
+    classifications: [],
     cls_injury: false,
     cls_env: false,
     cls_nearMiss: false,

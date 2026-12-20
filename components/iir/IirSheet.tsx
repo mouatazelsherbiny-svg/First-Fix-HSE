@@ -23,6 +23,7 @@ import {
   IMPACT_ENERGY,
   IMPACT_TYPE,
   INCIDENT_CATEGORIES,
+  CLASSIFICATION_OPTIONS,
   LIFE_SAVING_RULES,
   OBJECT_CAUSE,
   PROCESS_CAUSE,
@@ -162,6 +163,29 @@ function Chk({ k, label, light }: { k: BoolKey; label: React.ReactNode; light?: 
       <span className="g">{on ? "☒" : "☐"}</span>
       {label}
     </span>
+  );
+}
+
+function ClassificationRow() {
+  const { mode, r, setData } = useSheet();
+  const cur: string[] = r.data.classifications ?? [];
+  return (
+    <>
+      <b>Classification:</b>&nbsp;
+      {CLASSIFICATION_OPTIONS.filter((o) => mode === "edit" || cur.includes(o)).map((o) => {
+        const on = cur.includes(o);
+        const toggle = () => {
+          if (mode !== "edit") return;
+          setData({ classifications: on ? cur.filter((x) => x !== o) : [...cur, o] });
+        };
+        return (
+          <span key={o} className="iir-cb" role={mode === "edit" ? "checkbox" : undefined} aria-checked={mode === "edit" ? on : undefined} tabIndex={mode === "edit" ? 0 : undefined} onClick={toggle} onKeyDown={(e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); toggle(); } }}>
+            <span className="g">{on ? "☒" : "☐"}</span>
+            {o}
+          </span>
+        );
+      })}
+    </>
   );
 }
 
@@ -386,11 +410,7 @@ export default function IirSheet({ mode, report, onChange }: { mode: Mode; repor
           <div className="iir-tbl">
             <div className="iir-row">
               <Cell w={100}>
-                <b>Classification:</b>&nbsp; <Chk k="cls_injury" label="Injury/Illness" />
-                <Chk k="cls_env" label="Environmental" />
-                <Chk k="cls_nearMiss" label="Near Miss" />
-                <Chk k="cls_lsr" label="Life Saving Rules" />
-                <Chk k="cls_property" label="Property Damage" />
+                <ClassificationRow />
               </Cell>
             </div>
             {/* 1 */}
