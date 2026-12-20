@@ -82,7 +82,7 @@ export default function IirEditor({
       const when = inc.incident_date ? new Date(inc.incident_date) : null;
       const pad = (n: number) => String(n).padStart(2, "0");
       r.data.coverCategory =
-        ({ Fire: "Fire Incident", Environmental: "Environmental Incident", "Recordable Injury": "Lost Time Injury (LTI)" } as Record<string, string>)[inc.incident_category ?? ""] ??
+        ({ Altercation: "Physical Altercation", Fire: "Fire Incident", Environmental: "Environmental Incident", "Recordable Injury": "Lost Time Injury (LTI)" } as Record<string, string>)[inc.incident_category ?? ""] ??
         inc.incident_category ?? "";
       r.data.cls_lsr = /LSR/i.test(inc.incident_category ?? "");
       r.data.project = inc.project_name ?? "";

@@ -153,7 +153,7 @@ export const INCIDENT_CATEGORIES = [
   "Fire Incident",
   "Environmental Incident",
   "Non-Occupational Illness",
-  "Altercation",
+  "Physical Altercation",
   "Other",
 ];
 
