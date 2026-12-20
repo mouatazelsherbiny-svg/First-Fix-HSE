@@ -302,13 +302,29 @@ function LockScreen({ info, idle, onOpen }: { info: LockInfo; idle: boolean; onO
 
 function Insights({ dash: dash0, updated, pw, onLock }: { dash: Dash; updated: string | null; pw: string; onLock: () => void }) {
   const [dash, setDash] = useState(dash0);
-  /** Saves one person's changes in the database, then shows them on the page. */
-  async function savePerson(id: number, f: Record<string, unknown>) {
-    const { data, error } = await supabase.rpc("edit_page_person", { p: PAGE, pw, pid: String(id), f });
-    if (error || (data as { ok?: boolean } | null)?.ok !== true) throw new Error("Couldn’t save — please try again.");
-    const cols = dash.roster.cols;
-    setDash({ ...dash, roster: { ...dash.roster, rows: dash.roster.rows.map((row) => (row[0] === id ? row.map((v, i) => (cols[i] in f ? f[cols[i]] : v)) : row)) } });
+  /** Saves many people's changes (the spreadsheet), then updates the whole page once. Returns the ids that failed. */
+  async function saveMany(changes: Record<number, Record<string, unknown>>): Promise<number[]> {
+    const ids = Object.keys(changes).map(Number);
+    const ok: number[] = [];
+    const failed: number[] = [];
+    for (let i = 0; i < ids.length; i += 6) {
+      await Promise.all(
+        ids.slice(i, i + 6).map(async (id) => {
+          const { data, error } = await supabase.rpc("edit_page_person", { p: PAGE, pw, pid: String(id), f: changes[id] });
+          if (error || (data as { ok?: boolean } | null)?.ok !== true) failed.push(id);
+          else ok.push(id);
+        }),
+      );
+    }
+    if (ok.length) {
+      setDash((prev) => {
+        const cols = prev.roster.cols;
+        return { ...prev, roster: { ...prev.roster, rows: prev.roster.rows.map((row) => (ok.includes(Number(row[0])) ? row.map((v, i) => (cols[i] in changes[Number(row[0])] ? changes[Number(row[0])][cols[i]] : v)) : row)) } };
+      });
+    }
+    return failed;
   }
+
   const { user } = useAuth();
   const first = (user?.name ?? "").split(/\s+/)[0] || "there";
 
@@ -1104,7 +1120,7 @@ function Insights({ dash: dash0, updated, pw, onLock }: { dash: Dash; updated: s
           ))}
         </div>
         <div className="mt-5">
-          {tab === "team" && <TeamTable people={shown} onSave={savePerson} />}
+          {tab === "team" && <TeamTable people={shown} onSaveMany={saveMany} />}
           {tab === "stars" && (
             <SimpleTable
               note="A / A+ rated, paid at least 15% below the median salary of the same job title."
@@ -1385,21 +1401,103 @@ function SimpleTable({ cols, rows, note }: { cols: string[]; rows: React.ReactNo
   );
 }
 
-function TeamTable({ people, onSave }: { people: Person[]; onSave: (id: number, f: Record<string, unknown>) => Promise<void> }) {
-  const [editing, setEditing] = useState<Person | null>(null);
+type Draft = Record<string, string | boolean>;
+
+/** The team list as a spreadsheet: every cell can be typed into, then "Save all changes" updates the whole page at once. */
+function TeamTable({ people, onSaveMany }: { people: Person[]; onSaveMany: (changes: Record<number, Record<string, unknown>>) => Promise<number[]> }) {
   const [q, setQ] = useState("");
   const [project, setProject] = useState("");
   const [grade, setGrade] = useState("");
   const [sort, setSort] = useState<"salary" | "contract" | "name">("salary");
+  const [colFilter, setColFilter] = useState<Record<string, string>>({});
+  const [drafts, setDrafts] = useState<Record<number, Draft>>({});
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+
   const projects = [...new Set(people.map((p) => p.project))].sort();
   const grades = [...new Set(people.map((p) => p.grade))].sort((a, b) => (GRADE_ORDER.indexOf(a) + 99) % 99 - (GRADE_ORDER.indexOf(b) + 99) % 99);
+
+  const orig = (p: Person, k: string): string | boolean => {
+    if (k === "promo") return !!p.promo;
+    const v = (p as unknown as Record<string, unknown>)[k];
+    if (v == null) return "";
+    return k === "contractEnd" || k === "iqamaEnd" ? String(v).slice(0, 10) : String(v);
+  };
+  const val = (p: Person, k: string) => (drafts[p.id] && k in drafts[p.id] ? drafts[p.id][k] : orig(p, k));
+  const changed = (p: Person, k: string) => !!drafts[p.id] && k in drafts[p.id];
+  function setCell(p: Person, k: string, v: string | boolean) {
+    setMsg("");
+    setDrafts((d) => {
+      const row = { ...(d[p.id] ?? {}) };
+      if (v === orig(p, k)) delete row[k];
+      else row[k] = v;
+      const out = { ...d };
+      if (Object.keys(row).length) out[p.id] = row;
+      else delete out[p.id];
+      return out;
+    });
+  }
+  const nChanges = Object.values(drafts).reduce((n, r) => n + Object.keys(r).length, 0);
+  const nPeople = Object.keys(drafts).length;
+
+  async function saveAll() {
+    setBusy(true);
+    setMsg("");
+    const changes: Record<number, Record<string, unknown>> = {};
+    for (const [id, row] of Object.entries(drafts)) {
+      const f: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(row)) {
+        if (k === "promo") f.promo = v ? 1 : 0;
+        else if (k === "salary") f.salary = Number(v) || 0;
+        else f[k] = String(v).trim() === "" ? null : String(v).trim();
+      }
+      changes[Number(id)] = f;
+    }
+    try {
+      const failed = await onSaveMany(changes);
+      setDrafts(Object.fromEntries(Object.entries(drafts).filter(([id]) => failed.includes(Number(id)))));
+      setMsg(failed.length ? `${failed.length} row(s) couldn’t be saved — they are still highlighted, try again.` : "All changes saved — the whole page is updated.");
+    } catch (e) {
+      setMsg((e as Error).message);
+    }
+    setBusy(false);
+  }
+
+  const COLS: { k: string; label: string; w: string; type?: "text" | "number" | "date" | "check"; list?: string[] }[] = [
+    { k: "name", label: "Name", w: "min-w-[220px]" },
+    { k: "project", label: "Project", w: "min-w-[140px]", list: projects },
+    { k: "title", label: "Title", w: "min-w-[190px]", list: [...new Set(people.map((p) => p.title))].sort() },
+    { k: "occupancy", label: "Team", w: "min-w-[110px]", list: [...new Set(people.map((p) => p.occupancy).filter(Boolean))].sort() },
+    { k: "nationality", label: "Nationality", w: "min-w-[120px]", list: [...new Set(people.map((p) => p.nationality))].sort() },
+    { k: "sponsor", label: "Sponsor", w: "min-w-[170px]", list: [...new Set(people.map((p) => p.sponsor))].sort() },
+    { k: "grade", label: "Grade", w: "min-w-[100px]", list: GRADE_ORDER },
+    { k: "salary", label: "Salary", w: "min-w-[110px]", type: "number" },
+    { k: "contractEnd", label: "Contract ends", w: "min-w-[150px]", type: "date" },
+    { k: "iqamaEnd", label: "Iqama ends", w: "min-w-[150px]", type: "date" },
+    { k: "promo", label: "Promo", w: "min-w-[70px]", type: "check" },
+  ];
+
   const list = people
     .filter((p) => (!project || p.project === project) && (!grade || p.grade === grade))
     .filter((p) => !q || `${p.name} ${p.id} ${p.title} ${p.nationality}`.toLowerCase().includes(q.toLowerCase()))
+    .filter((p) => Object.entries(colFilter).every(([k, v]) => !v || String(orig(p, k) === true ? "yes" : orig(p, k) === false ? "no" : orig(p, k)).toLowerCase().includes(v.toLowerCase())))
     .sort((a, b) =>
       sort === "salary" ? b.salary - a.salary : sort === "name" ? a.name.localeCompare(b.name) : (daysTo(a.contractEnd) ?? 1e9) - (daysTo(b.contractEnd) ?? 1e9),
     );
   const sel = "rounded-full border border-[#34343c] bg-[#1d1d22] px-3 py-2 text-[13px] font-semibold text-[#f4f4f5] outline-none focus:ring-2 focus:ring-[#ffb27a]";
+  const cell = "w-full bg-transparent px-3 py-2 text-[13px] text-[#f4f4f5] outline-none focus:bg-[#2a2420] focus:ring-1 focus:ring-inset focus:ring-[#f36f24]";
+
+  function move(e: React.KeyboardEvent<HTMLElement>, r: number, c: number) {
+    const d = e.key === "Enter" || e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
+    if (!d) return;
+    const el = document.querySelector<HTMLElement>(`[data-r="${r + d}"][data-c="${c}"]`);
+    if (el) {
+      e.preventDefault();
+      el.focus();
+      if (el instanceof HTMLInputElement && el.type !== "checkbox" && el.type !== "date") el.select();
+    }
+  }
+
   return (
     <div>
       <div className="mb-4 flex flex-wrap items-center gap-2">
@@ -1425,92 +1523,103 @@ function TeamTable({ people, onSave }: { people: Person[]; onSave: (id: number, 
           <option value="name">Name A–Z</option>
         </select>
         <span className="ml-auto text-[12px] font-semibold text-[#a1a1aa]">
-          {list.length} people · {SAR(list.reduce((s, p) => s + p.salary, 0))} / month
+          {list.length} people · {SAR(list.reduce((t, p) => t + (Number(val(p, "salary")) || 0), 0))} / month
         </span>
       </div>
-      <SimpleTable
-        cols={["", "ID", "Name", "Project", "Title", "Nationality", "Sponsor", "Grade", "Salary", "Contract ends", "Iqama"]}
-        rows={list.map((p) => [
-          <button key="e" type="button" onClick={() => setEditing(p)} className="rounded-full border border-[#34343c] px-2.5 py-0.5 text-[11px] font-bold text-[#ff8a3d] hover:border-[#f36f24]">Edit</button>,
-          p.id,
-          <span key="n"><b>{p.name}</b>{p.status ? <span className="ms-2 rounded-full border border-[#f36f24]/60 bg-[#f36f24]/15 px-2 py-0.5 text-[10px] font-bold text-[#ff8a3d]">{p.status.replace(/^Termination /, "")}</span> : null}</span>,
-          p.project,
-          p.title,
-          p.nationality,
-          p.sponsor,
-          <GradePill key="g" g={p.grade} />,
-          SAR(p.salary),
-          <span key="c">
-            {fmtDate(p.contractEnd)} {p.contractEnd ? <span className="text-[11px]">(<Days d={daysTo(p.contractEnd)} />)</span> : null}
-          </span>,
-          <span key="i">{p.iqamaEnd ? <Days d={daysTo(p.iqamaEnd)} /> : "—"}</span>,
-        ])}
-      />
-      {editing && <EditPerson person={editing} onClose={() => setEditing(null)} onSave={async (f) => { await onSave(editing.id, f); setEditing(null); }} />}
-    </div>
-  );
-}
 
+      <div className="mb-3 flex flex-wrap items-center gap-3 rounded-xl border border-[#2e2e35] bg-[#17171b] px-4 py-2.5 text-[13px]">
+        <span className="font-semibold text-[#d4d4d8]">Click any cell and type, like Excel. Enter / ↑ ↓ move between rows. Then save everything once.</span>
+        {nChanges > 0 && (
+          <span className="ml-auto flex items-center gap-2">
+            <b className="text-[#ff8a3d]">{nChanges} change{nChanges > 1 ? "s" : ""} in {nPeople} {nPeople > 1 ? "people" : "person"}</b>
+            <button type="button" onClick={() => setDrafts({})} disabled={busy} className="rounded-lg px-3 py-1.5 font-semibold text-[#d4d4d8] hover:bg-white/10">Discard</button>
+            <button type="button" onClick={saveAll} disabled={busy} className="rounded-lg bg-[#f36f24] px-4 py-1.5 font-bold text-white disabled:opacity-50">{busy ? "Saving…" : "Save all changes"}</button>
+          </span>
+        )}
+        {msg && <span className={`w-full text-[12px] font-semibold ${msg.startsWith("All") ? "text-[#34d399]" : "text-red-400"}`}>{msg}</span>}
+      </div>
 
-const EDIT_FIELDS: { k: keyof Person; label: string; type?: "text" | "number" | "date" }[] = [
-  { k: "name", label: "Name" },
-  { k: "project", label: "Project" },
-  { k: "title", label: "Title" },
-  { k: "occupancy", label: "Team (Occupancy)" },
-  { k: "nationality", label: "Nationality" },
-  { k: "sponsor", label: "Sponsor" },
-  { k: "grade", label: "Grade" },
-  { k: "salary", label: "Salary (SAR / month)", type: "number" },
-  { k: "contractEnd", label: "Contract ends", type: "date" },
-  { k: "iqamaEnd", label: "Iqama ends", type: "date" },
-];
-
-function EditPerson({ person, onClose, onSave }: { person: Person; onClose: () => void; onSave: (f: Record<string, unknown>) => Promise<void> }) {
-  const [v, setV] = useState<Record<string, string>>(() => Object.fromEntries(EDIT_FIELDS.map((f) => [f.k, person[f.k] == null ? "" : String(person[f.k])])));
-  const [promo, setPromo] = useState(person.promo);
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState("");
-  async function save() {
-    setBusy(true);
-    setErr("");
-    const f: Record<string, unknown> = {};
-    for (const x of EDIT_FIELDS) {
-      const raw = v[x.k].trim();
-      const was = person[x.k] == null ? "" : String(person[x.k]);
-      if (raw === was) continue;
-      f[x.k] = x.type === "number" ? Number(raw) || 0 : raw === "" ? null : raw;
-    }
-    if (promo !== person.promo) f.promo = promo ? 1 : 0;
-    try {
-      if (Object.keys(f).length) await onSave(f);
-      else onClose();
-    } catch (e) {
-      setErr((e as Error).message);
-      setBusy(false);
-    }
-  }
-  const input = "mt-1 w-full rounded-lg border border-[#34343c] bg-[#101012] px-3 py-2 text-sm text-[#f4f4f5] outline-none focus:border-[#f36f24]";
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/70 p-4" onClick={onClose}>
-      <div className="w-full max-w-xl rounded-2xl border border-[#34343c] bg-[#17171b] p-5" onClick={(e) => e.stopPropagation()}>
-        <h3 className="text-base font-bold text-white">Edit · {person.name} <span className="text-xs font-semibold text-[#a1a1aa]">#{person.id}</span></h3>
-        <div className="mt-3 grid gap-3 sm:grid-cols-2">
-          {EDIT_FIELDS.map((f) => (
-            <label key={f.k} className="block text-xs font-semibold text-[#a1a1aa]">
-              {f.label}
-              <input type={f.type ?? "text"} value={v[f.k]} onChange={(e) => setV({ ...v, [f.k]: e.target.value })} className={input} />
-            </label>
-          ))}
-        </div>
-        <label className="mt-3 flex items-center gap-2 text-sm font-semibold text-[#f4f4f5]">
-          <input type="checkbox" checked={promo} onChange={(e) => setPromo(e.target.checked)} className="h-4 w-4 accent-[#f36f24]" />
-          Eligible for promotion
-        </label>
-        {err && <p className="mt-3 text-xs text-red-400">{err}</p>}
-        <div className="mt-4 flex justify-end gap-2">
-          <button type="button" onClick={onClose} className="rounded-lg px-4 py-2 text-sm text-[#d4d4d8] hover:bg-white/10">Cancel</button>
-          <button type="button" onClick={save} disabled={busy} className="rounded-lg bg-[#f36f24] px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{busy ? "Saving…" : "Save"}</button>
-        </div>
+      <div className="max-h-[75vh] overflow-auto rounded-2xl border border-[#2e2e35]">
+        <table className="w-full whitespace-nowrap border-separate border-spacing-0 text-left text-[13px]">
+          <thead className="sticky top-0 z-10 bg-[#1f1f24] text-[11px] uppercase tracking-wide text-[#d4d4d8]">
+            <tr>
+              <th className="px-3 pt-3 pb-1.5 font-extrabold">ID</th>
+              {COLS.map((c) => (
+                <th key={c.k} className="px-3 pt-3 pb-1.5 font-extrabold">{c.label}</th>
+              ))}
+              <th className="px-3 pt-3 pb-1.5 font-extrabold">Contract in</th>
+            </tr>
+            <tr>
+              <th className="px-2 pb-2.5" />
+              {COLS.map((c) => (
+                <th key={c.k} className="px-2 pb-2.5">
+                  {c.type === "check" ? null : (
+                    <input
+                      value={colFilter[c.k] ?? ""}
+                      onChange={(e) => setColFilter((f) => ({ ...f, [c.k]: e.target.value }))}
+                      placeholder="Filter…"
+                      className="w-full rounded-full border border-[#34343c] bg-[#1d1d22] px-2.5 py-1 text-[11px] font-semibold normal-case tracking-normal text-[#f4f4f5] outline-none focus:ring-2 focus:ring-[#ffb27a]"
+                    />
+                  )}
+                </th>
+              ))}
+              <th className="px-2 pb-2.5" />
+            </tr>
+          </thead>
+          <tbody>
+            {list.length === 0 && (
+              <tr>
+                <td colSpan={COLS.length + 2} className="px-4 py-6 text-center text-[#a1a1aa]">Nothing here.</td>
+              </tr>
+            )}
+            {list.map((p, r) => (
+              <tr key={p.id} className="odd:bg-[#141417] even:bg-[#17171b]">
+                <td className="border-t border-[#26262c] px-3 py-1 text-[#a1a1aa]">
+                  {p.id}
+                  {p.status ? <span className="ms-2 rounded-full border border-[#f36f24]/60 bg-[#f36f24]/15 px-2 py-0.5 text-[10px] font-bold text-[#ff8a3d]">{p.status.replace(/^Termination /, "")}</span> : null}
+                </td>
+                {COLS.map((c, ci) => (
+                  <td key={c.k} className={`border-t border-[#26262c] p-0 ${c.w} ${changed(p, c.k) ? "bg-[#f36f24]/20" : ""}`}>
+                    {c.type === "check" ? (
+                      <label className="flex h-full items-center justify-center py-2">
+                        <input
+                          type="checkbox"
+                          data-r={r}
+                          data-c={ci}
+                          checked={!!val(p, c.k)}
+                          onChange={(e) => setCell(p, c.k, e.target.checked)}
+                          onKeyDown={(e) => move(e, r, ci)}
+                          className="h-4 w-4 accent-[#f36f24]"
+                        />
+                      </label>
+                    ) : (
+                      <input
+                        type={c.type ?? "text"}
+                        data-r={r}
+                        data-c={ci}
+                        list={c.list ? `dl-${c.k}` : undefined}
+                        value={String(val(p, c.k))}
+                        onChange={(e) => setCell(p, c.k, e.target.value)}
+                        onKeyDown={(e) => move(e, r, ci)}
+                        className={`${cell} ${c.k === "name" ? "font-bold" : ""} ${c.type === "number" ? "text-right tabular-nums" : ""}`}
+                      />
+                    )}
+                  </td>
+                ))}
+                <td className="border-t border-[#26262c] px-3 py-1">
+                  <Days d={daysTo(String(val(p, "contractEnd")) || null)} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {COLS.filter((c) => c.list).map((c) => (
+          <datalist key={c.k} id={`dl-${c.k}`}>
+            {c.list!.map((o) => (
+              <option key={o} value={o} />
+            ))}
+          </datalist>
+        ))}
       </div>
     </div>
   );
