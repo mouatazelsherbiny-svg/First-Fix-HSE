@@ -10,7 +10,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import {
-  Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
+  Bar, BarChart, CartesianGrid, Cell, LabelList, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from "recharts";
 import {
   CalendarClock, Crown, Flower2, Heart, IdCard, Lightbulb, LockKeyhole, Search, Sparkles, TrendingDown, Users, Wallet, type LucideIcon,
@@ -1034,45 +1034,48 @@ function Insights({ dash: dash0, updated, pw, onLock }: { dash: Dash; updated: s
           <h2 className={H2}>
             <Sparkles className="h-5 w-5 text-[#60a5fa]" /> Pay vs performance
           </h2>
-          <div className="mt-4 flex min-h-[300px] flex-1 flex-col">
-            <div className="relative ms-[76px] me-[92px] h-5 text-[10px] text-[#a1a1aa]">
-              {[0, 1, 2, 3, 4].map((i) => (
-                <span key={i} className="absolute -translate-x-1/2" style={{ left: `${i * 25}%` }}>
-                  {i === 0 ? "0" : K((payMax / 4) * i)}
-                </span>
-              ))}
-            </div>
-            <div className="flex flex-1 flex-col justify-between">
-              {payRows.map((r) => (
-                <div key={r.grade} className="flex items-center gap-3">
-                  <span className="w-16 shrink-0 whitespace-nowrap text-center text-[12px] font-extrabold" style={{ color: gradeColor(r.grade) }}>{r.grade}</span>
-                  <div className="relative h-9 flex-1 rounded-full bg-[#1f1f24]">
-                    {[1, 2, 3].map((i) => (
-                      <span key={i} className="absolute top-0 h-full w-px bg-[#2e2e35]" style={{ left: `${i * 25}%` }} />
-                    ))}
-                    <span
-                      className="absolute top-1/2 h-3 -translate-y-1/2 rounded-full opacity-25"
-                      style={{ left: `${(r.min / payMax) * 100}%`, width: `${Math.max(1.5, ((r.max - r.min) / payMax) * 100)}%`, background: gradeColor(r.grade) }}
-                    />
-                    {r.v.map((d, i) => (
-                      <span
-                        key={i}
-                        title={`${d.name} · ${d.title} · ${SAR(d.y)}`}
-                        className="absolute h-2.5 w-2.5 -translate-x-1/2 rounded-full ring-1 ring-black/40"
-                        style={{ left: `${(d.y / payMax) * 100}%`, top: `${14 + ((i * 7) % 5) * 9}%`, background: gradeColor(r.grade), opacity: 0.9 }}
-                      />
-                    ))}
-                    <span className="absolute top-[-3px] h-[calc(100%+6px)] w-[3px] -translate-x-1/2 rounded bg-white" style={{ left: `${(r.med / payMax) * 100}%` }} />
-                  </div>
-                  <div className="w-[80px] shrink-0 text-end leading-tight">
-                    <p className="text-[13px] font-extrabold tabular-nums text-[#f4f4f5]">{K(r.med)}</p>
-                    <p className="text-[10px] text-[#a1a1aa]">{r.n} {r.n === 1 ? "person" : "people"}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
+          <div className="mt-3 min-h-[240px] flex-1">
+            <ResponsiveContainer>
+              <BarChart data={[...payRows].reverse()} margin={{ top: 22, right: 8, bottom: 0, left: 0 }}>
+                <CartesianGrid vertical={false} stroke="#2e2e35" />
+                <XAxis dataKey="grade" tick={{ fill: "#d4d4d8", fontSize: 12, fontWeight: 700 }} axisLine={false} tickLine={false} />
+                <YAxis tickFormatter={(v) => K(v)} tick={{ fill: "#a1a1aa", fontSize: 11 }} axisLine={false} tickLine={false} width={38} />
+                <Tooltip
+                  cursor={{ fill: "#1f1f24" }}
+                  content={<Tip render={(d) => `${d.grade}: lowest ${SAR(d.min)} · middle ${SAR(d.med)} · highest ${SAR(d.max)} · ${d.n} people`} />}
+                />
+                <Bar dataKey="med" radius={[8, 8, 0, 0]} maxBarSize={56}>
+                  {[...payRows].reverse().map((r) => (
+                    <Cell key={r.grade} fill={gradeColor(r.grade)} fillOpacity={0.9} />
+                  ))}
+                  <LabelList dataKey="med" position="top" formatter={(v: unknown) => K(Number(v))} style={{ fill: "#f4f4f5", fontSize: 12, fontWeight: 800 }} />
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
           </div>
-          <p className="mt-3 text-[11px] text-[#a1a1aa]">One row per grade. Each dot is a person, the white bar is the middle salary (median), the faint band is lowest to highest. The director is left out so the scale stays readable.</p>
+          <table className="mt-4 w-full text-[13px]">
+            <thead>
+              <tr className="text-[11px] font-bold uppercase tracking-wider text-[#a1a1aa]">
+                <th className="pb-2 text-start">Grade</th>
+                <th className="pb-2 text-end">People</th>
+                <th className="pb-2 text-end">Lowest</th>
+                <th className="pb-2 text-end">Middle (median)</th>
+                <th className="pb-2 text-end">Highest</th>
+              </tr>
+            </thead>
+            <tbody>
+              {payRows.map((r) => (
+                <tr key={r.grade} className="border-t border-[#2e2e35]">
+                  <td className="py-1.5 font-bold" style={{ color: gradeColor(r.grade) }}>{r.grade}</td>
+                  <td className="py-1.5 text-end font-semibold tabular-nums text-[#f4f4f5]">{r.n}</td>
+                  <td className="py-1.5 text-end tabular-nums text-[#d4d4d8]">{Math.round(r.min).toLocaleString("en-US")}</td>
+                  <td className="py-1.5 text-end font-extrabold tabular-nums text-[#ff8a3d]">{Math.round(r.med).toLocaleString("en-US")}</td>
+                  <td className="py-1.5 text-end tabular-nums text-[#d4d4d8]">{Math.round(r.max).toLocaleString("en-US")}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="mt-3 text-[11px] text-[#a1a1aa]">Bars show the middle (median) monthly salary for each grade, in SAR. The director is left out so the scale stays readable.</p>
         </div>
       </section>
 
