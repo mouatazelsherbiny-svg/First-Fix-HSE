@@ -384,9 +384,10 @@ function Insights({ dash: dash0, updated, pw, onLock }: { dash: Dash; updated: s
     return d !== null && d >= 61 && d <= 90;
   });
   // Total reductions: every termination phase (Phase 1–9) plus the salaries moved to Security.
-  // Someone who left while on the Phase 9 list is already in the file's terminations; anyone else who leaves is a new termination.
+  // Someone on the file's termination list is already in its terminations; anyone else who leaves is a new termination.
   const leftAll = removedPeople;
-  const leftNew = leftAll.filter((p) => restoredStatus(p.status) === null);
+  const listedIds = new Set(rowsOf(dash.terminationList).map((r) => Number(r.id)));
+  const leftNew = leftAll.filter((p) => !listedIds.has(p.id));
   const leftAllPay = leftAll.reduce((t, p) => t + p.salary, 0);
   const leftNewPay = leftNew.reduce((t, p) => t + p.salary, 0);
   const reductions = rowsOf(dash.terminations).reduce((t, x) => t + Number(x.salary ?? 0), 0) + leftNewPay;
@@ -1137,7 +1138,7 @@ function Insights({ dash: dash0, updated, pw, onLock }: { dash: Dash; updated: s
               ["stars", `Hidden stars (${stars.length})`],
               ["renewals", `Contracts & renewals (${contracts90.length + rowsOf(dash.renewals).filter((r) => inProj(r.project)).length})`],
               ["increments", `Increments (${increments.length})`],
-              ["leaving", `Phase 9 list (${leaving.length})`],
+              ["leaving", `Termination (${leaving.length + removedPeople.length})`],
             ] as const
           ).map(([k, label]) => (
             <button
@@ -1153,7 +1154,7 @@ function Insights({ dash: dash0, updated, pw, onLock }: { dash: Dash; updated: s
           ))}
         </div>
         <div className="mt-5">
-          {tab === "team" && <TeamTable people={shown} removed={removedPeople.filter((p) => inProj(p.project))} onSaveMany={saveMany} />}
+          {tab === "team" && <TeamTable people={shown} onSaveMany={saveMany} />}
           {tab === "stars" && (
             <SimpleTable
               note="A / A+ rated, paid at least 15% below the median salary of the same job title."
@@ -1240,10 +1241,12 @@ function Insights({ dash: dash0, updated, pw, onLock }: { dash: Dash; updated: s
             </>
           )}
           {tab === "leaving" && (
-            <SimpleTable
-              note={`Monthly salaries on this list: ${SAR(leavingSaving)}.`}
-              cols={["Name", "Project", "Grade", "Sponsor", "Salary"]}
-              rows={leaving.map((p) => [p.name, p.project, <GradePill key="g" g={p.grade} />, p.sponsor, SAR(p.salary)])}
+            <TerminationPanel
+              active={active}
+              listed={leaving}
+              left={removedPeople.filter((p) => inProj(p.project))}
+              saving={leavingSaving}
+              onSaveMany={saveMany}
             />
           )}
         </div>
@@ -1434,6 +1437,116 @@ function SimpleTable({ cols, rows, note }: { cols: string[]; rows: React.ReactNo
   );
 }
 
+/** Termination control: put someone on the termination list, mark them as left, or bring them back. */
+function TerminationPanel({ active, listed, left, saving, onSaveMany }: { active: Person[]; listed: Person[]; left: Person[]; saving: number; onSaveMany: (changes: Record<number, Record<string, unknown>>) => Promise<number[]> }) {
+  const [q, setQ] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const set = (p: Person, status: string | null, ok: string) => async () => {
+    setBusy(true);
+    setMsg("");
+    try {
+      const failed = await onSaveMany({ [p.id]: { status } });
+      setMsg(failed.length ? `Couldn’t update ${p.name} — please try again.` : `${p.name}: ${ok} — the whole page is updated.`);
+      if (!failed.length) setQ("");
+    } catch (e) {
+      setMsg((e as Error).message);
+    }
+    setBusy(false);
+  };
+  const toList = (p: Person) => set(p, "Termination Phase 9", "put on the termination list");
+  const terminate = (p: Person) => set(p, REMOVED + (p.status ?? ""), "marked as terminated (left)");
+  const toActive = (p: Person) => set(p, null, "back to active");
+  const restore = (p: Person) => set(p, restoredStatus(p.status), "restored");
+  const found = q.trim()
+    ? active.filter((p) => !p.status && `${p.name} ${p.id}`.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 6)
+    : [];
+  const btn = "rounded-lg px-3 py-1 text-[11px] font-bold disabled:opacity-50";
+  const th = "px-3 py-2 text-left text-[11px] font-extrabold uppercase tracking-wide text-[#a1a1aa]";
+  const table = (rows: Person[], actions: (p: Person) => React.ReactNode, empty: string) => (
+    <div className="overflow-auto rounded-2xl border border-[#2e2e35]">
+      <table className="w-full whitespace-nowrap text-left text-[13px]">
+        <thead className="bg-[#1f1f24]">
+          <tr>
+            <th className={th}>Name</th>
+            <th className={th}>Project</th>
+            <th className={th}>Grade</th>
+            <th className={th}>Sponsor</th>
+            <th className={`${th} text-right`}>Salary</th>
+            <th className={th} />
+          </tr>
+        </thead>
+        <tbody>
+          {rows.length === 0 && (
+            <tr>
+              <td colSpan={6} className="px-4 py-5 text-center text-[#a1a1aa]">{empty}</td>
+            </tr>
+          )}
+          {rows.map((p) => (
+            <tr key={p.id} className="border-t border-[#26262c] odd:bg-[#141417] even:bg-[#17171b]">
+              <td className="px-3 py-2 font-bold text-[#f4f4f5]">{p.name}</td>
+              <td className="px-3 py-2">{p.project}</td>
+              <td className="px-3 py-2"><GradePill g={p.grade} /></td>
+              <td className="px-3 py-2">{p.sponsor}</td>
+              <td className="px-3 py-2 text-right tabular-nums">{SAR(p.salary)}</td>
+              <td className="px-3 py-2"><span className="flex justify-end gap-2">{actions(p)}</span></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+  return (
+    <div className="space-y-6">
+      {msg && <p className={`text-[13px] font-semibold ${msg.includes("Couldn’t") ? "text-red-400" : "text-[#34d399]"}`}>{msg}</p>}
+
+      <div className="rounded-xl border border-[#2e2e35] bg-[#17171b] p-4">
+        <p className="mb-2 text-[13px] font-bold text-[#d4d4d8]">Add someone — type a name or ID</p>
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search active people…" className="w-full max-w-md rounded-full border border-[#34343c] bg-[#1d1d22] px-4 py-2 text-[13px] text-[#f4f4f5] outline-none focus:ring-2 focus:ring-[#ffb27a]" />
+        {found.length > 0 && (
+          <ul className="mt-3 divide-y divide-[#26262c]">
+            {found.map((p) => (
+              <li key={p.id} className="flex flex-wrap items-center gap-3 py-2 text-[13px]">
+                <span className="font-bold text-[#f4f4f5]">{p.name}</span>
+                <span className="text-[#a1a1aa]">{p.project} · {p.title} · {SAR(p.salary)}</span>
+                <span className="ml-auto flex gap-2">
+                  <button type="button" disabled={busy} onClick={toList(p)} className={`${btn} border border-[#f36f24]/60 text-[#ff8a3d] hover:bg-[#f36f24]/15`}>Add to termination list</button>
+                  <button type="button" disabled={busy} onClick={terminate(p)} className={`${btn} bg-red-500/80 text-white`}>Mark terminated</button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      <div>
+        <h3 className="mb-2 text-[14px] font-extrabold text-[#f4f4f5]">On the termination list ({listed.length}) <span className="font-semibold text-[#a1a1aa]">· still working · monthly salaries {SAR(saving)}</span></h3>
+        {table(
+          listed,
+          (p) => (
+            <>
+              <button type="button" disabled={busy} onClick={terminate(p)} className={`${btn} bg-red-500/80 text-white`}>Mark terminated</button>
+              <button type="button" disabled={busy} onClick={toActive(p)} className={`${btn} border border-[#34343c] text-[#d4d4d8] hover:bg-white/10`}>Remove from list</button>
+            </>
+          ),
+          "Nobody is on the list.",
+        )}
+      </div>
+
+      <div>
+        <h3 className="mb-2 text-[14px] font-extrabold text-[#f4f4f5]">Terminated — left ({left.length}) <span className="font-semibold text-[#a1a1aa]">· out of the headcount and payroll, counted in cost reduction</span></h3>
+        {table(
+          left,
+          (p) => (
+            <button type="button" disabled={busy} onClick={restore(p)} className={`${btn} bg-[#f36f24] text-white`}>Restore</button>
+          ),
+          "Nobody has left yet.",
+        )}
+      </div>
+    </div>
+  );
+}
+
 type Draft = Record<string, string | boolean>;
 
 function restoredStatus(s: string | null) {
@@ -1442,7 +1555,7 @@ function restoredStatus(s: string | null) {
 }
 
 /** The team list as a spreadsheet: every cell can be typed into, then "Save all changes" updates the whole page at once. */
-function TeamTable({ people, removed, onSaveMany }: { people: Person[]; removed: Person[]; onSaveMany: (changes: Record<number, Record<string, unknown>>) => Promise<number[]> }) {
+function TeamTable({ people, onSaveMany }: { people: Person[]; onSaveMany: (changes: Record<number, Record<string, unknown>>) => Promise<number[]> }) {
   const [q, setQ] = useState("");
   const [project, setProject] = useState("");
   const [grade, setGrade] = useState("");
@@ -1474,37 +1587,6 @@ function TeamTable({ people, removed, onSaveMany }: { people: Person[]; removed:
       else delete out[p.id];
       return out;
     });
-  }
-  async function removeOne(p: Person) {
-    if (!window.confirm(`Mark ${p.name} as terminated (left)?\n\nThey leave the headcount and payroll, and ${p.status ? "stay in" : "are added to"} the terminations and cost reduction. You can undo it from the "Terminated" list under the table.`)) return;
-    setBusy(true);
-    setMsg("");
-    try {
-      const failed = await onSaveMany({ [p.id]: { status: REMOVED + (p.status ?? "") } });
-      if (failed.length) setMsg(`Couldn’t terminate ${p.name} — please try again.`);
-      else {
-        setDrafts((d) => {
-          const o = { ...d };
-          delete o[p.id];
-          return o;
-        });
-        setMsg(`${p.name} is now terminated — the whole page is updated.`);
-      }
-    } catch (e) {
-      setMsg((e as Error).message);
-    }
-    setBusy(false);
-  }
-  async function restoreOne(p: Person) {
-    setBusy(true);
-    setMsg("");
-    try {
-      const failed = await onSaveMany({ [p.id]: { status: restoredStatus(p.status) } });
-      setMsg(failed.length ? `Couldn’t restore ${p.name} — please try again.` : `${p.name} is back on the page.`);
-    } catch (e) {
-      setMsg((e as Error).message);
-    }
-    setBusy(false);
   }
   const nChanges = Object.values(drafts).reduce((n, r) => n + Object.keys(r).length, 0);
   const nPeople = Object.keys(drafts).length;
@@ -1597,7 +1679,7 @@ function TeamTable({ people, removed, onSaveMany }: { people: Person[]; removed:
       </div>
 
       <div className="mb-3 flex flex-wrap items-center gap-3 rounded-xl border border-[#2e2e35] bg-[#17171b] px-4 py-2.5 text-[13px]">
-        <span className="font-semibold text-[#d4d4d8]">Click any cell and type, like Excel. Enter / ↑ ↓ move between rows. Then save everything once.</span>
+        <span className="font-semibold text-[#d4d4d8]">Click any cell and type, like Excel. Enter / ↑ ↓ move between rows. Then save everything once. (Terminations are in the Termination tab.)</span>
         {nChanges > 0 && (
           <span className="ml-auto flex items-center gap-2">
             <b className="text-[#ff8a3d]">{nChanges} change{nChanges > 1 ? "s" : ""} in {nPeople} {nPeople > 1 ? "people" : "person"}</b>
@@ -1617,7 +1699,6 @@ function TeamTable({ people, removed, onSaveMany }: { people: Person[]; removed:
                 <th key={c.k} className="px-3 pt-3 pb-1.5 font-extrabold">{c.label}</th>
               ))}
               <th className="px-3 pt-3 pb-1.5 font-extrabold">Contract in</th>
-              <th className="px-3 pt-3 pb-1.5 font-extrabold" />
             </tr>
             <tr>
               <th className="px-2 pb-2.5" />
@@ -1634,13 +1715,12 @@ function TeamTable({ people, removed, onSaveMany }: { people: Person[]; removed:
                 </th>
               ))}
               <th className="px-2 pb-2.5" />
-              <th className="px-2 pb-2.5" />
             </tr>
           </thead>
           <tbody>
             {list.length === 0 && (
               <tr>
-                <td colSpan={COLS.length + 3} className="px-4 py-6 text-center text-[#a1a1aa]">Nothing here.</td>
+                <td colSpan={COLS.length + 2} className="px-4 py-6 text-center text-[#a1a1aa]">Nothing here.</td>
               </tr>
             )}
             {list.map((p, r) => (
@@ -1680,11 +1760,6 @@ function TeamTable({ people, removed, onSaveMany }: { people: Person[]; removed:
                 <td className="border-t border-[#26262c] px-3 py-1">
                   <Days d={daysTo(String(val(p, "contractEnd")) || null)} />
                 </td>
-                <td className="border-t border-[#26262c] px-3 py-1">
-                  <button type="button" disabled={busy} onClick={() => removeOne(p)} title="Mark as terminated (left)" className="rounded-lg border border-red-500/40 px-2.5 py-1 text-[11px] font-bold text-red-400 hover:bg-red-500/15 disabled:opacity-50">
-                    Terminate
-                  </button>
-                </td>
               </tr>
             ))}
           </tbody>
@@ -1697,23 +1772,6 @@ function TeamTable({ people, removed, onSaveMany }: { people: Person[]; removed:
           </datalist>
         ))}
       </div>
-
-      {removed.length > 0 && (
-        <details className="mt-4 rounded-xl border border-[#2e2e35] bg-[#17171b] px-4 py-3">
-          <summary className="cursor-pointer text-[13px] font-bold text-[#d4d4d8]">Terminated — left ({removed.length})</summary>
-          <ul className="mt-3 divide-y divide-[#26262c]">
-            {removed.map((p) => (
-              <li key={p.id} className="flex flex-wrap items-center gap-3 py-2 text-[13px]">
-                <span className="font-bold text-[#f4f4f5]">{p.name}</span>
-                <span className="text-[#a1a1aa]">{p.project} · {p.title} · {SAR(p.salary)}</span>
-                <button type="button" disabled={busy} onClick={() => restoreOne(p)} className="ml-auto rounded-lg bg-[#f36f24] px-3 py-1 text-[11px] font-bold text-white disabled:opacity-50">
-                  Restore
-                </button>
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
     </div>
   );
 }
