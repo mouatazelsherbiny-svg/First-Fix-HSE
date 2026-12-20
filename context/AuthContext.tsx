@@ -167,6 +167,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
       if (!active) return;
+      // A password-reset link (also the one sent from the Supabase dashboard,
+      // which lands on the site's home page) signs the person in temporarily
+      // and fires PASSWORD_RECOVERY — send them to the page where they set
+      // the new password instead of leaving them on the app.
+      if (event === "PASSWORD_RECOVERY" && !window.location.pathname.startsWith("/reset-password")) {
+        window.location.assign("/reset-password");
+        return;
+      }
       if (!session?.user) {
         setUser(null);
         return;
