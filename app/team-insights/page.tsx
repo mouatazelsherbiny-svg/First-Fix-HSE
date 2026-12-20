@@ -522,11 +522,6 @@ function Insights({ dash: dash0, updated, pw, onLock }: { dash: Dash; updated: s
   const headPos = tally((p) => posOf(p.title), POSITIONS);
   const headNat = tally((p) => p.nationality);
   const headSpon = tally((p) => sponsorOf(p.sponsor), ["First Fix", "First Fix Saudi", "Mahara", "Jay"]);
-  const gradeCount = useMemo(() => {
-    const m = new Map<string, number>();
-    for (const p of shown) m.set(p.grade, (m.get(p.grade) ?? 0) + 1);
-    return [...m.entries()].map(([grade, n]) => ({ grade, n })).sort((a, b) => (GRADE_ORDER.indexOf(a.grade) + 99) % 99 - (GRADE_ORDER.indexOf(b.grade) + 99) % 99);
-  }, [shown]);
   const incIds = new Set([...rowsOf(dash.increments), ...rowsOf(dash.hsemIncrements)].map((r) => Number(r.id)));
   const career = {
     promo: shown.filter((p) => p.promo && !incIds.has(p.id)).length,
@@ -766,43 +761,25 @@ function Insights({ dash: dash0, updated, pw, onLock }: { dash: Dash; updated: s
       </section>
 
       <h2 className="relative z-10 mt-8 text-center text-2xl font-extrabold tracking-tight text-white">KPI Overview</h2>
-      <section className="relative z-10 mt-4 grid gap-6 lg:grid-cols-2">
-        <div className={`p-6 ${CARD}`}>
-          <h2 className={H2}>
-            <Crown className="h-5 w-5 text-[#d9a441]" /> Team Evaluation
-          </h2>
-          <div className="mt-4 space-y-2">
-            {gradeCount.map((g) => (
-              <div key={g.grade} className="grid grid-cols-[86px_1fr_40px] items-center gap-2 text-[13px]">
-                <span className="font-bold">{g.grade}</span>
-                <span className="h-3 overflow-hidden rounded-full bg-[#1f1f24]">
-                  <span className="block h-full rounded-full" style={{ width: `${(g.n / Math.max(...gradeCount.map((x) => x.n))) * 100}%`, background: gradeColor(g.grade) }} />
-                </span>
-                <b className="text-right tabular-nums text-[#f4f4f5]">{g.n}</b>
-              </div>
-            ))}
-          </div>
-        </div>
+      <section className="relative z-10 mt-4">
         <div className={`p-6 ${CARD}`}>
           <h2 className={H2}>
             <Users className="h-5 w-5 text-[#60a5fa]" /> Employee Career &amp; Status Review
           </h2>
-          <table className="mt-3 w-full text-[14px]">
-            <tbody>
-              {[
-                ["Eligible for Promotion", career.promo],
-                ["Eligible for Increment", career.inc],
-                ["Eligible for Promotion and Increment", career.both],
-                ["On Termination List", career.term],
-              ].map(([k, n]) => (
-                <tr key={k as string} className="border-t border-[#2e2e35] first:border-t-0">
-                  <td className="py-3 font-semibold text-[#f4f4f5]">{k}</td>
-                  <td className="py-3 text-end text-xl font-extrabold tabular-nums text-[#ff8a3d]">{n}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <p className="mt-2 text-[11px] text-[#a1a1aa]">Increment = on the recommended-increments list. Promotion = ticked in a person’s Edit window (Team tab).</p>
+          <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              ["Eligible for Promotion", career.promo],
+              ["Eligible for Increment", career.inc],
+              ["Eligible for Promotion and Increment", career.both],
+              ["On Termination List", career.term],
+            ].map(([k, n]) => (
+              <div key={k as string} className="flex flex-col justify-between rounded-xl border border-[#2e2e35] bg-[#1b1b20] p-5">
+                <p className="text-[14px] font-semibold text-[#f4f4f5]">{k}</p>
+                <p className="mt-4 text-4xl font-extrabold tabular-nums text-[#ff8a3d]">{n}</p>
+              </div>
+            ))}
+          </div>
+          <p className="mt-4 text-[11px] text-[#a1a1aa]">Increment = on the recommended-increments list. Promotion = ticked in a person’s Edit window (Team tab).</p>
         </div>
       </section>
 
