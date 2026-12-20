@@ -52,6 +52,7 @@ export function buildNotifications({
   dailyKpi = [],
   weeklyKpi = [],
   iirTasks = [],
+  mobile = false,
 }: {
   t: TranslationShape;
   project: string;
@@ -67,6 +68,8 @@ export function buildNotifications({
   weeklyKpi?: WeeklyKpiRecord[];
   /** FICCs whose IIR this user was asked to upload. */
   iirTasks?: IirTask[];
+  /** Phone app: the IIR link opens the phone app's IIR page. */
+  mobile?: boolean;
 }): AppNotification[] {
   const notifications: AppNotification[] = [];
   const now = Date.now();
@@ -83,7 +86,7 @@ export function buildNotifications({
         .replace("{project}", [task.projectName, task.category].filter(Boolean).join(" · "))
         .replace("{hours}", String(hours)),
       tone: late ? "red" : "amber",
-      href: `/incidents?ficc=${task.id}`,
+      href: mobile ? `/m/reports/iir?ficc=${task.id}` : `/iir/new?ficc=${task.id}`,
     });
   }
 

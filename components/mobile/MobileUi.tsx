@@ -162,7 +162,7 @@ export function useMobileNotifications() {
   return useMemo(
     () =>
       user
-        ? buildNotifications({ t, project: user.project, permits, employees, ppeRecords, expiredTrainingCount, checklistSubmissions, incidents, dailyKpi, weeklyKpi, iirTasks })
+        ? buildNotifications({ t, project: user.project, permits, employees, ppeRecords, expiredTrainingCount, checklistSubmissions, incidents, dailyKpi, weeklyKpi, iirTasks, mobile: true })
         : [],
     [t, user, permits, employees, ppeRecords, expiredTrainingCount, checklistSubmissions, incidents, dailyKpi, weeklyKpi, iirTasks]
   );

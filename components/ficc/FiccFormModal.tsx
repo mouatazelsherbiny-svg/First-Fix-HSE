@@ -108,6 +108,10 @@ export default function FiccFormModal({ onClose, onSubmit, embedded = false }: F
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError("");
+    if (!values.iirAssignedTo) {
+      setError(ar ? "اختر مدير المشروع المسؤول عن تقرير IIR." : "Choose the project manager who must file the IIR.");
+      return;
+    }
     setIsSaving(true);
     try {
       await onSubmit(values);
@@ -260,7 +264,7 @@ export default function FiccFormModal({ onClose, onSubmit, embedded = false }: F
             <label className="label-field" htmlFor="ficc-iir-person">
               {ar ? "المسؤول عن رفع تقرير الحادث (IIR)" : "Person to upload the Incident Report (IIR)"}
             </label>
-            <select id="ficc-iir-person" value={values.iirAssignedTo} onChange={(e) => update("iirAssignedTo", e.target.value)} className="input-field">
+            <select id="ficc-iir-person" required value={values.iirAssignedTo} onChange={(e) => update("iirAssignedTo", e.target.value)} className="input-field">
               <option value="">{t.common.select}</option>
               {people.map((p) => (
                 <option key={p.id} value={p.id}>

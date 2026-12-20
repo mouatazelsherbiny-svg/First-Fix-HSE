@@ -72,6 +72,7 @@ export default function FiccSection() {
   const { incidents, isLoading, getById, submitFicc, attachIirFile, setIncidentPhotos, setIirStatus } = useIncidents();
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
+  const canAddFicc = !!user?.canAddFicc;
   const [showAddModal, setShowAddModal] = useState(false);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("");
@@ -195,14 +196,14 @@ export default function FiccSection() {
             </select>
             <ChevronDown className="pointer-events-none absolute end-2.5 h-4 w-4 text-white/80" />
           </label>
-          <button
+          {canAddFicc && <button
             type="button"
             onClick={() => setShowAddModal(true)}
             className="inline-flex items-center gap-1.5 rounded-full bg-[#f36f24] px-4 py-1.5 text-sm font-bold text-white shadow-[0_0_14px_rgba(243,111,36,0.55)] transition hover:bg-[#ff7d33]"
           >
             <Plus className="h-4 w-4" />
             {t.ficc.addFicc}
-          </button>
+          </button>}
         </div>
       </div>
       <p className="mb-3 text-xs text-white/55">

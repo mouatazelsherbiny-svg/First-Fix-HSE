@@ -1,19 +1,28 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { Suspense } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import PageTitle from "@/components/PageTitle";
-import AdminOnly from "@/components/iir/AdminOnly";
 import IirEditor from "@/components/iir/IirEditor";
 
-export default function NewIirPage() {
+function NewIir() {
   const router = useRouter();
+  const ficc = useSearchParams().get("ficc") ?? undefined;
+  return (
+    <>
+      <PageTitle section="IIR" title="New Report" />
+      <IirEditor key={ficc ?? "new"} variant="admin" incidentId={ficc} onSaved={(id) => router.replace(`/iir/${id}`)} />
+    </>
+  );
+}
+
+export default function NewIirPage() {
   return (
     <ProtectedRoute>
-      <AdminOnly>
-        <PageTitle section="IIR" title="New Report" />
-        <IirEditor variant="admin" onSaved={(id) => router.replace(`/iir/${id}`)} />
-      </AdminOnly>
+      <Suspense fallback={null}>
+        <NewIir />
+      </Suspense>
     </ProtectedRoute>
   );
 }

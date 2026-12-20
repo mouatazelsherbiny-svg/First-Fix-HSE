@@ -28,18 +28,23 @@ function blankReport(name: string): IirReport {
 
 export default function IirEditor({
   id,
+  incidentId,
   variant,
   onSaved,
 }: {
   /** Existing report to edit; none = a new one. */
   id?: string;
+  /** A new report for this FICC (incident): opens filled from the FICC, and closes the FICC's 48-hour task when submitted. */
+  incidentId?: string;
   variant: "admin" | "mobile" | "modal";
   /** Called after a new report is saved the first time. */
   onSaved?: (id: string) => void;
 }) {
   const router = useRouter();
   const { user } = useAuth();
-  const [report, setReport] = useState<IirReport | null>(id ? null : blankReport(user?.name ?? ""));
+  // An IIR can only be started from a FICC — except by the people who manage IIRs (canViewIir).
+  const blocked = !id && !incidentId && !user?.canViewIir;
+  const [report, setReport] = useState<IirReport | null>(id || incidentId || blocked ? null : blankReport(user?.name ?? ""));
   const [savedId, setSavedId] = useState<string | undefined>(id);
   const [busy, setBusy] = useState<"" | "save" | "word" | "pdf">("");
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -57,6 +62,43 @@ export default function IirEditor({
       });
   }, [id]);
 
+  useEffect(() => {
+    if (id || !incidentId || !user) return;
+    let active = true;
+    (async () => {
+      const { data: inc, error } = await supabase.from("incidents").select("*").eq("id", incidentId).maybeSingle();
+      if (!active) return;
+      if (error || !inc) return setMsg({ ok: false, text: "This FICC was not found." });
+      if (inc.iir_assigned_to !== user.id && !user.canViewIir) return setMsg({ ok: false, text: "This report was not assigned to you." });
+      // Already filed for this FICC: open it instead of starting a second one.
+      const { data: done } = await supabase.from("iir_reports").select("*").eq("incident_id", incidentId).limit(1).maybeSingle();
+      if (!active) return;
+      if (done) {
+        setSavedId(done.id);
+        setReport(mapIir(done));
+        return;
+      }
+      const r = blankReport(user.name ?? "");
+      const when = inc.incident_date ? new Date(inc.incident_date) : null;
+      const pad = (n: number) => String(n).padStart(2, "0");
+      r.data.coverCategory = inc.incident_category ?? "";
+      r.data.cls_lsr = /LSR/i.test(inc.incident_category ?? "");
+      r.data.project = inc.project_name ?? "";
+      r.data.location = inc.incident_location ?? "";
+      r.data.summary = inc.incident_description ?? "";
+      r.data.projectDirector = inc.project_director ?? "";
+      r.data.spic = inc.spic ?? "";
+      if (when && !Number.isNaN(when.getTime())) {
+        r.data.incidentDate = `${when.getFullYear()}-${pad(when.getMonth() + 1)}-${pad(when.getDate())}`;
+        r.data.incidentTime = `${pad(when.getHours())}:${pad(when.getMinutes())}`;
+      }
+      setReport(r);
+    })();
+    return () => {
+      active = false;
+    };
+  }, [id, incidentId, user]);
+
   const save = async (): Promise<string | undefined> => {
     if (!report) return;
     if (!report.data.project.trim()) {
@@ -73,8 +115,10 @@ export default function IirEditor({
         setMsg({ ok: true, text: "IIR saved." });
         return savedId;
       }
-      const { data, error } = await supabase.from("iir_reports").insert(row).select("id").single();
+      const { data, error } = await supabase.from("iir_reports").insert(incidentId ? ({ ...row, incident_id: incidentId } as typeof row) : row).select("id").single();
       if (error) throw error;
+      // The FICC's 48-hour task is done once its IIR is filed.
+      if (incidentId) await supabase.from("incidents").update({ iir_status: "Closed" }).eq("id", incidentId);
       setSavedId(data.id);
       setMsg({ ok: true, text: "IIR submitted." });
       onSaved?.(data.id);
@@ -104,7 +148,11 @@ export default function IirEditor({
   };
 
   if (!report) {
-    return <p className="py-16 text-center text-sm text-white/60">{msg?.text ?? "Loading…"}</p>;
+    return (
+      <p className="py-16 text-center text-sm text-white/60">
+        {blocked ? "A report is started from a pending FICC — open it from “Incident reports you must file”." : msg?.text ?? "Loading…"}
+      </p>
+    );
   }
 
   const btn = "inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold transition disabled:opacity-60";

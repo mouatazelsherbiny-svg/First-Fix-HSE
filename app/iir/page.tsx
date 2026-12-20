@@ -1,6 +1,6 @@
 "use client";
 
-/** IIR — Incident Investigation Reports (main app, admin only): every report, open / Word / PDF, and New IIR. */
+/** IIR — Incident Investigation Reports (main app): every report, open / Word / PDF, and New IIR. */
 
 import { useMonthScoped } from "@/components/table/PageMonth";
 import { useEffect, useMemo, useState } from "react";
@@ -11,7 +11,8 @@ import ProtectedRoute from "@/components/ProtectedRoute";
 import PageTitle from "@/components/PageTitle";
 import BackToReports, { useFromReports } from "@/components/reports/BackToReports";
 import ReportTabs from "@/components/reports/ReportTabs";
-import AdminOnly from "@/components/iir/AdminOnly";
+import PendingIirTasks from "@/components/iir/PendingIirTasks";
+import { useAuth } from "@/context/AuthContext";
 import { DarkPanel, SEARCH_INPUT, TABLE_TITLE, TD, TH, TH_ROW, TR } from "@/components/charts/InjuryStyle";
 import { useProjectScoped } from "@/context/ProjectFilterContext";
 import { supabase } from "@/lib/supabaseClient";
@@ -22,9 +23,7 @@ import IirEditor from "@/components/iir/IirEditor";
 export default function IirListPage() {
   return (
     <ProtectedRoute>
-      <AdminOnly>
-        <IirList />
-      </AdminOnly>
+      <IirList />
     </ProtectedRoute>
   );
 }
@@ -33,6 +32,9 @@ const TONE: Record<string, string> = { high: "bg-red-600 text-white", medium: "b
 
 function IirList() {
   const router = useRouter();
+  const { user } = useAuth();
+  const canManage = !!user?.canViewIir;
+  const isAdmin = user?.role === "admin";
   const fromReports = useFromReports();
   const [rows, setRows] = useState<IirReport[]>([]);
   const [loading, setLoading] = useState(true);
@@ -81,13 +83,16 @@ function IirList() {
 
   return (
     <div>
-      {adding && <NewIirModal onClose={() => setAdding(false)} onSaved={load} />}
+      {adding && canManage && <NewIirModal onClose={() => setAdding(false)} onSaved={load} />}
       <BackToReports />
       <PageTitle section="IIR" title="Incident Investigation Report">
-        <button type="button" onClick={() => setAdding(true)} className="btn-primary gap-2">
-          <Plus className="h-4 w-4" /> New IIR
-        </button>
+        {canManage && (
+          <button type="button" onClick={() => setAdding(true)} className="btn-primary gap-2">
+            <Plus className="h-4 w-4" /> New IIR
+          </button>
+        )}
       </PageTitle>
+      <PendingIirTasks startBase="/iir/new" />
       {fromReports && <ReportTabs active="incident" />}
       <DarkPanel>
         <div className="mb-3 flex flex-wrap items-center gap-3">
@@ -120,7 +125,7 @@ function IirList() {
               ) : list.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="px-4 py-10 text-center text-white/50">
-                    No IIR yet — click New IIR to add the first one.
+                    No IIR yet.
                   </td>
                 </tr>
               ) : (
@@ -158,9 +163,9 @@ function IirList() {
                           >
                             <FileText className="h-4 w-4" /> PDF
                           </a>
-                          <button type="button" onClick={() => remove(r)} title="Delete" className="flex h-9 w-9 items-center justify-center rounded-md text-white/50 hover:bg-red-500/20 hover:text-red-400">
+                          {isAdmin && <button type="button" onClick={() => remove(r)} title="Delete" className="flex h-9 w-9 items-center justify-center rounded-md text-white/50 hover:bg-red-500/20 hover:text-red-400">
                             <Trash2 className="h-4 w-4" />
-                          </button>
+                          </button>}
                         </div>
                       </td>
                     </tr>

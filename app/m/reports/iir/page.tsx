@@ -1,32 +1,39 @@
 "use client";
 
 /**
- * Phone app → IIR (everyone): fill the Incident Investigation Report on site,
- * submit it, and download it as Word or PDF. After submitting, the same
- * report stays open (Save updates it); "New IIR" starts a fresh one.
+ * Phone app → IIR: the reports this person must file (from FICCs, 48 hours),
+ * and the report itself — started only from a pending FICC, already filled
+ * from it. After submitting, the same report stays open (Save updates it).
  */
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { Plus } from "lucide-react";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import PageTitle from "@/components/PageTitle";
 import IirEditor from "@/components/iir/IirEditor";
+import PendingIirTasks from "@/components/iir/PendingIirTasks";
+import { useAuth } from "@/context/AuthContext";
 
 export default function MobileIirPage() {
   return (
     <ProtectedRoute>
-      <MobileIir />
+      <Suspense fallback={null}>
+        <MobileIir />
+      </Suspense>
     </ProtectedRoute>
   );
 }
 
 function MobileIir() {
+  const ficc = useSearchParams().get("ficc") ?? undefined;
+  const canManage = !!useAuth().user?.canViewIir;
   const [n, setN] = useState(0);
   const [saved, setSaved] = useState(false);
   return (
     <div>
       <PageTitle section="IIR" title="Incident Investigation Report">
-        {saved && (
+        {saved && canManage && !ficc && (
           <button
             type="button"
             onClick={() => {
@@ -40,7 +47,9 @@ function MobileIir() {
           </button>
         )}
       </PageTitle>
-      <IirEditor key={n} variant="mobile" onSaved={() => setSaved(true)} />
+      {!ficc && <PendingIirTasks startBase="/m/reports/iir" />}
+      {(ficc || canManage) && <IirEditor key={`${ficc ?? "new"}-${n}`} variant="mobile" incidentId={ficc} onSaved={() => setSaved(true)} />}
+      {!ficc && !canManage && <p className="py-8 text-center text-sm text-white/60">No report is waiting for you. When a FICC is raised for your project, it appears here.</p>}
     </div>
   );
 }
