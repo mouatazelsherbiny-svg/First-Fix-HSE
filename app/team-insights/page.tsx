@@ -535,7 +535,6 @@ function Insights({ dash: dash0, updated, pw, onLock }: { dash: Dash; updated: s
     : t;
   const sponsorOf = (t: string) => (/^mahara/i.test(t) ? "Mahara" : /^jay/i.test(t) ? "Jay" : /first fix\s*[–-]\s*saudi$/i.test(t) ? "First Fix Saudi" : t);
   const headPos = tally((p) => posOf(p.title), POSITIONS);
-  const headNat = tally((p) => p.nationality);
   const headSpon = tally((p) => sponsorOf(p.sponsor), ["First Fix", "First Fix Saudi", "Mahara", "Jay"]);
   const incIds = new Set([...rowsOf(dash.increments), ...rowsOf(dash.hsemIncrements)].map((r) => Number(r.id)));
   const career = {
@@ -742,60 +741,62 @@ function Insights({ dash: dash0, updated, pw, onLock }: { dash: Dash; updated: s
         </div>
       </section>
 
-      {/* ---- Headcount + KPI overview ---- */}
-      <section className="relative z-10 mt-6 grid gap-6 lg:grid-cols-3">
-        {[
-          ["Headcount per position", "Position", headPos],
-          ["Headcount per nationality", "Nationality", headNat],
-          ["Headcount per sponsorship", "Sponsorship", headSpon],
-        ].map(([title, col, rows]) => (
-          <div key={title as string} className={`p-6 ${CARD}`}>
-            <h2 className={H2}>{title as string}</h2>
-            <table className="mt-3 w-full text-[13px]">
-              <thead>
-                <tr className="text-start text-[11px] font-bold uppercase tracking-wider text-[#a1a1aa]">
-                  <th className="pb-2 text-start">{col as string}</th>
-                  <th className="pb-2 text-end">Number</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(rows as [string, number][]).map(([k, n]) => (
-                  <tr key={k} className="border-t border-[#2e2e35]">
-                    <td className="py-1.5 font-semibold text-[#f4f4f5]">{k}</td>
-                    <td className={`py-1.5 text-end font-extrabold tabular-nums ${n ? "text-[#f4f4f5]" : "text-[#52525b]"}`}>{n}</td>
+      {/* ---- Headcount + career review ---- */}
+      <section className="relative z-10 mt-6 grid gap-6 lg:grid-cols-2">
+        {(() => {
+          const table = (title: string, col: string, rows: [string, number][]) => (
+            <div className={`p-6 ${CARD}`}>
+              <h2 className={H2}>{title}</h2>
+              <table className="mt-3 w-full text-[13px]">
+                <thead>
+                  <tr className="text-start text-[11px] font-bold uppercase tracking-wider text-[#a1a1aa]">
+                    <th className="pb-2 text-start">{col}</th>
+                    <th className="pb-2 text-end">Number</th>
                   </tr>
-                ))}
-                <tr className="border-t-2 border-[#f36f24]/60">
-                  <td className="py-1.5 font-bold text-[#ff8a3d]">Total</td>
-                  <td className="py-1.5 text-end font-extrabold tabular-nums text-[#ff8a3d]">{shown.length}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        ))}
-      </section>
-
-      <h2 className="relative z-10 mt-8 text-center text-2xl font-extrabold tracking-tight text-white">KPI Overview</h2>
-      <section className="relative z-10 mt-4">
-        <div className={`p-6 ${CARD}`}>
-          <h2 className={H2}>
-            <Users className="h-5 w-5 text-[#60a5fa]" /> Employee Career &amp; Status Review
-          </h2>
-          <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {[
-              ["Eligible for Promotion", career.promo],
-              ["Eligible for Increment", career.inc],
-              ["Eligible for Promotion and Increment", career.both],
-              ["On Termination List", career.term],
-            ].map(([k, n]) => (
-              <div key={k as string} className="flex flex-col justify-between rounded-xl border border-[#2e2e35] bg-[#1b1b20] p-5">
-                <p className="text-[14px] font-semibold text-[#f4f4f5]">{k}</p>
-                <p className="mt-4 text-4xl font-extrabold tabular-nums text-[#ff8a3d]">{n}</p>
+                </thead>
+                <tbody>
+                  {rows.map(([k, n]) => (
+                    <tr key={k} className="border-t border-[#2e2e35]">
+                      <td className="py-1.5 font-semibold text-[#f4f4f5]">{k}</td>
+                      <td className={`py-1.5 text-end font-extrabold tabular-nums ${n ? "text-[#f4f4f5]" : "text-[#52525b]"}`}>{n}</td>
+                    </tr>
+                  ))}
+                  <tr className="border-t-2 border-[#f36f24]/60">
+                    <td className="py-1.5 font-bold text-[#ff8a3d]">Total</td>
+                    <td className="py-1.5 text-end font-extrabold tabular-nums text-[#ff8a3d]">{shown.length}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          );
+          return (
+            <>
+              {table("Headcount per position", "Position", headPos)}
+              <div className="flex flex-col gap-6 [&>*:last-child]:flex-1">
+                {table("Headcount per sponsorship", "Sponsorship", headSpon)}
+                <div className={`flex flex-col p-6 ${CARD}`}>
+                  <h2 className={H2}>
+                    <Users className="h-5 w-5 text-[#60a5fa]" /> Employee Career &amp; Status Review
+                  </h2>
+                  <div className="mt-4 grid flex-1 gap-4 sm:grid-cols-2">
+                    {[
+                      ["Eligible for Promotion", career.promo],
+                      ["Eligible for Increment", career.inc],
+                      ["Eligible for Promotion and Increment", career.both],
+                      ["On Termination List", career.term],
+                    ].map(([k, n]) => (
+                      <div key={k as string} className="flex flex-col justify-between rounded-xl border border-[#2e2e35] bg-[#1b1b20] p-5">
+                        <p className="text-[14px] font-semibold text-[#f4f4f5]">{k}</p>
+                        <p className="mt-4 text-4xl font-extrabold tabular-nums text-[#ff8a3d]">{n}</p>
+                      </div>
+                    ))}
+                  </div>
+                  <p className="mt-4 text-[11px] text-[#a1a1aa]">Increment = on the recommended-increments list. Promotion = ticked in a person’s Edit window (Team tab).</p>
+                </div>
               </div>
-            ))}
-          </div>
-          <p className="mt-4 text-[11px] text-[#a1a1aa]">Increment = on the recommended-increments list. Promotion = ticked in a person’s Edit window (Team tab).</p>
-        </div>
+            </>
+          );
+        })()}
       </section>
 
       {/* ---- Payroll journey + projects ---- */}
@@ -869,11 +870,11 @@ function Insights({ dash: dash0, updated, pw, onLock }: { dash: Dash; updated: s
             )}
           </div>
         </div>
-        <div className={`p-6 ${CARD}`}>
+        <div className={`flex flex-col p-6 ${CARD}`}>
           <h2 className={H2}>
             <CalendarClock className="h-5 w-5 text-[#fbbf24]" /> Contracts ending — next 12 months
           </h2>
-          <div className="mt-3 h-[250px]">
+          <div className="mt-3 min-h-[250px] flex-1">
             <ResponsiveContainer>
               <BarChart data={contractMonths}>
                 <CartesianGrid vertical={false} stroke="#2e2e35" />
@@ -887,88 +888,134 @@ function Insights({ dash: dash0, updated, pw, onLock }: { dash: Dash; updated: s
             </ResponsiveContainer>
           </div>
           <Legend items={[["A-rated", MINT], ["B-rated", LILAC], ["C / D", PEACH]]} />
-        </div>
-        <div className={`p-6 ${CARD}`}>
-          <h2 className={H2}>
-            <Flower2 className="h-5 w-5 text-[#f36f24]" /> Nationalities
-          </h2>
-          <div className="relative mt-2 h-[230px]">
-            <ResponsiveContainer>
-              <PieChart>
-                <Pie data={byNationality} dataKey="value" nameKey="name" innerRadius={62} outerRadius={95} paddingAngle={3} cornerRadius={8} stroke="none">
-                  {byNationality.map((_, i) => (
-                    <Cell key={i} fill={PALETTE[i % PALETTE.length]} />
+          <table className="mt-4 w-full text-[13px]">
+            <thead>
+              <tr className="text-[11px] font-bold uppercase tracking-wider text-[#a1a1aa]">
+                <th className="pb-2 text-start">Month</th>
+                <th className="pb-2 text-end" style={{ color: MINT }}>A-rated</th>
+                <th className="pb-2 text-end" style={{ color: LILAC }}>B-rated</th>
+                <th className="pb-2 text-end" style={{ color: PEACH }}>C / D</th>
+                <th className="pb-2 text-end">Total</th>
+              </tr>
+            </thead>
+            <tbody>
+              {contractMonths.map((r) => (
+                <tr key={r.m} className="border-t border-[#2e2e35]">
+                  <td className="py-1.5 font-semibold text-[#f4f4f5]">{r.m}</td>
+                  {[r.top, r.mid, r.low].map((n, i) => (
+                    <td key={i} className={`py-1.5 text-end font-bold tabular-nums ${n ? "text-[#f4f4f5]" : "text-[#52525b]"}`}>{n}</td>
                   ))}
-                </Pie>
-                <Tooltip content={<Tip render={(d) => `${d.name}: ${d.value}`} />} />
-              </PieChart>
-            </ResponsiveContainer>
-            <div className="pointer-events-none absolute inset-0 grid place-items-center text-center">
-              <div>
-                <p className="text-3xl font-black text-[#f4f4f5]">{shown.length}</p>
-                <p className="text-[11px] font-semibold text-[#a1a1aa]">people</p>
-              </div>
-            </div>
-          </div>
-          <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[12px]">
-            {byNationality.slice(0, 8).map((n, i) => (
-              <span key={n.name} className="flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-full" style={{ background: PALETTE[i % PALETTE.length] }} />
-                {n.name} <b>{n.value}</b>
-              </span>
-            ))}
-          </div>
+                  <td className="py-1.5 text-end font-extrabold tabular-nums text-[#ff8a3d]">{r.top + r.mid + r.low}</td>
+                </tr>
+              ))}
+              <tr className="border-t-2 border-[#f36f24]/60">
+                <td className="py-1.5 font-bold text-[#ff8a3d]">Total</td>
+                <td className="py-1.5 text-end font-extrabold tabular-nums text-[#ff8a3d]">{contractMonths.reduce((a, r) => a + r.top, 0)}</td>
+                <td className="py-1.5 text-end font-extrabold tabular-nums text-[#ff8a3d]">{contractMonths.reduce((a, r) => a + r.mid, 0)}</td>
+                <td className="py-1.5 text-end font-extrabold tabular-nums text-[#ff8a3d]">{contractMonths.reduce((a, r) => a + r.low, 0)}</td>
+                <td className="py-1.5 text-end font-extrabold tabular-nums text-[#ff8a3d]">{contractMonths.reduce((a, r) => a + r.top + r.mid + r.low, 0)}</td>
+              </tr>
+            </tbody>
+          </table>
         </div>
         </div>
 
-        <div className={`p-6 ${CARD}`}>
-          <h2 className={H2}>
-            <Wallet className="h-5 w-5 text-[#60a5fa]" /> Payroll by project &amp; team
-          </h2>
-          <Legend items={OCCUPANCIES.filter((o) => byProject.some((p) => p.parts[o.key])).map((o) => [o.label, o.color])} />
-          <div className="mt-3 space-y-3">
-            {byProject.map((p) => {
-              const max = byProject[0]?.pay || 1;
-              return (
-                <div key={p.name}>
-                  <div className="flex items-baseline justify-between text-[13px]">
-                    <span className="font-bold text-[#f4f4f5]">
-                      {p.name} <span className="font-semibold text-[#a1a1aa]">· {p.n} people</span>
-                    </span>
-                    <span className="font-extrabold tabular-nums text-[#f4f4f5]">{SAR(p.pay)}</span>
-                  </div>
-                  <div className="mt-1 flex h-4 overflow-hidden rounded-full bg-[#1f1f24]" style={{ width: `${Math.max(8, (p.pay / max) * 100)}%` }}>
-                    {OCCUPANCIES.filter((o) => p.parts[o.key]).map((o) => (
-                      <span
-                        key={o.key}
-                        title={`${o.label}: ${SAR(p.parts[o.key].pay)} (${Math.round((p.parts[o.key].pay / p.pay) * 100)}%) · ${p.parts[o.key].n} people`}
-                        className="h-full"
-                        style={{ width: `${(p.parts[o.key].pay / p.pay) * 100}%`, background: o.color }}
-                      />
-                    ))}
-                  </div>
-                  <div className="mt-1 flex flex-wrap gap-x-3 text-[11px] text-[#a1a1aa]">
-                    {OCCUPANCIES.filter((o) => p.parts[o.key]).map((o) => (
-                      <span key={o.key} className="flex items-center gap-1">
-                        <span className="h-2 w-2 rounded-full" style={{ background: o.color }} />
-                        {o.label} <b className="text-[#f4f4f5]">{Math.round((p.parts[o.key].pay / p.pay) * 100)}%</b> · {SAR(p.parts[o.key].pay)}
+        <div className="flex flex-col gap-6 [&>*:last-child]:flex-1">
+          <div className={`p-6 ${CARD}`}>
+            <h2 className={H2}>
+              <Wallet className="h-5 w-5 text-[#60a5fa]" /> Payroll by project &amp; team
+            </h2>
+            <Legend items={OCCUPANCIES.filter((o) => byProject.some((p) => p.parts[o.key])).map((o) => [o.label, o.color])} />
+            <div className="mt-3 space-y-3">
+              {byProject.map((p) => {
+                const max = byProject[0]?.pay || 1;
+                return (
+                  <div key={p.name}>
+                    <div className="flex items-baseline justify-between text-[13px]">
+                      <span className="font-bold text-[#f4f4f5]">
+                        {p.name} <span className="font-semibold text-[#a1a1aa]">· {p.n} people</span>
                       </span>
-                    ))}
+                      <span className="font-extrabold tabular-nums text-[#f4f4f5]">{SAR(p.pay)}</span>
+                    </div>
+                    <div className="mt-1 flex h-4 overflow-hidden rounded-full bg-[#1f1f24]" style={{ width: `${Math.max(8, (p.pay / max) * 100)}%` }}>
+                      {OCCUPANCIES.filter((o) => p.parts[o.key]).map((o) => (
+                        <span
+                          key={o.key}
+                          title={`${o.label}: ${SAR(p.parts[o.key].pay)} (${Math.round((p.parts[o.key].pay / p.pay) * 100)}%) · ${p.parts[o.key].n} people`}
+                          className="h-full"
+                          style={{ width: `${(p.parts[o.key].pay / p.pay) * 100}%`, background: o.color }}
+                        />
+                      ))}
+                    </div>
+                    <div className="mt-1 flex flex-wrap gap-x-3 text-[11px] text-[#a1a1aa]">
+                      {OCCUPANCIES.filter((o) => p.parts[o.key]).map((o) => (
+                        <span key={o.key} className="flex items-center gap-1">
+                          <span className="h-2 w-2 rounded-full" style={{ background: o.color }} />
+                          {o.label} <b className="text-[#f4f4f5]">{Math.round((p.parts[o.key].pay / p.pay) * 100)}%</b> · {SAR(p.parts[o.key].pay)}
+                        </span>
+                      ))}
+                    </div>
                   </div>
+                );
+              })}
+            </div>
+          </div>
+          <div className={`p-6 ${CARD}`}>
+            <h2 className={H2}>
+              <Flower2 className="h-5 w-5 text-[#f36f24]" /> Nationalities
+            </h2>
+            <div className="relative mt-2 h-[230px]">
+              <ResponsiveContainer>
+                <PieChart>
+                  <Pie data={byNationality} dataKey="value" nameKey="name" innerRadius={62} outerRadius={95} paddingAngle={3} cornerRadius={8} stroke="none">
+                    {byNationality.map((_, i) => (
+                      <Cell key={i} fill={PALETTE[i % PALETTE.length]} />
+                    ))}
+                  </Pie>
+                  <Tooltip content={<Tip render={(d) => `${d.name}: ${d.value}`} />} />
+                </PieChart>
+              </ResponsiveContainer>
+              <div className="pointer-events-none absolute inset-0 grid place-items-center text-center">
+                <div>
+                  <p className="text-3xl font-black text-[#f4f4f5]">{shown.length}</p>
+                  <p className="text-[11px] font-semibold text-[#a1a1aa]">people</p>
                 </div>
-              );
-            })}
+              </div>
+            </div>
+            <table className="mt-4 w-full text-[13px]">
+              <thead>
+                <tr className="text-start text-[11px] font-bold uppercase tracking-wider text-[#a1a1aa]">
+                  <th className="pb-2 text-start">Nationality</th>
+                  <th className="pb-2 text-end">Number</th>
+                </tr>
+              </thead>
+              <tbody>
+                {byNationality.map((n, i) => (
+                  <tr key={n.name} className="border-t border-[#2e2e35]">
+                    <td className="py-1.5 font-semibold text-[#f4f4f5]">
+                      <span className="me-2 inline-block h-2.5 w-2.5 rounded-full align-middle" style={{ background: PALETTE[i % PALETTE.length] }} />
+                      {n.name}
+                    </td>
+                    <td className="py-1.5 text-end font-extrabold tabular-nums text-[#f4f4f5]">{n.value}</td>
+                  </tr>
+                ))}
+                <tr className="border-t-2 border-[#f36f24]/60">
+                  <td className="py-1.5 font-bold text-[#ff8a3d]">Total</td>
+                  <td className="py-1.5 text-end font-extrabold tabular-nums text-[#ff8a3d]">{shown.length}</td>
+                </tr>
+              </tbody>
+            </table>
           </div>
         </div>
       </section>
 
       {/* ---- People ---- */}
       <section className="relative z-10 mt-6 grid gap-6 lg:grid-cols-2">
-        <div className={`p-6 ${CARD}`}>
+        <div className={`flex flex-col p-6 ${CARD}`}>
           <h2 className={H2}>
             <Crown className="h-5 w-5 text-[#d9a441]" /> Evaluation &amp; average salary
           </h2>
-          <div className="mt-4 space-y-2">
+          <div className="mt-4 flex flex-1 flex-col justify-between gap-2">
             {byGrade.map((g) => (
               <div key={g.grade} className="grid grid-cols-[86px_1fr_110px] items-center gap-2 text-[13px]">
                 <span className="font-bold">{g.grade}</span>
