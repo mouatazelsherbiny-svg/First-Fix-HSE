@@ -55,7 +55,7 @@ export async function POST(req: Request) {
   let text = "";
   if (geminiKey) {
     // Free option: Google Gemini (key from aistudio.google.com).
-    const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+    const model = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
       method: "POST",
       headers: { "x-goog-api-key": geminiKey, "content-type": "application/json" },
