@@ -10,7 +10,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import {
-  Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis, ZAxis,
+  Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from "recharts";
 import {
   CalendarClock, Crown, Flower2, Heart, IdCard, Lightbulb, LockKeyhole, Search, Sparkles, TrendingDown, Users, Wallet, type LucideIcon,
@@ -409,9 +409,9 @@ function Insights({ dash: dash0, updated, pw, onLock }: { dash: Dash; updated: s
 
   const byNationality = useMemo(() => {
     const m = new Map<string, number>();
-    for (const p of active) m.set(p.nationality, (m.get(p.nationality) ?? 0) + 1);
+    for (const p of shown) m.set(p.nationality, (m.get(p.nationality) ?? 0) + 1);
     return [...m.entries()].map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value);
-  }, [active]);
+  }, [shown]);
 
   const byGrade = useMemo(() => {
     const m = new Map<string, { n: number; pay: number }>();
@@ -458,6 +458,21 @@ function Insights({ dash: dash0, updated, pw, onLock }: { dash: Dash; updated: s
   const scatter = active
     .filter((p) => gradeScore(p.grade) !== null && p.salary)
     .map((p) => ({ x: gradeScore(p.grade)! + (((p.id * 37) % 10) - 5) / 25, y: p.salary, name: p.name, grade: p.grade, title: p.title }));
+
+  // Pay per grade: every person as a dot on a salary line, with the middle (median) marked.
+  const payRows = (() => {
+    const m = new Map<string, { score: number; v: { y: number; name: string; title: string }[] }>();
+    for (const d of scatter) {
+      if (d.y >= 40000) continue;
+      const g = m.get(d.grade) ?? { score: gradeScore(d.grade) ?? 0, v: [] };
+      g.v.push({ y: d.y, name: d.name, title: d.title });
+      m.set(d.grade, g);
+    }
+    return [...m.entries()]
+      .map(([grade, g]) => ({ grade, score: g.score, n: g.v.length, v: g.v, med: median(g.v.map((x) => x.y)), min: Math.min(...g.v.map((x) => x.y)), max: Math.max(...g.v.map((x) => x.y)) }))
+      .sort((a, b) => b.score - a.score);
+  })();
+  const payMax = Math.max(7000, Math.ceil(Math.max(...payRows.map((r) => r.max), 0) / 7000) * 7000);
 
   // Terminations by phase.
   const phases = useMemo(() => {
@@ -890,7 +905,7 @@ function Insights({ dash: dash0, updated, pw, onLock }: { dash: Dash; updated: s
             </ResponsiveContainer>
             <div className="pointer-events-none absolute inset-0 grid place-items-center text-center">
               <div>
-                <p className="text-3xl font-black text-[#f4f4f5]">{active.length}</p>
+                <p className="text-3xl font-black text-[#f4f4f5]">{shown.length}</p>
                 <p className="text-[11px] font-semibold text-[#a1a1aa]">people</p>
               </div>
             </div>
@@ -968,34 +983,49 @@ function Insights({ dash: dash0, updated, pw, onLock }: { dash: Dash; updated: s
           </div>
         </div>
 
-        <div className={`p-6 ${CARD}`}>
+        <div className={`flex flex-col p-6 ${CARD}`}>
           <h2 className={H2}>
             <Sparkles className="h-5 w-5 text-[#60a5fa]" /> Pay vs performance
           </h2>
-          <div className="mt-2 h-[260px]">
-            <ResponsiveContainer>
-              <ScatterChart margin={{ top: 10, right: 10, bottom: 10, left: 0 }}>
-                <CartesianGrid stroke="#2e2e35" />
-                <XAxis
-                  type="number"
-                  dataKey="x"
-                  domain={[1.5, 10.5]}
-                  ticks={[2, 3.5, 5.5, 6.5, 8, 9]}
-                  tickFormatter={(v) => ({ 2: "D", 3.5: "C", 5.5: "B", 6.5: "B+", 8: "A", 9: "A+" } as Record<number, string>)[v] ?? ""}
-                  tick={{ fill: "#a1a1aa", fontSize: 11 }}
-                />
-                <YAxis type="number" dataKey="y" tickFormatter={(v) => K(v)} tick={{ fill: "#a1a1aa", fontSize: 11 }} width={40} />
-                <ZAxis range={[60, 60]} />
-                <Tooltip content={<Tip render={(d) => `${d.name} · ${d.title} · ${d.grade} · ${SAR(d.y)}`} />} />
-                <Scatter data={scatter.filter((d) => d.y < 40000)}>
-                  {scatter.filter((d) => d.y < 40000).map((d, i) => (
-                    <Cell key={i} fill={gradeColor(d.grade)} fillOpacity={0.85} />
-                  ))}
-                </Scatter>
-              </ScatterChart>
-            </ResponsiveContainer>
+          <div className="mt-4 flex min-h-[300px] flex-1 flex-col">
+            <div className="relative ms-[76px] me-[92px] h-5 text-[10px] text-[#a1a1aa]">
+              {[0, 1, 2, 3, 4].map((i) => (
+                <span key={i} className="absolute -translate-x-1/2" style={{ left: `${i * 25}%` }}>
+                  {i === 0 ? "0" : K((payMax / 4) * i)}
+                </span>
+              ))}
+            </div>
+            <div className="flex flex-1 flex-col justify-between">
+              {payRows.map((r) => (
+                <div key={r.grade} className="flex items-center gap-3">
+                  <span className="w-16 shrink-0 whitespace-nowrap text-center text-[12px] font-extrabold" style={{ color: gradeColor(r.grade) }}>{r.grade}</span>
+                  <div className="relative h-9 flex-1 rounded-full bg-[#1f1f24]">
+                    {[1, 2, 3].map((i) => (
+                      <span key={i} className="absolute top-0 h-full w-px bg-[#2e2e35]" style={{ left: `${i * 25}%` }} />
+                    ))}
+                    <span
+                      className="absolute top-1/2 h-3 -translate-y-1/2 rounded-full opacity-25"
+                      style={{ left: `${(r.min / payMax) * 100}%`, width: `${Math.max(1.5, ((r.max - r.min) / payMax) * 100)}%`, background: gradeColor(r.grade) }}
+                    />
+                    {r.v.map((d, i) => (
+                      <span
+                        key={i}
+                        title={`${d.name} · ${d.title} · ${SAR(d.y)}`}
+                        className="absolute h-2.5 w-2.5 -translate-x-1/2 rounded-full ring-1 ring-black/40"
+                        style={{ left: `${(d.y / payMax) * 100}%`, top: `${14 + ((i * 7) % 5) * 9}%`, background: gradeColor(r.grade), opacity: 0.9 }}
+                      />
+                    ))}
+                    <span className="absolute top-[-3px] h-[calc(100%+6px)] w-[3px] -translate-x-1/2 rounded bg-white" style={{ left: `${(r.med / payMax) * 100}%` }} />
+                  </div>
+                  <div className="w-[80px] shrink-0 text-end leading-tight">
+                    <p className="text-[13px] font-extrabold tabular-nums text-[#f4f4f5]">{K(r.med)}</p>
+                    <p className="text-[10px] text-[#a1a1aa]">{r.n} {r.n === 1 ? "person" : "people"}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
-          <p className="text-[11px] text-[#a1a1aa]">Each dot is one person (the director is left out so the scale stays readable).</p>
+          <p className="mt-3 text-[11px] text-[#a1a1aa]">One row per grade. Each dot is a person, the white bar is the middle salary (median), the faint band is lowest to highest. The director is left out so the scale stays readable.</p>
         </div>
       </section>
 
