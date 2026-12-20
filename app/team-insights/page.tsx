@@ -8,12 +8,12 @@
  * 10 minutes without activity.
  */
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Bar, BarChart, CartesianGrid, Cell, LabelList, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from "recharts";
 import {
-  CalendarClock, Crown, Flower2, Heart, IdCard, Lightbulb, LockKeyhole, Search, Sparkles, TrendingDown, Users, Wallet, type LucideIcon,
+  CalendarClock, Crown, Flower2, Heart, IdCard, Lightbulb, LockKeyhole, Printer, Search, Sparkles, TrendingDown, Users, Wallet, type LucideIcon,
 } from "lucide-react";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import { supabase } from "@/lib/supabaseClient";
@@ -300,6 +300,8 @@ function LockScreen({ info, idle, onOpen }: { info: LockInfo; idle: boolean; onO
 // The page
 // ---------------------------------------------------------------------------
 
+const REMOVED = "Left|"; // status of someone who has left: "Left|<status they had before>"
+
 function Insights({ dash: dash0, updated, pw, onLock }: { dash: Dash; updated: string | null; pw: string; onLock: () => void }) {
   const [dash, setDash] = useState(dash0);
   /** Saves many people's changes (the spreadsheet), then updates the whole page once. Returns the ids that failed. */
@@ -328,7 +330,7 @@ function Insights({ dash: dash0, updated, pw, onLock }: { dash: Dash; updated: s
   const { user } = useAuth();
   const first = (user?.name ?? "").split(/\s+/)[0] || "there";
 
-  const people: Person[] = useMemo(
+  const allPeople: Person[] = useMemo(
     () =>
       rowsOf(dash.roster).map((r) => ({
         id: Number(r.id),
@@ -348,6 +350,10 @@ function Insights({ dash: dash0, updated, pw, onLock }: { dash: Dash; updated: s
       })),
     [dash],
   );
+  // People who have left ("Left|<old status>") are out of the headcount, payroll and charts, but count as terminations / cost reduction.
+  const isRemoved = (p: Person) => !!p.status && p.status.startsWith(REMOVED);
+  const people = useMemo(() => allPeople.filter((p) => !isRemoved(p)), [allPeople]);
+  const removedPeople = useMemo(() => allPeople.filter(isRemoved), [allPeople]);
   // ---- Project filter (top of the page) --------------------------------
   const [proj, setProj] = useState("");
   const projectList = useMemo(
@@ -378,9 +384,14 @@ function Insights({ dash: dash0, updated, pw, onLock }: { dash: Dash; updated: s
     return d !== null && d >= 61 && d <= 90;
   });
   // Total reductions: every termination phase (Phase 1–9) plus the salaries moved to Security.
-  const reductions = rowsOf(dash.terminations).reduce((t, x) => t + Number(x.salary ?? 0), 0);
+  // Someone who left while on the Phase 9 list is already in the file's terminations; anyone else who leaves is a new termination.
+  const leftAll = removedPeople;
+  const leftNew = leftAll.filter((p) => restoredStatus(p.status) === null);
+  const leftAllPay = leftAll.reduce((t, p) => t + p.salary, 0);
+  const leftNewPay = leftNew.reduce((t, p) => t + p.salary, 0);
+  const reductions = rowsOf(dash.terminations).reduce((t, x) => t + Number(x.salary ?? 0), 0) + leftNewPay;
   // Financial impact from the file (fired − hired, per month).
-  const fiNet = dash.financialImpact.find(([k]) => /financial impact/i.test(k))?.[1] ?? 0;
+  const fiNet = (dash.financialImpact.find(([k]) => /financial impact/i.test(k))?.[1] ?? 0) + leftNewPay;
   const endWithin = (iso: string | null) => {
     const d = daysTo(iso);
     return d !== null && (endWin === 0 || d <= endWin * 30);
@@ -391,7 +402,7 @@ function Insights({ dash: dash0, updated, pw, onLock }: { dash: Dash; updated: s
   });
   const journey = dash.journey;
   const start = journey[0]?.[2] ?? 0;
-  const now = journey[journey.length - 1]?.[2] ?? 0;
+  const now = (journey[journey.length - 1]?.[2] ?? 0) - leftAllPay;
   const saved = start - now;
 
   // ---- Groupings ---------------------------------------------------------
@@ -500,8 +511,9 @@ function Insights({ dash: dash0, updated, pw, onLock }: { dash: Dash; updated: s
       v.pay += Number(r.salary ?? 0);
       m.set(k, v);
     }
+    if (leftNew.length) m.set("Left since Phase 9", { n: leftNew.length, pay: leftNewPay });
     return [...m.entries()].map(([phase, v]) => ({ phase: phase.replace("Security OU Transfer", "Security transfer"), ...v }));
-  }, [dash]);
+  }, [dash, leftNew.length, leftNewPay]);
 
   // Financial impact per phase (SAR / month): terminated (red), hired (green), termination list = Phase 9 (brown).
   const impact = useMemo(() => {
@@ -673,9 +685,32 @@ function Insights({ dash: dash0, updated, pw, onLock }: { dash: Dash; updated: s
 
   const [endWin, setEndWin] = useState(3); // months; 0 = every contract with a date
   const [tab, setTab] = useState<"team" | "stars" | "renewals" | "increments" | "leaving">("team");
+  const pageRef = useRef<HTMLDivElement>(null);
+
+  /** Print the whole page (everything above the lists / Excel table) without the sidebar / top bar. */
+  const printScreen = () => {
+    const root = document.documentElement;
+    const el = pageRef.current;
+    const content = el ? el.scrollWidth : 1300;
+    // Chrome lays a printed page out at 3/4 of its size in px, so ask for 4/3 of the screen width.
+    const w = Math.ceil((Math.max(1360, content) * 4) / 3);
+    const h = Math.round((w * 210) / 297);
+    root.classList.add("print-screen");
+    const page = document.createElement("style");
+    page.textContent = `@page { size: ${w}px ${h}px; margin: 24px; }`;
+    document.head.appendChild(page);
+    const done = () => {
+      root.classList.remove("print-screen");
+      page.remove();
+      window.removeEventListener("afterprint", done);
+    };
+    window.addEventListener("afterprint", done);
+    setTimeout(() => window.print(), 150);
+  };
 
   return (
     <div
+      ref={pageRef}
       className={`${montserrat.className} relative -m-4 min-h-screen overflow-hidden p-4 sm:-m-6 sm:p-8`}
       style={{
         color: INK,
@@ -694,7 +729,7 @@ function Insights({ dash: dash0, updated, pw, onLock }: { dash: Dash; updated: s
             {updated ? ` · loaded ${fmtDate(updated)}` : ""}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="print-hide flex flex-wrap items-center gap-2">
           <label className="flex items-center gap-2 rounded-full border border-[#34343c] bg-[#1d1d22] px-4 py-1.5 text-xs font-extrabold text-[#ff8a3d] shadow-sm">
             <Flower2 className="h-4 w-4" />
             PROJECT
@@ -715,6 +750,9 @@ function Insights({ dash: dash0, updated, pw, onLock }: { dash: Dash; updated: s
             <LockKeyhole className="h-4 w-4" />
             Private · locks after 10 min idle
           </span>
+          <button type="button" onClick={printScreen} className="flex items-center gap-1.5 rounded-full border border-[#34343c] bg-[#1d1d22] px-4 py-2 text-xs font-extrabold text-[#f4f4f5] shadow-sm hover:border-[#f36f24]">
+            <Printer className="h-4 w-4 text-[#ff8a3d]" /> Print
+          </button>
           <button type="button" onClick={onLock} className="rounded-full bg-gradient-to-r from-[#f36f24] to-[#ff8a3d] px-4 py-2 text-xs font-extrabold text-white shadow-md">
             Lock now
           </button>
@@ -1097,7 +1135,7 @@ function Insights({ dash: dash0, updated, pw, onLock }: { dash: Dash; updated: s
       </section>
 
       {/* ---- Lists ---- */}
-      <section className={`relative z-10 mt-6 p-6 ${CARD}`}>
+      <section className={`print-hide relative z-10 mt-6 p-6 ${CARD}`}>
         <div className="flex flex-wrap gap-2">
           {(
             [
@@ -1121,7 +1159,7 @@ function Insights({ dash: dash0, updated, pw, onLock }: { dash: Dash; updated: s
           ))}
         </div>
         <div className="mt-5">
-          {tab === "team" && <TeamTable people={shown} onSaveMany={saveMany} />}
+          {tab === "team" && <TeamTable people={shown} removed={removedPeople.filter((p) => inProj(p.project))} onSaveMany={saveMany} />}
           {tab === "stars" && (
             <SimpleTable
               note="A / A+ rated, paid at least 15% below the median salary of the same job title."
@@ -1404,8 +1442,13 @@ function SimpleTable({ cols, rows, note }: { cols: string[]; rows: React.ReactNo
 
 type Draft = Record<string, string | boolean>;
 
+function restoredStatus(s: string | null) {
+  const o = (s ?? "").slice(REMOVED.length);
+  return o === "" ? null : o;
+}
+
 /** The team list as a spreadsheet: every cell can be typed into, then "Save all changes" updates the whole page at once. */
-function TeamTable({ people, onSaveMany }: { people: Person[]; onSaveMany: (changes: Record<number, Record<string, unknown>>) => Promise<number[]> }) {
+function TeamTable({ people, removed, onSaveMany }: { people: Person[]; removed: Person[]; onSaveMany: (changes: Record<number, Record<string, unknown>>) => Promise<number[]> }) {
   const [q, setQ] = useState("");
   const [project, setProject] = useState("");
   const [grade, setGrade] = useState("");
@@ -1437,6 +1480,37 @@ function TeamTable({ people, onSaveMany }: { people: Person[]; onSaveMany: (chan
       else delete out[p.id];
       return out;
     });
+  }
+  async function removeOne(p: Person) {
+    if (!window.confirm(`Mark ${p.name} as terminated (left)?\n\nThey leave the headcount and payroll, and ${p.status ? "stay in" : "are added to"} the terminations and cost reduction. You can undo it from the "Terminated" list under the table.`)) return;
+    setBusy(true);
+    setMsg("");
+    try {
+      const failed = await onSaveMany({ [p.id]: { status: REMOVED + (p.status ?? "") } });
+      if (failed.length) setMsg(`Couldn’t terminate ${p.name} — please try again.`);
+      else {
+        setDrafts((d) => {
+          const o = { ...d };
+          delete o[p.id];
+          return o;
+        });
+        setMsg(`${p.name} is now terminated — the whole page is updated.`);
+      }
+    } catch (e) {
+      setMsg((e as Error).message);
+    }
+    setBusy(false);
+  }
+  async function restoreOne(p: Person) {
+    setBusy(true);
+    setMsg("");
+    try {
+      const failed = await onSaveMany({ [p.id]: { status: restoredStatus(p.status) } });
+      setMsg(failed.length ? `Couldn’t restore ${p.name} — please try again.` : `${p.name} is back on the page.`);
+    } catch (e) {
+      setMsg((e as Error).message);
+    }
+    setBusy(false);
   }
   const nChanges = Object.values(drafts).reduce((n, r) => n + Object.keys(r).length, 0);
   const nPeople = Object.keys(drafts).length;
@@ -1549,6 +1623,7 @@ function TeamTable({ people, onSaveMany }: { people: Person[]; onSaveMany: (chan
                 <th key={c.k} className="px-3 pt-3 pb-1.5 font-extrabold">{c.label}</th>
               ))}
               <th className="px-3 pt-3 pb-1.5 font-extrabold">Contract in</th>
+              <th className="px-3 pt-3 pb-1.5 font-extrabold" />
             </tr>
             <tr>
               <th className="px-2 pb-2.5" />
@@ -1565,12 +1640,13 @@ function TeamTable({ people, onSaveMany }: { people: Person[]; onSaveMany: (chan
                 </th>
               ))}
               <th className="px-2 pb-2.5" />
+              <th className="px-2 pb-2.5" />
             </tr>
           </thead>
           <tbody>
             {list.length === 0 && (
               <tr>
-                <td colSpan={COLS.length + 2} className="px-4 py-6 text-center text-[#a1a1aa]">Nothing here.</td>
+                <td colSpan={COLS.length + 3} className="px-4 py-6 text-center text-[#a1a1aa]">Nothing here.</td>
               </tr>
             )}
             {list.map((p, r) => (
@@ -1610,6 +1686,11 @@ function TeamTable({ people, onSaveMany }: { people: Person[]; onSaveMany: (chan
                 <td className="border-t border-[#26262c] px-3 py-1">
                   <Days d={daysTo(String(val(p, "contractEnd")) || null)} />
                 </td>
+                <td className="border-t border-[#26262c] px-3 py-1">
+                  <button type="button" disabled={busy} onClick={() => removeOne(p)} title="Mark as terminated (left)" className="rounded-lg border border-red-500/40 px-2.5 py-1 text-[11px] font-bold text-red-400 hover:bg-red-500/15 disabled:opacity-50">
+                    Terminate
+                  </button>
+                </td>
               </tr>
             ))}
           </tbody>
@@ -1622,6 +1703,23 @@ function TeamTable({ people, onSaveMany }: { people: Person[]; onSaveMany: (chan
           </datalist>
         ))}
       </div>
+
+      {removed.length > 0 && (
+        <details className="mt-4 rounded-xl border border-[#2e2e35] bg-[#17171b] px-4 py-3">
+          <summary className="cursor-pointer text-[13px] font-bold text-[#d4d4d8]">Terminated — left ({removed.length})</summary>
+          <ul className="mt-3 divide-y divide-[#26262c]">
+            {removed.map((p) => (
+              <li key={p.id} className="flex flex-wrap items-center gap-3 py-2 text-[13px]">
+                <span className="font-bold text-[#f4f4f5]">{p.name}</span>
+                <span className="text-[#a1a1aa]">{p.project} · {p.title} · {SAR(p.salary)}</span>
+                <button type="button" disabled={busy} onClick={() => restoreOne(p)} className="ml-auto rounded-lg bg-[#f36f24] px-3 py-1 text-[11px] font-bold text-white disabled:opacity-50">
+                  Restore
+                </button>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
     </div>
   );
 }
