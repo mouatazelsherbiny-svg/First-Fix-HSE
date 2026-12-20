@@ -547,11 +547,11 @@ function Insights({ dash: dash0, updated, pw, onLock }: { dash: Dash; updated: s
     : /^deputy manager/i.test(t) ? "HSE Deputy Manager"
     : /^assistant manager/i.test(t) ? "HSE Assistant Manager"
     : /^team leader/i.test(t) ? "HSE Team Leader"
-    : /^supervisor\s*[–-]\s*nurse/i.test(t) ? "Nurse Supervisor"
+    : /^(supervisor\s*[–-]\s*nurse|nurse\s*[–-]\s*supervisor)/i.test(t) ? "Nurse Supervisor"
     : /^supervisor/i.test(t) ? "HSE Supervisor"
     : t;
   const sponsorOf = (t: string) => (/^mahara/i.test(t) ? "Mahara" : /^jay/i.test(t) ? "Jay" : /first fix\s*[–-]\s*saudi$/i.test(t) ? "First Fix Saudi" : t);
-  const headPos = tally((p) => posOf(p.title), POSITIONS);
+  const headPos = tally((p) => posOf(p.title), POSITIONS).filter(([, n]) => n > 0);
   const headSpon = tally((p) => sponsorOf(p.sponsor), ["First Fix", "First Fix Saudi", "Mahara", "Jay"]);
   const incIds = new Set([...rowsOf(dash.increments), ...rowsOf(dash.hsemIncrements)].map((r) => Number(r.id)));
   const career = {
