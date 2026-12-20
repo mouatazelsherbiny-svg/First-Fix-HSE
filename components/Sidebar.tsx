@@ -227,6 +227,7 @@ export default function Sidebar({
     ...(user?.canViewIir ? [{ href: "/iir", label: "IIR", icon: FileSearch }] : []),
     ...(user?.role === "admin"
       ? [
+          { href: "/ai-observations", label: "AI Observations", icon: Sparkles },
           { href: "/edit-requests", label: t.nav.editRequests, icon: ClipboardCheck },
           { href: "/user-management", label: t.nav.userManagement, icon: UserCog },
         ]
