@@ -86,7 +86,7 @@ export function buildNotifications({
         .replace("{project}", [task.projectName, task.category].filter(Boolean).join(" · "))
         .replace("{hours}", String(hours)),
       tone: late ? "red" : "amber",
-      href: mobile ? `/m/reports/iir?ficc=${task.id}` : `/iir/new?ficc=${task.id}`,
+      href: mobile ? `/m/reports/iir?ficc=${task.id}` : `/iir?start=${task.id}`,
     });
   }
 

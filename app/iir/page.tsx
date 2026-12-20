@@ -4,7 +4,6 @@
 
 import { useMonthScoped } from "@/components/table/PageMonth";
 import { useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
 import { FileDown, FileText, Loader2, Plus, Search, Trash2, X } from "lucide-react";
 import ProtectedRoute from "@/components/ProtectedRoute";
@@ -31,7 +30,6 @@ export default function IirListPage() {
 const TONE: Record<string, string> = { high: "bg-red-600 text-white", medium: "bg-yellow-400 text-black", low: "bg-green-500 text-black" };
 
 function IirList() {
-  const router = useRouter();
   const { user } = useAuth();
   const canManage = !!user?.canViewIir;
   const isAdmin = user?.role === "admin";
@@ -40,7 +38,22 @@ function IirList() {
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState("");
+  // The report pop-up: a new one (adding), one started from a FICC (incidentId), or an existing one (openId).
   const [adding, setAdding] = useState(false);
+  const [incidentId, setIncidentId] = useState<string | undefined>();
+  const [openId, setOpenId] = useState<string | undefined>();
+  useEffect(() => {
+    const start = new URLSearchParams(window.location.search).get("start");
+    if (start) {
+      setIncidentId(start);
+      setAdding(true);
+    }
+  }, []);
+  const closeModal = () => {
+    setAdding(false);
+    setIncidentId(undefined);
+    setOpenId(undefined);
+  };
 
   const load = () =>
     supabase
@@ -83,7 +96,7 @@ function IirList() {
 
   return (
     <div>
-      {adding && canManage && <NewIirModal onClose={() => setAdding(false)} onSaved={load} />}
+      {adding && <NewIirModal incidentId={incidentId} id={openId} onClose={closeModal} onSaved={load} />}
       <BackToReports />
       <PageTitle section="IIR" title="Incident Investigation Report">
         {canManage && (
@@ -92,7 +105,13 @@ function IirList() {
           </button>
         )}
       </PageTitle>
-      <PendingIirTasks startBase="/iir/new" />
+      <PendingIirTasks
+        startBase="/iir/new"
+        onStart={(inc) => {
+          setIncidentId(inc);
+          setAdding(true);
+        }}
+      />
       {fromReports && <ReportTabs active="incident" />}
       <DarkPanel>
         <div className="mb-3 flex flex-wrap items-center gap-3">
@@ -132,7 +151,10 @@ function IirList() {
                 list.map((r) => {
                   const tone = tlpTone(r.data.tlp);
                   return (
-                    <tr key={r.id} onClick={() => router.push(`/iir/${r.id}`)} className={`${TR} cursor-pointer`}>
+                    <tr key={r.id} onClick={() => {
+                        setOpenId(r.id);
+                        setAdding(true);
+                      }} className={`${TR} cursor-pointer`}>
                       <td className={`${TD} font-bold text-white`}>{r.data.project || "—"}</td>
                       <td className={`${TD} text-white/85`}>{r.data.coverCategory || "—"}</td>
                       <td className={`${TD} whitespace-nowrap text-white/80`}>{fmtDate(r.data.incidentDate) || "—"}</td>
@@ -181,7 +203,7 @@ function IirList() {
 }
 
 /** New IIR pop-up — same look as "Add Record — Observation": field-by-field form in a modal. */
-function NewIirModal({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
+function NewIirModal({ onClose, onSaved, incidentId, id }: { onClose: () => void; onSaved: () => void; incidentId?: string; id?: string }) {
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   if (!mounted) return null;
@@ -189,12 +211,15 @@ function NewIirModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm" onClick={onClose}>
       <div className="card !bg-brand-surface max-h-[90vh] w-full max-w-3xl overflow-y-auto" onClick={(e) => e.stopPropagation()}>
         <div className="mb-5 flex items-start justify-between gap-4">
-          <h2 className="text-lg font-bold text-brand-black">Add Record — New IIR</h2>
+          <h2 className="text-lg font-bold text-brand-black">{id ? "Incident Investigation Report" : "Add Record — New IIR"}</h2>
           <button type="button" onClick={onClose} aria-label="Close" className="shrink-0 text-brand-gray transition hover:text-brand-black">
             <X className="h-5 w-5" />
           </button>
         </div>
         <IirEditor
+          key={id ?? incidentId ?? "new"}
+          id={id}
+          incidentId={incidentId}
           variant="modal"
           onSaved={() => {
             onSaved();

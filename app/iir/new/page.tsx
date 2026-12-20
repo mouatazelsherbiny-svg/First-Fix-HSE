@@ -12,7 +12,7 @@ function NewIir() {
   return (
     <>
       <PageTitle section="IIR" title="New Report" />
-      <IirEditor key={ficc ?? "new"} variant="admin" incidentId={ficc} onSaved={(id) => router.replace(`/iir/${id}`)} />
+      <IirEditor key={ficc ?? "new"} variant="mobile" incidentId={ficc} onSaved={(id) => router.replace(`/iir/${id}`)} />
     </>
   );
 }

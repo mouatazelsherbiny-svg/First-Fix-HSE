@@ -11,7 +11,7 @@ export default function EditIirPage() {
   return (
     <ProtectedRoute>
       <PageTitle section="IIR" title="Incident Investigation Report" />
-      <IirEditor key={id} id={id} variant="admin" />
+      <IirEditor key={id} id={id} variant="mobile" />
     </ProtectedRoute>
   );
 }

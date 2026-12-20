@@ -69,7 +69,7 @@ export default function IirEditor({
       const { data: inc, error } = await supabase.from("incidents").select("*").eq("id", incidentId).maybeSingle();
       if (!active) return;
       if (error || !inc) return setMsg({ ok: false, text: "This FICC was not found." });
-      if (inc.iir_assigned_to !== user.id && !user.canViewIir) return setMsg({ ok: false, text: "This report was not assigned to you." });
+      if (inc.iir_assigned_to !== user.id && !(inc.iir_assigned_ids ?? []).includes(user.id) && !user.canViewIir) return setMsg({ ok: false, text: "This report was not assigned to you." });
       // Already filed for this FICC: open it instead of starting a second one.
       const { data: done } = await supabase.from("iir_reports").select("*").eq("incident_id", incidentId).limit(1).maybeSingle();
       if (!active) return;

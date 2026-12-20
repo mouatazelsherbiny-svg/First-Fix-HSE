@@ -31,7 +31,7 @@ export function useMyIirTasks(changed?: unknown): IirTask[] {
       const { data, error } = await supabase
         .from("incidents")
         .select("id,incident_number,project_name,incident_category,iir_due_at")
-        .eq("iir_assigned_to", userId)
+        .or(`iir_assigned_to.eq.${userId},iir_assigned_ids.cs.{${userId}}`)
         .or("iir_status.is.null,iir_status.neq.Closed")
         .order("iir_due_at");
       if (!active || error) return;

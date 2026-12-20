@@ -21,7 +21,7 @@ function left(dueAt: string | null, now: number) {
   return { text: `${h}h ${String(m).padStart(2, "0")}m left`, late: false };
 }
 
-export default function PendingIirTasks({ startBase }: { startBase: string }) {
+export default function PendingIirTasks({ startBase, onStart }: { startBase: string; onStart?: (incidentId: string) => void }) {
   const { incidents } = useIncidents();
   const tasks = useMyIirTasks(incidents);
   const [now, setNow] = useState(() => Date.now());
@@ -45,9 +45,15 @@ export default function PendingIirTasks({ startBase }: { startBase: string }) {
               <span className={`inline-flex items-center gap-1 text-xs font-bold ${d.late ? "text-red-400" : "text-amber-300"}`}>
                 <Clock className="h-3.5 w-3.5" /> {d.text}
               </span>
-              <Link href={`${startBase}?ficc=${t.id}`} className="ml-auto rounded-lg bg-[#f36f24] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#ff7d33]">
-                Start report
-              </Link>
+              {onStart ? (
+                <button type="button" onClick={() => onStart(t.id)} className="ml-auto rounded-lg bg-[#f36f24] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#ff7d33]">
+                  Start report
+                </button>
+              ) : (
+                <Link href={`${startBase}?ficc=${t.id}`} className="ml-auto rounded-lg bg-[#f36f24] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#ff7d33]">
+                  Start report
+                </Link>
+              )}
             </li>
           );
         })}

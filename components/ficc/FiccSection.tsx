@@ -539,7 +539,7 @@ function FiccDetails({
           ) : null,
         ],
         ["IIR due", fmt(i.iirDueAt, true)],
-        ["IIR responsible", i.iirAssignedTo ? names.get(i.iirAssignedTo) ?? "…" : null],
+        ["IIR responsible", i.iirAssignedIds.length ? i.iirAssignedIds.map((x) => names.get(x) ?? "…").join(", ") : null],
         ["IIR submitted", fmt(i.iirSubmissionDate)],
         [
           "IIR file",

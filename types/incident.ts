@@ -31,6 +31,8 @@ export interface Incident {
   iirDueAt: string | null;
   /** User asked to upload the IIR (reminded in their bell). */
   iirAssignedTo: string | null;
+  /** Everyone asked to file the IIR (any one of them can); includes iirAssignedTo. */
+  iirAssignedIds: string[];
   ficcDeadlineEmailSent: boolean;
   /** Report number / incident number shared by the FICC row and its IIR
    *  detail row (see incident_number above) — the link the user asked for
@@ -64,6 +66,6 @@ export interface FiccInput {
   investigationCommenced: boolean;
   /** Site photos (data URLs, already shrunk); the first one shows on the home page. */
   photos: string[];
-  /** User id asked to upload the IIR within 48 hours; "" = nobody. */
-  iirAssignedTo: string;
+  /** Users asked to upload the IIR within 48 hours (any one of them can file it). */
+  iirAssignedIds: string[];
 }

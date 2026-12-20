@@ -65,7 +65,7 @@ export default function FiccFormModal({ onClose, onSubmit, embedded = false }: F
     spic: "",
     investigationCommenced: false,
     photos: [],
-    iirAssignedTo: "",
+    iirAssignedIds: [],
   });
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState("");
@@ -108,8 +108,8 @@ export default function FiccFormModal({ onClose, onSubmit, embedded = false }: F
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError("");
-    if (!values.iirAssignedTo) {
-      setError(ar ? "اختر مدير المشروع المسؤول عن تقرير IIR." : "Choose the project manager who must file the IIR.");
+    if (values.iirAssignedIds.length === 0) {
+      setError(ar ? "اختر المسؤول (واحد أو أكثر) عن تقرير IIR." : "Choose who must file the IIR (one or more).");
       return;
     }
     setIsSaving(true);
@@ -264,16 +264,35 @@ export default function FiccFormModal({ onClose, onSubmit, embedded = false }: F
             <label className="label-field" htmlFor="ficc-iir-person">
               {ar ? "المسؤول عن رفع تقرير الحادث (IIR)" : "Person to upload the Incident Report (IIR)"}
             </label>
-            <select id="ficc-iir-person" required value={values.iirAssignedTo} onChange={(e) => update("iirAssignedTo", e.target.value)} className="input-field">
-              <option value="">{t.common.select}</option>
-              {people.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.project ? `${p.name} · ${p.project}` : p.name}
-                </option>
-              ))}
+            <select
+              id="ficc-iir-person"
+              value=""
+              onChange={(e) => e.target.value && update("iirAssignedIds", [...values.iirAssignedIds, e.target.value])}
+              className="input-field"
+            >
+              <option value="">{values.iirAssignedIds.length ? (ar ? "إضافة شخص آخر…" : "Add another person…") : t.common.select}</option>
+              {people
+                .filter((p) => !values.iirAssignedIds.includes(p.id))
+                .map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.project ? `${p.name} · ${p.project}` : p.name}
+                  </option>
+                ))}
             </select>
+            {values.iirAssignedIds.length > 0 && (
+              <div className="mt-2 flex flex-wrap gap-2">
+                {values.iirAssignedIds.map((id) => (
+                  <span key={id} className="inline-flex items-center gap-1.5 rounded-full border border-brand-border bg-black/5 px-3 py-1 text-xs font-semibold text-brand-black">
+                    {people.find((p) => p.id === id)?.name ?? "…"}
+                    <button type="button" aria-label="Remove" onClick={() => update("iirAssignedIds", values.iirAssignedIds.filter((x) => x !== id))} className="text-brand-gray hover:text-red-500">
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
             <p className="mt-1 text-xs text-brand-gray">
-              {ar ? "سيظهر له تنبيه في الجرس لرفع التقرير خلال يومين (48 ساعة)." : "They get a bell notification to upload the report within 2 days (48 hours)."}
+              {ar ? "سيظهر له تنبيه في الجرس لرفع التقرير خلال يومين (48 ساعة)." : "Each of them gets a bell notification to upload the report within 2 days (48 hours — any one can file it)."}
             </p>
           </div>
 
