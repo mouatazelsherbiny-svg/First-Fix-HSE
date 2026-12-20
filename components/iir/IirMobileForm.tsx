@@ -8,7 +8,7 @@
  */
 
 import { createContext, useContext, useRef, useState } from "react";
-import { Camera, ChevronDown, Plus, Trash2 } from "lucide-react";
+import { Camera, ChevronDown, Paperclip, Plus, Trash2 } from "lucide-react";
 import SignaturePad from "@/components/SignaturePad";
 import { compressImage } from "@/lib/compressImage";
 import { PROJECTS } from "@/lib/mockData";
@@ -560,6 +560,7 @@ export default function IirMobileForm({
           <F k="wSupervisorPosition" label="Supervisor Position" />
           <F k="wInterviewer" label="Name of Interviewer" />
           <F k="wPrepDate" label="Date of Preparation" type="date" />
+          <WitnessFiles files={d.witnessFiles ?? []} onChange={(witnessFiles) => setData({ witnessFiles })} />
         </Section>
 
         <Section no="17" title="Employee Involvement / Description of Incident">
@@ -571,6 +572,63 @@ export default function IirMobileForm({
 }
 
 /* ---------------- small pieces ---------------- */
+
+const MAX_WITNESS_FILE_BYTES = 8 * 1024 * 1024;
+
+/** 16. Witness statement — attach the signed statement, photos or any document (kept in the report). */
+function WitnessFiles({ files, onChange }: { files: { name: string; url: string }[]; onChange: (f: { name: string; url: string }[]) => void }) {
+  const input = useRef<HTMLInputElement>(null);
+  const [error, setError] = useState("");
+  const add = async (list: FileList | null) => {
+    if (!list || list.length === 0) return;
+    setError("");
+    const added: { name: string; url: string }[] = [];
+    for (const f of Array.from(list)) {
+      if (f.size > MAX_WITNESS_FILE_BYTES) {
+        setError(`${f.name} is larger than 8 MB.`);
+        continue;
+      }
+      const url = await new Promise<string>((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = () => resolve(String(r.result));
+        r.onerror = () => reject(r.error);
+        r.readAsDataURL(f);
+      });
+      added.push({ name: f.name, url });
+    }
+    if (added.length) onChange([...files, ...added]);
+    if (input.current) input.current.value = "";
+  };
+  return (
+    <div>
+      <label className="label-field">Attachments</label>
+      <input ref={input} type="file" multiple accept="image/*,.pdf,.doc,.docx,.xls,.xlsx" className="hidden" onChange={(e) => add(e.target.files)} />
+      {files.length > 0 && (
+        <ul className="mb-2 space-y-2">
+          {files.map((f, i) => (
+            <li key={i} className="flex items-center gap-2 rounded-xl border border-white/10 bg-black/20 px-3 py-2 text-sm text-white">
+              <Paperclip className="h-4 w-4 shrink-0 text-[#ff8a3d]" />
+              <a href={f.url} download={f.name} target="_blank" rel="noopener noreferrer" className="min-w-0 flex-1 truncate hover:text-[#ff8a3d]">
+                {f.name}
+              </a>
+              <button type="button" aria-label="Remove" onClick={() => onChange(files.filter((_, k) => k !== i))} className="text-white/50 hover:text-red-400">
+                <Trash2 className="h-4 w-4" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <button
+        type="button"
+        onClick={() => input.current?.click()}
+        className="inline-flex items-center gap-2 rounded-xl border border-dashed border-[#ff8a3d] px-4 py-2.5 text-sm font-bold text-[#ff8a3d]"
+      >
+        <Paperclip className="h-4 w-4" /> Attachment
+      </button>
+      {error && <p className="mt-1 text-xs font-semibold text-red-400">{error}</p>}
+    </div>
+  );
+}
 
 const FormCtx = createContext<{
   d: IirData;

@@ -321,6 +321,8 @@ export interface IirData {
   wInterviewer: string;
   wPrepDate: string;
   involvement: string;
+  /** Files attached to the witness statement (16): data URLs, like the report's photos. */
+  witnessFiles: { name: string; url: string }[];
 }
 
 export const emptyPhoto = (): IirPhoto => ({ image: "", no: "", date: "", time: "", location: "", description: "", notes: "", photographer: "" });
@@ -423,6 +425,7 @@ export function emptyIir(): IirData {
     pmDate: "",
     att_starrt: false,
     att_witness: false,
+    witnessFiles: [],
     att_permit: false,
     att_equipment: false,
     att_training: false,
