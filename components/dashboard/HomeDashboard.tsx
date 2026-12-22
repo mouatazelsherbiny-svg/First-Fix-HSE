@@ -476,6 +476,11 @@ function ProjectsSpotlight({ slides }: { slides: NewsPost[] }) {
 function GoodPractices({ posts }: { posts: GoodPracticePost[] }) {
   const canEdit = !!useAuth().user?.canEditContent;
   const [open, setOpen] = useState<number | null>(null);
+  // 6 per page (two rows of three); the arrows page through the rest.
+  const PER = 6;
+  const [page, setPage] = useState(0);
+  const pages = Math.max(1, Math.ceil(posts.length / PER));
+  const cur = Math.min(page, pages - 1);
   const gpSlides = useMemo<SlideItem[]>(
     () =>
       posts.map((g) => ({
@@ -495,11 +500,11 @@ function GoodPractices({ posts }: { posts: GoodPracticePost[] }) {
     <Panel title="Good Practices" href={canEdit ? "/content-editor" : undefined} linkLabel="Edit" icon={<span className="h-5 w-1 rounded bg-brand-orange" />}>
       {open !== null && <SlideModal photoLeft kicker="Good Practice" items={gpSlides} start={open} onClose={() => setOpen(null)} />}
       <div className="grid gap-4 sm:grid-cols-3">
-        {posts.map((g, idx) => (
+        {posts.slice(cur * PER, cur * PER + PER).map((g, i) => (
           <button
             type="button"
             key={g.id}
-            onClick={() => setOpen(idx)}
+            onClick={() => setOpen(cur * PER + i)}
             className="group flex flex-col text-start overflow-hidden rounded-xl border border-white/10 bg-white/[0.03] transition hover:-translate-y-0.5 hover:border-[#f36f24]/60"
           >
             <div className="h-48 overflow-hidden bg-brand-grayLight">
@@ -523,6 +528,29 @@ function GoodPractices({ posts }: { posts: GoodPracticePost[] }) {
           </button>
         ))}
       </div>
+      {pages > 1 && (
+        <div className="mt-4 flex items-center justify-between gap-3">
+          <div className="flex gap-1.5">
+            {Array.from({ length: pages }, (_, k) => (
+              <button
+                key={k}
+                type="button"
+                onClick={() => setPage(k)}
+                aria-label={`Page ${k + 1}`}
+                className={`h-1.5 rounded-full transition-all ${k === cur ? "w-6 bg-brand-orange" : "w-1.5 bg-white/30 hover:bg-white/60"}`}
+              />
+            ))}
+          </div>
+          <div className="flex gap-2">
+            <button type="button" onClick={() => setPage(Math.max(0, cur - 1))} disabled={cur === 0} aria-label="Previous" className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 hover:bg-white/20 disabled:opacity-30">
+              <ChevronLeft className="h-5 w-5 rtl:rotate-180" />
+            </button>
+            <button type="button" onClick={() => setPage(Math.min(pages - 1, cur + 1))} disabled={cur >= pages - 1} aria-label="Next" className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 hover:bg-white/20 disabled:opacity-30">
+              <ChevronRight className="h-5 w-5 rtl:rotate-180" />
+            </button>
+          </div>
+        </div>
+      )}
     </Panel>
   );
 }

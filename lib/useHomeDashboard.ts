@@ -191,7 +191,7 @@ export function computeHomeDashboard(
         (toTime(b.incidentDate) ?? toTime(b.createdAt) ?? 0) -
         (toTime(a.incidentDate) ?? toTime(a.createdAt) ?? 0)
     )
-    .slice(0, 40)
+    .slice(0, 9)
     .map((i) => ({
       id: i.id,
       title:
