@@ -32,6 +32,8 @@ interface IncidentsContextValue {
    *  replacing the old in-app IIR form for this button. */
   /** Admin: set the IIR status directly (Open / Closed). */
   setIirStatus: (incidentId: string, status: "Open" | "Closed") => Promise<void>;
+  /** Admin: delete a FICC record (its investigation + corrective actions go with it). */
+  deleteIncident: (incidentId: string) => Promise<void>;
   /** Replace an incident's photo list. */
   setIncidentPhotos: (incidentId: string, photos: string[]) => Promise<void>;
   attachIirFile: (
@@ -247,6 +249,12 @@ export function IncidentsProvider({ children }: { children: ReactNode }) {
         if (error || !data) throw new Error(error?.message ?? "Failed to update status");
         const updated = mapRow(data);
         setIncidents((prev) => prev.map((x) => (x.id === incidentId ? updated : x)));
+      },
+      deleteIncident: async (incidentId: string) => {
+        const { data, error } = await supabase.from("incidents").delete().eq("id", incidentId).select("id");
+        if (error) throw new Error(error.message);
+        if (!data || data.length === 0) throw new Error("Not deleted — no permission (run the delete-policy SQL).");
+        setIncidents((prev) => prev.filter((x) => x.id !== incidentId));
       },
       setIncidentPhotos: async (incidentId: string, photos: string[]) => {
         const { data, error } = await supabase

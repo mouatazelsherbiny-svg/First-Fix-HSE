@@ -7,7 +7,8 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Camera, ChevronDown, Filter, ImagePlus, Paperclip, Plus, Search, X } from "lucide-react";
+import { Camera, ChevronDown, Filter, ImagePlus, Paperclip, Plus, Search, Trash2, X } from "lucide-react";
+import ConfirmDialog from "@/components/ConfirmDialog";
 import { compressImage } from "@/lib/compressImage";
 import { useProfileNames } from "@/lib/profileNames";
 import Badge from "@/components/Badge";
@@ -69,7 +70,10 @@ function readFileAsDataUrl(file: File): Promise<string> {
 
 export default function FiccSection() {
   const { t, locale } = useLanguage();
-  const { incidents, isLoading, getById, submitFicc, attachIirFile, setIncidentPhotos, setIirStatus } = useIncidents();
+  const { incidents, isLoading, getById, submitFicc, attachIirFile, setIncidentPhotos, setIirStatus, deleteIncident } = useIncidents();
+  const [delTarget, setDelTarget] = useState<Incident | null>(null);
+  const [delBusy, setDelBusy] = useState(false);
+  const [delError, setDelError] = useState("");
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
   const canAddFicc = !!user?.canAddFicc;
@@ -324,6 +328,7 @@ export default function FiccSection() {
                         )}
                       </td>
                       <td className="whitespace-nowrap px-3 py-2.5 text-center" onClick={(e) => e.stopPropagation()}>
+<div className="inline-flex items-center justify-center gap-3">
                         {isOpen ? (
                           <button
                             type="button"
@@ -347,7 +352,14 @@ export default function FiccSection() {
                         ) : (
                           <span className="text-white/45">—</span>
                         )}
-                      </td>
+                      
+{isAdmin && (
+  <button type="button" onClick={() => { setDelError(""); setDelTarget(incident); }} title="Delete" className="rounded-lg border border-white/15 p-1.5 text-white/60 hover:border-red-400/60 hover:text-red-400">
+    <Trash2 className="h-4 w-4" />
+  </button>
+)}
+</div>
+</td>
                     </tr>
                   );
                 })
@@ -382,6 +394,29 @@ export default function FiccSection() {
         )}
       </div>
 
+      {delTarget && (
+        <ConfirmDialog
+          title={`Delete FICC #${delTarget.incidentNumber}?`}
+          message="This permanently deletes the FICC record (with its investigation and corrective actions). It cannot be undone."
+          confirmLabel={delBusy ? "Deleting..." : "Delete"}
+          cancelLabel="Cancel"
+          isBusy={delBusy}
+          error={delError}
+          onConfirm={async () => {
+            setDelBusy(true);
+            setDelError("");
+            try {
+              await deleteIncident(delTarget.id);
+              setDelTarget(null);
+            } catch (e) {
+              setDelError(e instanceof Error ? e.message : "Delete failed");
+            } finally {
+              setDelBusy(false);
+            }
+          }}
+          onClose={() => setDelTarget(null)}
+        />
+      )}
       {showAddModal && (
         <FiccFormModal
           onClose={() => setShowAddModal(false)}
