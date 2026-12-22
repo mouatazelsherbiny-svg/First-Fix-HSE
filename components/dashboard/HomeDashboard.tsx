@@ -1054,6 +1054,15 @@ function Leadership() {
   // Poster style: a banner with everyone, then one card per person (click for the full description).
   const [selected, setSelected] = useState<Leader | null>(null);
   const cardOrder = ["rabih", "soheb", "moataz", "arshad", "robert", "rasha", "khalid"];
+  const bannerOrder: { id: string; h: string; z: number }[] = [
+    { id: "arshad", h: "78%", z: 1 },
+    { id: "khalid", h: "80%", z: 2 },
+    { id: "rasha", h: "86%", z: 3 },
+    { id: "rabih", h: "100%", z: 5 },
+    { id: "soheb", h: "86%", z: 3 },
+    { id: "robert", h: "80%", z: 2 },
+    { id: "moataz", h: "78%", z: 1 },
+  ];
   const shortName: Record<string, string> = { rabih: "Rabih El Chaar", soheb: "Soheb Alhassan", moataz: "Moataz Elsherbiny", arshad: "Arshad Hussain Pathan", robert: "Robert Maglonzo", rasha: "Rasha Al Souki", khalid: "Khalid Alharthi" };
   const photo = (id: string, alt: string) => (
     // eslint-disable-next-line @next/next/no-img-element
@@ -1114,9 +1123,24 @@ function Leadership() {
         style={{ background: "radial-gradient(55% 45% at 40% 0%, rgba(243,111,36,0.18), transparent 70%), linear-gradient(180deg, rgba(255,255,255,0.03), rgba(0,0,0,0.3))" }}
       >
         {/* Banner: the whole team */}
-        <div className="relative overflow-hidden rounded-2xl border border-white/10 bg-[#0f0f11]">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/brand/team-banner.jpg" alt="First Fix HSE team" className="block h-auto w-full" />
+        <div className="relative overflow-hidden rounded-2xl border border-white/10" style={{ background: "linear-gradient(180deg, #b9d6ee 0%, #e9d6b8 52%, #c9894a 100%)" }}>
+          <svg aria-hidden className="pointer-events-none absolute inset-0 h-full w-full opacity-25" viewBox="0 0 800 400" preserveAspectRatio="xMidYMid slice">
+            <g stroke="#6b5a45" strokeWidth="3" fill="none">
+              <path d="M70 400V70h90M70 70l90 60M160 70v330M110 70v330M70 150h90M70 230h90M70 310h90" />
+              <path d="M650 400V40h110M650 40l110 80M760 40v360M705 40v360M650 140h110M650 240h110M650 340h110" />
+            </g>
+          </svg>
+          <div className="relative flex h-[300px] items-end justify-center px-2 sm:h-[400px] lg:h-[470px]">
+            {bannerOrder.map(({ id, h, z }, i) => (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img key={id} src={`/brand/leaders/${id}.png`} alt={by(id).name} className={`w-auto max-w-[24%] object-contain object-bottom ${i === 0 ? "" : "-ml-[3%]"}`} style={{ height: h, zIndex: z }} />
+            ))}
+          </div>
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[6] h-[46%] bg-gradient-to-t from-[#0f0f11] via-[#0f0f11]/60 to-transparent" />
+          <div className="absolute bottom-3 left-4 right-4 z-[8] sm:bottom-5 sm:left-7">
+            <h3 className="text-4xl font-black leading-none text-white sm:text-6xl">Hello<span className="text-brand-orange">.</span></h3>
+            <p className="mt-2 max-w-[560px] text-sm font-bold leading-snug text-white sm:text-xl">We are First Fix, a team of HSE professionals ready to protect people on every site.</p>
+          </div>
         </div>
 
         {/* Meet the Team */}
