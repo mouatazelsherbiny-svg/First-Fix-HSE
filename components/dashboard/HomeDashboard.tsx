@@ -20,6 +20,7 @@ import {
   CalendarDays,
   ChevronLeft,
   ChevronRight,
+  X,
   Cloud,
   CloudFog,
   CloudLightning,
@@ -1004,13 +1005,13 @@ function TipsOfTheDay() {
 // ---------------------------------------------------------------------------
 
 const LEADERSHIP: { id: string; name: string; title: string; focus: string; about: string }[] = [
-  { id: "rabih", name: "Rabih El Chaar", title: "HSSE Director", focus: "Strategy & Leadership", about: "Leads the HSSE strategy across every region and sets the standard that everyone goes home safe, every day." },
-  { id: "soheb", name: "Soheb Fessl Alhassan", title: "Regional HSE Manager", focus: "Performance", about: "Leads HSE across all regions and projects, aligning every site team with one standard, clear targets and consistent compliance." },
-  { id: "rasha", name: "Rasha Issam Al Souki", title: "HSE Coordinator", focus: "Documentation", about: "Keeps HSE records, reports and documents accurate and on time, so every decision rests on reliable information." },
-  { id: "moataz", name: "Moataz Ahmed Elsherbiny", title: "HSE Data Analysis Manager", focus: "Data & Digital", about: "Builds the department's digital HSE systems and turns site data into dashboards and insights that guide action." },
-  { id: "arshad", name: "Arshad Hussain Pathan", title: "HSE Training Manager", focus: "Training", about: "Plans and delivers HSE training on every site — from induction to specialist certification — building a competent workforce." },
-  { id: "robert", name: "Robert Jayson Maglonzo", title: "HSE Coordinator / Team Leader", focus: "Coordination", about: "Leads the coordination team, keeping reports, permits and project records organised and consistent across projects." },
-  { id: "khalid", name: "Khalid Turki M Alharthi", title: "Security & Compliance Manager", focus: "Compliance", about: "Oversees site security and regulatory compliance, making sure every project meets legal and client requirements." },
+  { id: "rabih", name: "Rabih El Chaar", title: "HSE Director", focus: "Strategy & Leadership", about: "HSE Director with 16 years of leadership experience driving organizational transformation, strengthening risk governance. Renowned for turning HSE strategy into measurable business impact, influencing leadership at every level, and building resilient organizations where safety is not merely managed, but led, owned, and relentlessly advanced." },
+  { id: "soheb", name: "Soheb Fessl Alhassan", title: "HSE Regional Manager", focus: "Performance", about: "Leads HSE strategy, governance, and risk management across multiple projects, driving regulatory compliance, operational excellence." },
+  { id: "rasha", name: "Rasha Issam Al Souki", title: "HSE Coordinator", focus: "Documentation", about: "Leads Organizational coordination, supports HSE team effectiveness, and oversees the consolidation of performance reports." },
+  { id: "moataz", name: "Moataz Ahmed Elsherbiny", title: "HSE Data Analysis Manager", focus: "Data & Digital", about: "Leads HSE data governance, and performance analytics, providing insights to strengthen management oversight, and decision-making." },
+  { id: "arshad", name: "Arshad Hussain Pathan", title: "HSE Training Manager", focus: "Training", about: "Leads HSE training strategy, competency development and workforce capability enhancement." },
+  { id: "robert", name: "Robert Jayson Maglonzo", title: "HSE Coordinator / Team Leader", focus: "Coordination", about: "Leads HSE team operational alignment, performance reporting, and implementation of HSE requirements across projects." },
+  { id: "khalid", name: "Khalid Turki M Alharthi", title: "HSE Compliance and Security Manager", focus: "Compliance", about: "Leads HSE compliance enforcement and escalation, procedural adherence, and organizational accountability." },
 ];
 
 type Leader = (typeof LEADERSHIP)[number];
@@ -1050,15 +1051,19 @@ function Leadership() {
     setEditing(null);
   }
   const by = (id: string) => people.find((p) => p.id === id)!;
-  const director = by("rabih");
-  const team: { p: Leader; Icon: LucideIcon }[] = [
-    { p: by("arshad"), Icon: GraduationCap },
-    { p: by("rasha"), Icon: ClipboardCheck },
-    { p: by("soheb"), Icon: Globe2 },
-    { p: by("moataz"), Icon: BarChart3 },
-    { p: by("robert"), Icon: Users },
-    { p: by("khalid"), Icon: ShieldCheck },
+  // Poster style: a banner with everyone, then one card per person (click for the full description).
+  const [selected, setSelected] = useState<Leader | null>(null);
+  const cardOrder = ["rabih", "soheb", "moataz", "arshad", "robert", "rasha", "khalid"];
+  const bannerOrder: { id: string; h: string; z: number }[] = [
+    { id: "arshad", h: "78%", z: 1 },
+    { id: "khalid", h: "80%", z: 2 },
+    { id: "rasha", h: "86%", z: 3 },
+    { id: "rabih", h: "100%", z: 5 },
+    { id: "soheb", h: "86%", z: 3 },
+    { id: "robert", h: "80%", z: 2 },
+    { id: "moataz", h: "78%", z: 1 },
   ];
+  const shortName: Record<string, string> = { rabih: "Rabih El Chaar", soheb: "Soheb Alhassan", moataz: "Moataz Elsherbiny", arshad: "Arshad Hussain Pathan", robert: "Robert Maglonzo", rasha: "Rasha Al Souki", khalid: "Khalid Alharthi" };
   const photo = (id: string, alt: string) => (
     // eslint-disable-next-line @next/next/no-img-element
     <img src={`/brand/leaders/${id}.png`} alt={alt} className="absolute inset-0 h-full w-full object-cover object-top" />
@@ -1077,6 +1082,19 @@ function Leadership() {
             ))}
           </div>
         </details>
+      )}
+      {selected && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4" onClick={() => setSelected(null)}>
+          <div className="relative flex w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-brand-orange/50 sm:flex-row" style={{ background: "linear-gradient(135deg, #1d1d22, #101012)" }} onClick={(e) => e.stopPropagation()}>
+            <button type="button" onClick={() => setSelected(null)} aria-label="Close" className="absolute right-3 top-3 z-10 rounded-full bg-black/50 p-1.5 text-white/80 hover:bg-black/70"><X className="h-4 w-4" /></button>
+            <div className="relative h-64 shrink-0 sm:h-auto sm:w-[40%]" style={{ background: "linear-gradient(180deg, #f0d3a6 0%, #c98a4a 100%)" }}>{photo(selected.id, selected.name)}</div>
+            <div className="flex flex-1 flex-col justify-center p-6">
+              <span className="w-max rounded-md bg-gradient-to-r from-[#f36f24] to-[#ff8a3d] px-3 py-1 text-sm font-extrabold text-white">{selected.title}</span>
+              <h3 className="mt-3 text-2xl font-extrabold leading-tight text-white">{selected.name}</h3>
+              <p className="mt-3 text-[14px] leading-relaxed text-white/80">{selected.about}</p>
+            </div>
+          </div>
+        </div>
       )}
       {editing && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" onClick={() => setEditing(null)}>
@@ -1104,61 +1122,67 @@ function Leadership() {
         className="relative overflow-hidden rounded-xl border border-white/[0.06] px-3 pb-5 pt-6 sm:px-5"
         style={{ background: "radial-gradient(55% 45% at 40% 0%, rgba(243,111,36,0.18), transparent 70%), linear-gradient(180deg, rgba(255,255,255,0.03), rgba(0,0,0,0.3))" }}
       >
-        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_250px]">
-          <div className="min-w-0">
-            {/* Director */}
-            <div className="flex justify-center">
-              <div className={`flex w-full max-w-[600px] overflow-hidden rounded-2xl ${frame}`} style={{ background: "linear-gradient(135deg, #1d1d22, #101012)" }}>
-                <div className="relative w-[34%] min-w-[120px]">
-                  {photo(director.id, director.name)}
-                  <div className="pb-[105%]" />
-                </div>
-                <div className="flex flex-1 flex-col justify-center px-5 py-4">
-                  <span className="w-max rounded-md bg-gradient-to-r from-[#f36f24] to-[#ff8a3d] px-3 py-1 text-sm font-extrabold text-white">{director.title}</span>
-                  <h3 className="mt-2 text-2xl font-extrabold leading-tight text-white">{director.name}</h3>
-                  <p className="mt-1.5 text-[13px] leading-snug text-white/70">{director.about}</p>
-                </div>
-              </div>
-            </div>
-            {/* Reporting lines */}
-            <div className="mx-auto hidden h-7 w-0.5 bg-brand-orange/70 lg:block" />
-            <div className="mt-6 grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 lg:mt-0 lg:grid-cols-6 lg:gap-x-3">
-              {team.map(({ p, Icon }, i) => (
-                <article key={p.id} className="group relative flex flex-col lg:pt-6">
-                  <span className="pointer-events-none absolute left-1/2 top-0 hidden h-6 w-0.5 bg-brand-orange/70 lg:block" />
-                  <span className={`pointer-events-none absolute top-0 hidden h-0.5 bg-brand-orange/70 lg:block ${i === 0 ? "left-1/2 right-[-0.375rem]" : i === 5 ? "left-[-0.375rem] right-1/2" : "left-[-0.375rem] right-[-0.375rem]"}`} />
-                  <div className="relative flex flex-1 flex-col overflow-hidden rounded-2xl border border-white/15 transition duration-300 group-hover:-translate-y-1 group-hover:border-brand-orange/70" style={{ background: "linear-gradient(180deg, #202025 0%, #111113 100%)" }}>
-                    <div className="relative">
-                      {photo(p.id, p.name)}
-                      <div className="pb-[92%]" />
-                    </div>
-                    <div className="flex flex-1 flex-col items-center border-t border-white/10 px-2 pb-3 pt-2.5 text-center">
-                      <h4 className="text-[13px] font-extrabold leading-tight text-white">{p.name}</h4>
-                      <span className="mt-1.5 rounded-md bg-gradient-to-r from-[#f36f24] to-[#ff8a3d] px-2 py-1 text-[10.5px] font-extrabold leading-tight text-white">{p.title}</span>
-                      <Icon className="mt-2.5 h-5 w-5 text-brand-orange" />
-                      <p className="mt-1.5 text-[11.5px] leading-snug text-white/70">{p.about}</p>
-                    </div>
-                  </div>
-                </article>
-              ))}
-            </div>
+        {/* Banner: the whole team */}
+        <div className="relative overflow-hidden rounded-2xl border border-white/10" style={{ background: "linear-gradient(180deg, #b9d6ee 0%, #e9d6b8 52%, #c9894a 100%)" }}>
+          <svg aria-hidden className="pointer-events-none absolute inset-0 h-full w-full opacity-25" viewBox="0 0 800 400" preserveAspectRatio="xMidYMid slice">
+            <g stroke="#6b5a45" strokeWidth="3" fill="none">
+              <path d="M70 400V70h90M70 70l90 60M160 70v330M110 70v330M70 150h90M70 230h90M70 310h90" />
+              <path d="M650 400V40h110M650 40l110 80M760 40v360M705 40v360M650 140h110M650 240h110M650 340h110" />
+            </g>
+          </svg>
+          <div className="relative flex h-[300px] items-end justify-center px-2 sm:h-[400px] lg:h-[470px]">
+            {bannerOrder.map(({ id, h, z }, i) => (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img key={id} src={`/brand/leaders/${id}.png`} alt={by(id).name} className={`w-auto max-w-[24%] object-contain object-bottom ${i === 0 ? "" : "-ml-[3%]"}`} style={{ height: h, zIndex: z }} />
+            ))}
           </div>
-          {/* Key functions */}
-          <aside className="rounded-2xl border border-brand-orange/50 p-4 shadow-[0_0_22px_-8px_rgba(243,111,36,0.5)]" style={{ background: "linear-gradient(180deg, #1d1d22, #111113)" }}>
-            <h4 className="text-lg font-extrabold leading-tight text-[#ff8a3d]">HSE Department<br />Key Functions</h4>
-            <ul className="mt-3 divide-y divide-white/10 rounded-xl border border-white/10 bg-black/20 px-3">
-              {([
-                [ShieldCheck, "HSE Compliance & Governance"],
-                [HardHat, "Risk Management & Site Safety"],
-                [BarChart3, "HSE Data & KPI Reporting"],
-                [Layers, "Training & Competency Development"],
-                [ClipboardList, "Inspections, Audits & H&S Checklists"],
-                [Users, "Security & Access Control"],
-              ] as [LucideIcon, string][]).map(([I, t]) => (
-                <li key={t} className="flex items-center gap-3 py-3 text-[13px] leading-tight text-white/85"><I className="h-6 w-6 shrink-0 text-brand-orange" />{t}</li>
-              ))}
-            </ul>
-          </aside>
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[6] h-[46%] bg-gradient-to-t from-[#0f0f11] via-[#0f0f11]/60 to-transparent" />
+          <div className="absolute bottom-3 left-4 right-4 z-[8] sm:bottom-5 sm:left-7">
+            <h3 className="text-4xl font-black leading-none text-white sm:text-6xl">Hello<span className="text-brand-orange">.</span></h3>
+            <p className="mt-2 max-w-[560px] text-sm font-bold leading-snug text-white sm:text-xl">We are First Fix, a team of HSE professionals ready to protect people on every site.</p>
+          </div>
+        </div>
+
+        {/* Meet the Team */}
+        <div className="mt-6 flex items-center gap-3">
+          <span className="h-9 w-1 rounded bg-brand-orange" />
+          <h3 className="text-2xl font-extrabold text-white sm:text-3xl">Meet the Team</h3>
+          <span className="ml-auto hidden text-xs text-white/50 sm:block">Click a card to read about each person</span>
+        </div>
+        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
+          {cardOrder.map((id) => {
+            const p = by(id);
+            return (
+              <button key={id} type="button" onClick={() => setSelected(p)} className="group flex flex-col overflow-hidden rounded-2xl border border-white/15 text-left transition duration-300 hover:-translate-y-1 hover:border-brand-orange/70" style={{ background: "linear-gradient(180deg, #202025 0%, #111113 100%)" }}>
+                <div className="flex min-h-[7.5rem] flex-col px-3 pb-3 pt-4">
+                  <h4 className="text-[15px] font-extrabold leading-tight text-white">{shortName[id] ?? p.name}</h4>
+                  <p className="mt-2 text-[12.5px] leading-snug text-white/80">{p.title}</p>
+                  <span className="mt-auto block h-[3px] w-7 rounded bg-brand-orange" />
+                </div>
+                <div className="relative mx-2 mb-2 overflow-hidden rounded-xl" style={{ background: "linear-gradient(180deg, #f0d3a6 0%, #c98a4a 100%)" }}>
+                  {photo(id, p.name)}
+                  <div className="pb-[125%]" />
+                </div>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Key functions */}
+        <div className="mt-6 rounded-2xl border border-brand-orange/50 p-4 shadow-[0_0_22px_-8px_rgba(243,111,36,0.5)]" style={{ background: "linear-gradient(180deg, #1d1d22, #111113)" }}>
+          <h4 className="text-lg font-extrabold leading-tight text-[#ff8a3d]">HSE Department Key Functions</h4>
+          <ul className="mt-3 grid gap-x-6 sm:grid-cols-2 lg:grid-cols-3">
+            {([
+              [ShieldCheck, "HSE Compliance & Governance"],
+              [HardHat, "Risk Management & Site Safety"],
+              [BarChart3, "HSE Data & KPI Reporting"],
+              [Layers, "Training & Competency Development"],
+              [ClipboardList, "Inspections, Audits & H&S Checklists"],
+              [Users, "Security & Access Control"],
+            ] as [LucideIcon, string][]).map(([I, t]) => (
+              <li key={t} className="flex items-center gap-3 border-b border-white/10 py-3 text-[13px] leading-tight text-white/85"><I className="h-6 w-6 shrink-0 text-brand-orange" />{t}</li>
+            ))}
+          </ul>
         </div>
         {/* Objective */}
         <div className="mt-6 flex flex-col gap-4 rounded-2xl border border-white/10 bg-white/[0.04] p-4 lg:flex-row lg:items-center lg:gap-6">
