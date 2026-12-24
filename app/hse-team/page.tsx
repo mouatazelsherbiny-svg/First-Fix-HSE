@@ -18,6 +18,12 @@ function HseTeam() {
   return (
     <div>
       <PageTitle section={t.hseTeam.title} title="Organization Chart" />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src="/brand/org-chart-poster.jpg"
+        alt="First Fix HSE team"
+        className="mx-auto mb-6 block h-auto w-full max-w-3xl rounded-2xl"
+      />
       <OrgMap />
     </div>
   );
