@@ -1,15 +1,14 @@
 "use client";
 
-/** Phone app → Incident: the Incident Investigation Report (the "REPORTS" menu page). */
+/** Phone app → Incident: the Incident Investigation Report (a "REPORTS" page). */
 
-import { ClipboardList, Search } from "lucide-react";
 import ProtectedRoute from "@/components/ProtectedRoute";
-import { MobileMenuPage } from "@/components/mobile/MobileUi";
+import { MobileReportsArt } from "@/components/mobile/MobileArt";
 
 export default function MobileIncidentMenu() {
   return (
     <ProtectedRoute hideProjectFilter>
-      <MobileMenuPage cards={[{ href: "/m/reports/iir", label: "Incident Investigation Report", icon: ClipboardList, accent: Search }]} />
+      <MobileReportsArt page="incident" />
     </ProtectedRoute>
   );
 }

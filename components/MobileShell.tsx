@@ -2,9 +2,9 @@
 
 /**
  * Layout of the phone app (see lib/mobileApp.ts), three kinds of page:
- *  - home (/m/reports): the page draws its own header (with 🔍), plus the bottom bar.
- *  - menu pages (Daily / Monthly / Incident): full-screen "REPORTS" pages
- *    with their own back button and search bar, plus the bottom bar.
+ *  - home (/m/reports): full-screen board drawn from the mock-up, plus the bottom bar.
+ *  - menu pages (Daily / Monthly / Incident): full-screen "REPORTS" boards
+ *    with their own back button and search bar; no bottom bar (as in the mock-ups).
  *  - every other page (the forms, checklists, IIR, search): a slim header
  *    (back + First Fix + 🔍 + notifications) and the floating bottom bar.
  *
@@ -65,43 +65,41 @@ export default function MobileShell({ children, className = "" }: { children: Re
     return () => document.documentElement.classList.remove("m-app");
   }, []);
 
-  if (kind === "menu") {
+  if (kind !== "page") {
     return (
       <div className={`bg-black text-white ${className}`} style={{ zoom: k, minHeight: FULL_H }}>
         {children}
-        <MobileNav />
+        {kind === "home" && <MobileNav />}
       </div>
     );
   }
 
   return (
     <div className={`bg-[#050505] text-white ${className}`} style={{ zoom: k, minHeight: FULL_H }}>
-      {kind === "page" && (
-        <header
-          className="fixed inset-x-0 top-0 z-40 border-b border-white/10 bg-[#0b0b0b]/95 backdrop-blur"
-          style={{ paddingTop: "env(safe-area-inset-top)", paddingLeft: "max(0.875rem, env(safe-area-inset-left))", paddingRight: "max(0.875rem, env(safe-area-inset-right))" }}
-        >
-          <div className="mx-auto flex h-[64px] max-w-6xl items-center gap-3">
-            <BackButton className="!h-11 !w-11" />
-            <MobileBrand size={34} />
-            <div className="ms-auto flex items-center gap-2">
-              {pathname !== "/m/search" && <SearchButton size={42} className="!rounded-xl" />}
-              <div className="-m-1.5 scale-[0.8]">
-                <NotificationsButton />
-              </div>
+      <header
+        className="fixed inset-x-0 top-0 z-40 border-b border-white/10 bg-[#0b0b0b]/95 backdrop-blur"
+        style={{ paddingTop: "env(safe-area-inset-top)", paddingLeft: "max(0.875rem, env(safe-area-inset-left))", paddingRight: "max(0.875rem, env(safe-area-inset-right))" }}
+      >
+        <div className="mx-auto flex h-[64px] max-w-6xl items-center gap-3">
+          <BackButton className="!h-11 !w-11" />
+          <MobileBrand size={34} />
+          <div className="ms-auto flex items-center gap-2">
+            {pathname !== "/m/search" && <SearchButton size={42} className="!rounded-xl" />}
+            <div className="-m-1.5 scale-[0.8]">
+              <NotificationsButton />
             </div>
           </div>
-        </header>
-      )}
+        </div>
+      </header>
       <main
         className="pb-32"
         style={{
-          paddingTop: kind === "page" ? "calc(64px + env(safe-area-inset-top) + 1.1rem)" : "calc(env(safe-area-inset-top) + 0.75rem)",
+          paddingTop: "calc(64px + env(safe-area-inset-top) + 1.1rem)",
           paddingLeft: "max(10px, env(safe-area-inset-left))",
           paddingRight: "max(10px, env(safe-area-inset-right))",
         }}
       >
-        <div className={`mx-auto w-full ${kind === "home" ? "max-w-xl" : "max-w-6xl"}`}>{children}</div>
+        <div className="mx-auto w-full max-w-6xl">{children}</div>
       </main>
       {/* Bottom bar on the home page and every inner page (menu pages end with their own search bar). */}
       <MobileNav />

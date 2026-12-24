@@ -32,3 +32,28 @@ export const dancingScript = localFont({
   variable: "--font-script",
   display: "swap",
 });
+
+/** Phone app (components/mobile/MobileArt.tsx): the mock-ups' typefaces. */
+export const poppins = localFont({
+  src: [
+    { path: "../app/fonts/poppins-latin-400-normal.woff2", weight: "400", style: "normal" },
+    { path: "../app/fonts/poppins-latin-500-normal.woff2", weight: "500", style: "normal" },
+    { path: "../app/fonts/poppins-latin-600-normal.woff2", weight: "600", style: "normal" },
+    { path: "../app/fonts/poppins-latin-700-normal.woff2", weight: "700", style: "normal" },
+  ],
+  display: "swap",
+  preload: false,
+});
+
+export const googleSans = localFont({
+  src: [
+    { path: "../app/fonts/google-sans-latin-400-normal.woff2", weight: "400", style: "normal" },
+    { path: "../app/fonts/google-sans-latin-500-normal.woff2", weight: "500", style: "normal" },
+    { path: "../app/fonts/google-sans-latin-600-normal.woff2", weight: "600", style: "normal" },
+    { path: "../app/fonts/google-sans-latin-700-normal.woff2", weight: "700", style: "normal" },
+  ],
+  display: "swap",
+  preload: false,
+});
+
+export const barlowCondensed = localFont({ src: "../app/fonts/barlow-condensed-latin-700-normal.woff2", weight: "700", display: "swap", preload: false });
