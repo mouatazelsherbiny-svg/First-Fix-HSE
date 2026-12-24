@@ -11,7 +11,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { CalendarDays, Check, ChevronRight, ClipboardCheck, Download, LogOut, Menu, TriangleAlert, User, type LucideIcon } from "lucide-react";
 import ProtectedRoute from "@/components/ProtectedRoute";
-import { HseReportingTitle, MobileBrand, MobileDrawer, NotificationsButton, ORANGE, SearchButton, Sheet, useSignOut } from "@/components/mobile/MobileUi";
+import { HseReportingTitle, MobileBrand, MobileDrawer, NotificationsButton, ORANGE, Sheet, useSignOut } from "@/components/mobile/MobileUi";
 import { useAuth } from "@/context/AuthContext";
 import { useProjectFilter } from "@/context/ProjectFilterContext";
 import { useInstall } from "@/lib/useInstall";
@@ -57,7 +57,6 @@ function MobileHome() {
         </button>
         <MobileBrand size={36} />
         <div className="ms-auto flex items-center gap-2">
-          <SearchButton size={48} />
           <div className="-m-0.5 scale-[0.93]">
             <NotificationsButton />
           </div>
@@ -73,35 +72,32 @@ function MobileHome() {
       </div>
 
       {/* Welcome */}
-      <p className="mt-7 text-[16px] font-medium uppercase tracking-wide text-white/95">Welcome to First Fix</p>
+      <p className="mt-6 text-[16px] font-medium uppercase tracking-wide text-white/95">Welcome to First Fix</p>
       <div className="mt-1">
-        <HseReportingTitle size={44} />
+        <HseReportingTitle size={46} />
       </div>
-      <div className="mt-7 flex justify-end">
+      {/* Site card */}
+      <section
+        className="relative mt-5 flex flex-[1.4] flex-col justify-end overflow-hidden rounded-[28px] border-2 bg-[#0c0c0c]"
+        style={{ borderColor: "rgba(255,106,19,0.7)", boxShadow: "0 0 24px rgba(255,106,19,0.25)" }}
+      >
         <button
           type="button"
           onClick={() => setSheet("projects")}
-          className="inline-flex max-w-[70%] items-center gap-1 rounded-full px-5 py-2.5 text-[13px] font-bold text-white shadow-[0_4px_14px_rgba(255,106,19,0.5)]"
+          className="absolute right-3 top-3 z-10 inline-flex max-w-[60%] items-center gap-1 rounded-full px-4 py-2 text-[13px] font-bold text-white shadow-[0_4px_14px_rgba(255,106,19,0.5)]"
           style={{ background: ORANGE }}
         >
           <span className="truncate">{project || "Projects"}</span>
           <ChevronRight className="h-4 w-4 shrink-0" strokeWidth={3} />
         </button>
-      </div>
-
-      {/* Site card */}
-      <section
-        className="relative mt-4 flex flex-[1.4] flex-col justify-end overflow-hidden rounded-[28px] border-2 bg-[#0c0c0c]"
-        style={{ borderColor: "rgba(255,106,19,0.7)", boxShadow: "0 0 24px rgba(255,106,19,0.25)" }}
-      >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src="/brand/m-hero.webp"
           alt=""
-          className="pointer-events-none absolute right-0 top-0 h-[68%] w-[64%] select-none object-cover"
+          className="pointer-events-none absolute right-0 top-0 h-[74%] w-full select-none object-cover"
           style={{
-            maskImage: "linear-gradient(to right, transparent 0%, #000 30%), linear-gradient(to bottom, #000 70%, transparent 100%)",
-            WebkitMaskImage: "linear-gradient(to right, transparent 0%, #000 30%), linear-gradient(to bottom, #000 70%, transparent 100%)",
+            maskImage: "linear-gradient(to right, rgba(0,0,0,0.35) 0%, #000 35%), linear-gradient(to bottom, #000 72%, transparent 100%)",
+            WebkitMaskImage: "linear-gradient(to right, rgba(0,0,0,0.35) 0%, #000 35%), linear-gradient(to bottom, #000 72%, transparent 100%)",
             maskComposite: "intersect",
             WebkitMaskComposite: "source-in",
           }}
@@ -109,27 +105,27 @@ function MobileHome() {
 
         <div className="relative px-4 pb-4 pt-20">
           <div className="origin-left" style={{ transform: "scaleX(0.84)" }}>
-            <p className="text-[35px] font-black leading-[0.95] tracking-tight">HSE</p>
-            <p className="text-[35px] font-black leading-[0.95] tracking-tight" style={{ color: ORANGE }}>
+            <p className="text-[40px] font-black leading-[0.95] tracking-tight">HSE</p>
+            <p className="text-[40px] font-black leading-[0.95] tracking-tight" style={{ color: ORANGE }}>
               REPORTING
             </p>
           </div>
-          <p className="mt-2 max-w-[60%] text-[12.5px] leading-snug text-white/90">Report. Monitor. Improve Workplace Safety.</p>
+          <p className="mt-2 max-w-[58%] text-[14px] leading-snug text-white/90">Report. Monitor. Improve Workplace Safety.</p>
 
           <div className="mt-6 grid grid-cols-3 gap-2.5">
             {BIG.map((b, i) => (
               <Link
                 key={b.href}
                 href={b.href}
-                className="flex aspect-[1/0.92] flex-col items-center justify-center gap-2 rounded-[20px] border bg-[#191919]/95 px-1 text-center transition active:scale-[0.97]"
+                className="flex aspect-square flex-col items-center justify-center gap-2.5 rounded-[22px] border bg-[#191919]/95 px-1 text-center transition active:scale-[0.97]"
                 style={
                   i === 0
                     ? { borderColor: "rgba(255,106,19,0.9)", background: "linear-gradient(160deg, rgba(255,106,19,0.32), rgba(40,20,10,0.95) 60%)", boxShadow: "0 0 18px rgba(255,106,19,0.45)" }
                     : { borderColor: "rgba(255,255,255,0.14)" }
                 }
               >
-                <b.icon className="h-10 w-10" strokeWidth={1.6} style={{ color: i === 2 ? ORANGE : "#fff" }} />
-                <span className="text-[13px] font-bold leading-tight">{b.label}</span>
+                <b.icon className="h-12 w-12" strokeWidth={1.6} style={{ color: i === 2 ? ORANGE : "#fff" }} />
+                <span className="text-[15.5px] font-bold leading-tight">{b.label}</span>
                 <span className="h-[5px] w-9 rounded-full" style={{ background: ORANGE }} />
               </Link>
             ))}
@@ -151,8 +147,8 @@ function MobileHome() {
             <span className="h-5 w-[6px] rounded-full" style={{ background: ORANGE }} />
             Latest HSE Update
           </p>
-          <p className="mt-2 max-w-[66%] text-[18.5px] font-extrabold leading-tight">Keep Your Site Safe</p>
-          <p className="mt-2 max-w-[60%] text-[12px] leading-snug text-white/85">Report incidents on time and stay compliant.</p>
+          <p className="mt-2 max-w-[66%] text-[22px] font-extrabold leading-tight">Keep Your Site Safe</p>
+          <p className="mt-2 max-w-[60%] text-[14px] leading-snug text-white/85">Report incidents on time and stay compliant.</p>
         </div>
       </section>
 

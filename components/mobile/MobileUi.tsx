@@ -53,7 +53,7 @@ export function MobileBrand({ size = 44, stacked = false }: { size?: number; sta
 }
 
 /** "HSE REPORTING" with the orange bar under it. */
-export function HseReportingTitle({ center = false, size = 40, barUnder = "hse" }: { center?: boolean; size?: number | string; barUnder?: "hse" | "all" }) {
+export function HseReportingTitle({ center = false, size = 40, barUnder = "hse" }: { center?: boolean; size?: number | string; barUnder?: "hse" | "all" | "rep" }) {
   return (
     <div className={center ? "flex flex-col items-center" : ""}>
       <h1 className="whitespace-nowrap font-black uppercase leading-none tracking-tight" style={{ fontSize: size }}>
@@ -61,7 +61,14 @@ export function HseReportingTitle({ center = false, size = 40, barUnder = "hse" 
           HSE
           {barUnder === "hse" && <span className="absolute -bottom-3 left-0 h-[5px] w-full rounded-full" style={{ background: ORANGE }} />}
         </span>{" "}
-        <span style={{ color: ORANGE }}>REPORTING</span>
+        {barUnder === "rep" ? (
+          <span className="relative inline-block" style={{ color: ORANGE }}>
+            REPORTING
+            <span className="absolute -bottom-3 left-0 h-[5px] w-[58%] rounded-full" style={{ background: ORANGE }} />
+          </span>
+        ) : (
+          <span style={{ color: ORANGE }}>REPORTING</span>
+        )}
       </h1>
       {barUnder === "all" && <span className="mt-3 h-[6px] w-[58%] rounded-full" style={{ background: ORANGE }} />}
     </div>
@@ -349,7 +356,7 @@ export interface MenuCard {
 
 export function MobileMenuPage({ cards }: { cards: MenuCard[] }) {
   const shown = cards;
-  const compact = cards.length >= 4;
+  const single = cards.length === 1;
   const router = useRouter();
   const [search, setSearch] = useState("");
 
@@ -360,7 +367,7 @@ export function MobileMenuPage({ cards }: { cards: MenuCard[] }) {
       <img
         src="/brand/m-worker.webp"
         alt=""
-        className="pointer-events-none absolute left-0 top-[23%] h-[54%] w-auto max-w-[46%] select-none object-cover object-left"
+        className="pointer-events-none absolute left-0 top-[24%] h-[54%] w-auto max-w-[50%] select-none object-cover object-left"
         style={{ maskImage: "linear-gradient(to bottom, transparent 0%, #000 12%, #000 80%, transparent 100%)", WebkitMaskImage: "linear-gradient(to bottom, transparent 0%, #000 12%, #000 80%, transparent 100%)" }}
       />
       <div
@@ -372,48 +379,46 @@ export function MobileMenuPage({ cards }: { cards: MenuCard[] }) {
         className="relative flex flex-col px-5"
         style={{ minHeight: "calc(var(--mvh, 1dvh) * 100)", paddingTop: "calc(env(safe-area-inset-top) + 14px)", paddingBottom: "calc(env(safe-area-inset-bottom) + 112px)" /* room for the fixed bottom bar */ }}
       >
-        {/* Header */}
-        <div className="relative flex justify-center">
-          <BackButton className="absolute left-0 top-1" />
-          <MobileBrand size={56} stacked />
-          <SearchButton size={48} className="absolute right-0 top-1 !rounded-xl !bg-white/15" />
+        {/* Header: back button, logo, First Fix, HSE REPORTING */}
+        <div className="relative flex flex-col items-center">
+          <BackButton className="absolute left-0 top-1 !h-10 !w-10 !rounded-lg !bg-white/15" />
+          <BrandMark size={70} />
+          <span className="mt-0.5 whitespace-nowrap text-[32px] font-extrabold leading-none tracking-tight text-white">First Fix</span>
         </div>
         <div className="mt-3">
-          <HseReportingTitle center size={36} barUnder="all" />
+          <HseReportingTitle center size={34} barUnder="rep" />
         </div>
 
         {/* REPORTS + cards */}
-        <div className="relative mt-7 flex flex-1 items-start">
-          <div className="flex w-[50%] shrink-0 flex-col items-end pe-3">
+        <div className="relative mt-6 flex-1" style={{ minHeight: 330 }}>
+          <div className="absolute inset-y-0 flex flex-col items-center justify-center" style={{ right: single ? "43%" : "46%" }}>
             <span
               className="select-none font-black leading-[0.8] text-[#ececec]"
-              style={{ writingMode: "vertical-rl", transform: "rotate(180deg)", fontSize: compact ? "clamp(48px, calc(var(--mvh, 1dvh) * 8.6), 80px)" : "clamp(48px, calc(var(--mvh, 1dvh) * 8), 76px)", letterSpacing: "0.01em" }}
+              style={{ writingMode: "vertical-rl", transform: "rotate(180deg)", fontSize: "clamp(54px, calc(var(--mvh, 1dvh) * 9.4), 88px)", letterSpacing: "0.01em" }}
             >
               REPORTS
             </span>
-            <span className="mt-4 h-16 w-[7px] rounded-full" style={{ background: ORANGE }} />
+            <span className="mt-3 h-14 w-[7px] rounded-full" style={{ background: ORANGE }} />
           </div>
-          <div className={`flex flex-1 flex-col self-stretch ${cards.length === 1 ? "justify-center" : ""} ${compact ? "gap-2.5" : "gap-4"}`}>
+          <div className={`absolute inset-y-0 right-0 flex flex-col justify-center gap-2.5 ${single ? "w-[39%]" : "w-[35%]"}`}>
             {shown.map((c) => (
               <Link
                 key={c.href}
                 href={c.href}
-                className={`flex flex-col items-center justify-center rounded-[24px] border-2 bg-[#0d0d0d]/85 px-2 text-center transition active:scale-[0.98] ${
-                  compact ? "gap-1.5 py-2.5" : cards.length === 1 ? "gap-3 py-8" : "gap-2.5 py-4"
-                }`}
-                style={{ borderColor: "rgba(255,106,19,0.75)", boxShadow: "0 0 18px rgba(255,106,19,0.35), inset 0 0 24px rgba(255,106,19,0.12)" }}
+                className={`flex flex-col items-center justify-center rounded-[22px] border-2 bg-[#0d0d0d]/85 px-1.5 text-center transition active:scale-[0.98] ${single ? "gap-3 py-8" : "min-h-0 flex-1 gap-1 py-2"}`}
+                style={{ borderColor: "rgba(255,106,19,0.75)", boxShadow: "0 0 18px rgba(255,106,19,0.35), inset 0 0 24px rgba(255,106,19,0.12)", maxHeight: single ? undefined : 124 }}
               >
-                <CardIcon icon={c.icon} accent={c.accent} accentColor={c.accentColor} size={compact ? 44 : cards.length === 1 ? 66 : 56} />
-                <span className={`font-bold leading-tight ${compact ? "text-[13px]" : cards.length === 1 ? "text-[18.5px]" : "text-[15.5px]"}`}>{c.label}</span>
-                <span className="h-[5px] w-11 rounded-full" style={{ background: ORANGE }} />
+                <CardIcon icon={c.icon} accent={c.accent} accentColor={c.accentColor} size={single ? 66 : cards.length >= 4 ? 44 : 56} />
+                <span className={`font-bold leading-tight ${single ? "text-[17px]" : cards.length >= 4 ? "text-[12.5px]" : "text-[14.5px]"}`}>{c.label}</span>
+                <span className="h-[5px] w-10 rounded-full" style={{ background: ORANGE }} />
               </Link>
             ))}
           </div>
         </div>
 
         {/* Footer */}
-        <div className="mt-5">
-          <p className="text-[20.5px] font-extrabold leading-tight">Your platform for</p>
+        <div className="mt-2">
+          <p className="text-[20px] font-extrabold leading-tight">Your platform for</p>
           <p className="text-[24px] font-extrabold leading-tight" style={{ color: ORANGE }}>
             HSE Reports
           </p>
