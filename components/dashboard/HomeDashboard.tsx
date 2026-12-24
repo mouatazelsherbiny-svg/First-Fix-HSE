@@ -1116,7 +1116,7 @@ function Leadership() {
         {/* Banner: the whole team */}
         <div className="relative overflow-hidden rounded-2xl border border-white/10 bg-[#0f0f11]">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/brand/team-poster.jpg" alt="First Fix HSE team" className="block h-auto w-full" />
+          <img src="/brand/team-poster-full.jpg" alt="First Fix HSE team" className="block h-auto w-full" />
         </div>
 
         {/* Meet the Team */}
