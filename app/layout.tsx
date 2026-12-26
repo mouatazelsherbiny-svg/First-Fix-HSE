@@ -20,6 +20,8 @@ export const metadata: Metadata = {
   description: "First Fix HSE — Health, Safety & Environment management",
   // Install manifest of the full system (public/manifest.webmanifest). The phone
   // app (/m) uses its own (public/mobile.webmanifest), set in app/m/layout.tsx.
+  // Proves to Google Search Console that this site is ours; keep it.
+  verification: { google: "CctQZV1Y5wJ5U_KZ3oH5GwHGbF-CuqCX7rdT3HAKTV8" },
   manifest: "/manifest.webmanifest",
   icons: {
     icon: "/logo-icon.png",
