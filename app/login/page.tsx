@@ -50,7 +50,7 @@ export default function LoginPage() {
     const result = await login(email, password);
     setSubmitting(false);
     if (!result.ok) {
-      setError(result.pending ? t.login.errorPending : t.login.error);
+      setError(result.pending ? t.login.errorPending : result.unavailable ? t.login.errorUnavailable : t.login.error);
       return;
     }
     router.push(inMobileApp("") ? MOBILE_HOME : "/dashboard");
@@ -166,6 +166,9 @@ export default function LoginPage() {
 
               <p className="mt-1.5 text-center text-[11px] font-medium text-white/70">
                 {t.login.footer}
+              </p>
+              <p className="mt-2 border-t border-white/15 pt-2 text-center text-[11px] leading-snug text-white/85">
+                {t.login.internalNotice}
               </p>
             </>
           ) : (

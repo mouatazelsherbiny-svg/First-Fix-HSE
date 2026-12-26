@@ -37,7 +37,9 @@ export interface TranslationShape {
     forgot: string;
     error: string;
     errorPending: string;
+    errorUnavailable: string;
     footer: string;
+    internalNotice: string;
     noAccount: string;
     signUpLink: string;
     forgotTitle: string;
@@ -882,7 +884,9 @@ export const translations: Record<Locale, TranslationShape> = {
       forgot: "Forgot password?",
       error: "Please enter a valid email and password.",
       errorPending: "Your account is still awaiting admin approval.",
+      errorUnavailable: "The service is temporarily unavailable. Your password is not the problem - please try again later.",
       footer: "Protect People. Protect Projects. Protect Future.",
+      internalNotice: "Internal HSE system of First Fix. For authorized First Fix employees only.",
       noAccount: "New here?",
       signUpLink: "Create an account",
       forgotTitle: "Reset your password",
@@ -1726,7 +1730,9 @@ export const translations: Record<Locale, TranslationShape> = {
       forgot: "نسيت كلمة المرور؟",
       error: "من فضلك أدخل بريد إلكتروني وكلمة مرور صحيحين.",
       errorPending: "حسابك لسه مستني موافقة الأدمن.",
+      errorUnavailable: "الخدمة متوقفة مؤقتًا. المشكلة ليست في كلمة المرور، من فضلك حاول لاحقًا.",
       footer: "نحمي الأفراد. نحمي المشاريع. نحمي المستقبل.",
+      internalNotice: "نظام داخلي لإدارة السلامة في First Fix، ومخصص لموظفي الشركة المصرح لهم فقط.",
       noAccount: "لسه معملتش حساب؟",
       signUpLink: "أنشئ حساب جديد",
       forgotTitle: "استعادة كلمة المرور",

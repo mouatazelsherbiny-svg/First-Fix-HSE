@@ -49,7 +49,7 @@ interface AuthContextValue {
   login: (
     email: string,
     password: string
-  ) => Promise<{ ok: boolean; error?: string; pending?: boolean }>;
+  ) => Promise<{ ok: boolean; error?: string; pending?: boolean; unavailable?: boolean }>;
   signUp: (input: SignUpInput) => Promise<{ ok: boolean; error?: string }>;
   logout: () => void;
 }
@@ -254,7 +254,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           password,
         });
         if (error || !data.user) {
-          return { ok: false, error: error?.message };
+          // 400 = wrong email / password. Anything else (402 = service paused,
+          // 5xx, no connection) is not the person's fault: say so.
+          return { ok: false, error: error?.message, unavailable: Boolean(error) && error?.status !== 400 };
         }
         const { user: profile, isApproved } = await loadProfile(
           data.user.id,

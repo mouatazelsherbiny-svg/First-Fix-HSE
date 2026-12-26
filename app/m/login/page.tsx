@@ -67,7 +67,7 @@ export default function MobileLoginPage() {
     const result = await login(email.trim(), password);
     setBusy(false);
     if (!result.ok) {
-      setError(result.pending ? t.login.errorPending : t.login.error);
+      setError(result.pending ? t.login.errorPending : result.unavailable ? t.login.errorUnavailable : t.login.error);
       return;
     }
     router.replace(MOBILE_HOME);
